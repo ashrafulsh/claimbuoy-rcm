@@ -1,0 +1,17 @@
+!*.md
+!*.png
+target/
+node_modules/
+dist/
+coverage/
+.local/
+.env
+playwright-report/
+test-results/
+blob-report/
+*.log
+*.class
+*.iml
+site/.cache/
+site/.astro/
+load/out/
