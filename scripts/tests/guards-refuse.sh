@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+copy=$(mktemp -d)
+trap 'rm -rf "$copy"' EXIT
+mkdir -p "$copy/scripts" "$copy/docs" "$copy/.github/workflows"
+cp "$root/scripts/guards.py" "$copy/scripts/"
+cd "$copy"
+git init --quiet
+git config core.excludesFile /dev/null
+printf 'docs/hidden.*\nnode_modules/\n' >.gitignore
+
+expect() {
+  local wanted=$1 path=$2 content=$3 output status=0
+  mkdir -p "$(dirname "$path")"
+  printf '%b\n' "$content" >"$path"
+  output=$(scripts/guards.py) || status=$?
+  rm "$path"
+  [ "$status" -eq "$wanted" ] || { echo "FAIL $path: exit $status, expected $wanted: $content: $output"; exit 1; }
+  [ "$wanted" -eq 0 ] || grep -qF "$path" <<<"$output" || { echo "FAIL $path is not named: $output"; exit 1; }
+}
+
+expect 0 docs/readable.md 'text'
+expect 1 docs/hidden.md 'text'
+expect 1 docs/hidden.svg 'text'
+expect 0 docs/node_modules/tool/readme.md 'text'
+expect 1 A.java 'int a; // why'
+expect 1 A.java '/** why\n * more */\nint a;'
+expect 0 A.java 'String url = "https://example.com/a";'
+expect 0 A.java 'String block = """\n  a "quoted" // text\n  """;'
+expect 1 A.java "char quote = '\"'; // why"
+expect 1 a.sql 'select 1; -- why'
+expect 1 a.sql 'select 1 /* why */;'
+expect 0 a.sql "select 'it''s -- text';"
+expect 1 a.sh 'echo a # why'
+expect 1 a.sh '# why\necho a'
+expect 0 a.sh '#!/bin/sh\necho "$# # text" "${a#b}" $#'
+expect 1 a.yaml 'a: b # why'
+expect 0 a.yaml 'a: "b # c"'
+expect 1 a.py 'a = 1  # why'
+expect 0 a.py 'a = "# text"'
+expect 1 a.xml '<a><!-- why --></a>'
+expect 1 Dockerfile '# why\nFROM scratch'
+expect 1 .github/workflows/a.yml '- uses: actions/checkout@v7'
+expect 1 .github/workflows/a.yml '- uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # why'
+expect 0 .github/workflows/a.yml '- uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1'
+expect 1 images.env 'A_IMAGE=postgres:18.7'
+expect 1 .github/workflows/a.yml '- { uses: actions/checkout@v7 }'
+expect 0 .github/workflows/a.yml '- { uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 }'
+expect 1 .github/workflows/a.yml 'container: node:24'
+expect 1 .github/workflows/a.yml 'image: node:24'
+expect 1 Dockerfile 'FROM alpine:latest'
+expect 0 Dockerfile 'ARG A\nFROM ${A} AS one\nFROM one\nFROM scratch'
+expect 1 services/a/domain/Share.java 'long part = (long) (cents * 1.05);'
+expect 1 services/a/domain/Share.java 'double rate = 2;'
+expect 0 services/a/domain/Share.java 'String name = "1.05 double"; int floatable = 105;'
+expect 0 services/a/config/Share.java 'double rate = 1.05;'
+expect 0 logo.woff2 '\xff\xfe\x00'
+echo "PASS guards refuse comments, hidden documents, floating point in a domain, unpinned actions and images"
