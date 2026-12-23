@@ -1,0 +1,5 @@
+claimbuoy_insight:
+  cluster: [monitor, manage_index_templates]
+  indices:
+    - names: ["cb-*"]
+      privileges: [all]

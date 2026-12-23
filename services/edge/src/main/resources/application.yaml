@@ -1,0 +1,19 @@
+server:
+  port: 21400
+  shutdown: graceful
+spring:
+  application:
+    name: edge
+  main:
+    web-application-type: reactive
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true

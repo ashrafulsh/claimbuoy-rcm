@@ -1,2 +1,55 @@
-# claimbuoy-rcm
-Revenue cycle management demo: claims, remittances, ledger
+# ClaimBuoy RCM
+
+ClaimBuoy takes a finished patient visit and turns it into money that reconciles to the cent. It is a revenue cycle system for provider groups in the United States and for billing companies that work for many practices: claims, remittances, denials, patient balances, and a double-entry ledger underneath.
+
+**State**: under construction. The build, the container stack and the health endpoints exist; there are no screens yet. Features arrive one pull request at a time, and [CHANGELOG.md](CHANGELOG.md) says what is there.
+
+## Quick start
+
+You need Linux and Docker with 10 GiB of memory.
+
+```
+git clone https://github.com/ashrafulsh/claimbuoy-rcm.git && cd claimbuoy-rcm
+scripts/start.sh core
+```
+
+The script checks memory and ports first, makes random passwords in `.local/secrets`, builds the images, and returns when every container is healthy. If something is missing it says so in one line and starts nothing. With Java 25 on the machine the build uses it, otherwise it runs in a container.
+
+`scripts/secrets.sh show` prints the local logins. `scripts/stop.sh` stops the stack and keeps its data; with `--delete-data` it removes the data too.
+
+| Profile | Memory | Adds |
+|---|---|---|
+| `core` | 4.4 GiB | everything for the daily work |
+| `search` | 6.1 GiB | Elasticsearch and `insight` |
+| `full` | 7.1 GiB | Grafana with metrics, logs and traces, and Toxiproxy for failure tests |
+
+## Services
+
+| Service | Port | Job |
+|---|---|---|
+| edge | 21400 | the only entry for browsers |
+| billing | 21410 | patients, coverage, charges, claims, denials |
+| edi | 21411 | partner files, the only one with a route to partners |
+| ledger | 21412 | journal, payment posting, patient billing |
+| insight | 21413 | search and dashboards |
+| payersim | 21414 | plays the clearinghouse and the payers |
+
+All ports are on `127.0.0.1`, between 21400 and 21450. Why there are six and not one: [ADR-001](docs/adr/001-services.md).
+
+## Checks
+
+```
+scripts/check.sh            everything
+scripts/check.sh --fast     without integration tests
+scripts/scan.sh secrets|code|files|images
+```
+
+## Limits
+
+- All data is invented. No real patient, payer, provider number or code list is in this repository.
+- The clearinghouse and the payers are simulated. Nothing is sent to a real one.
+- It has not been audited or certified, for HIPAA or anything else. Do not put real patient data into it.
+
+## Licence
+
+[Apache-2.0](LICENSE). Libraries and their licences: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Security problems: [SECURITY.md](SECURITY.md).

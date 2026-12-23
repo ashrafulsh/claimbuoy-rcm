@@ -1,0 +1,3 @@
+billing:
+  - table: system_check
+    reason: Result of the technical self test. Holds nothing about a customer.
