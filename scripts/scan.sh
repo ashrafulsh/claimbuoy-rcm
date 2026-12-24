@@ -14,9 +14,26 @@ secrets() {
     --log-opts="--full-history --branches --remotes --tags HEAD" .
 }
 
+semgrep() {
+  docker run --rm --volume "$root:/repo:ro" --workdir /repo "$(image SEMGREP)" semgrep scan --metrics=off "$@"
+}
+
+rules() {
+  local examples=config/semgrep/examples own=(--config config/semgrep/performance.yaml --config config/semgrep/logs.yaml) bad rule found
+  found=$(semgrep --quiet --vim "${own[@]}" "$examples")
+  ! grep -F .good.java <<<"$found" || refuse "a rule refuses its good example"
+  while read -r rule; do
+    bad=$examples/$rule.bad.java
+    [ "$(grep -F "$bad" <<<"$found" | grep -c "$rule")" -eq "$(grep -cE ' bad[A-Z][A-Za-z]*\(' "$bad")" ] ||
+      refuse "the rule $rule does not find each of its bad examples"
+    echo "PASS $rule finds each bad example and leaves the good ones alone"
+  done < <(sed -n 's/^  - id: //p' config/semgrep/*.yaml)
+  semgrep --error "${own[@]}" --exclude "/$examples" .
+}
+
 code() {
-  docker run --rm --volume "$root:/repo:ro" --workdir /repo "$(image SEMGREP)" semgrep scan --metrics=off --error \
-    --severity ERROR --severity WARNING --exclude mvnw \
+  rules
+  semgrep --error --severity ERROR --severity WARNING --exclude mvnw --exclude "/config/semgrep/examples" \
     --config p/java --config p/typescript --config p/dockerfile --config p/github-actions --config p/secrets .
 }
 
@@ -39,6 +56,6 @@ images() {
 }
 
 case "${1:-}" in
-  secrets | code | files | images) "$1" ;;
-  *) echo "usage: scripts/scan.sh secrets|code|files|images" >&2; exit 64 ;;
+  secrets | rules | code | files | images) "$1" ;;
+  *) echo "usage: scripts/scan.sh secrets|rules|code|files|images" >&2; exit 64 ;;
 esac
