@@ -12,6 +12,7 @@ afterEach(() => {
 test.each([
   ['/', 'System check'],
   ['/system-check', 'System check'],
+  ['/platform/dead-letters', 'Dead letters'],
   ['/nowhere', 'Page not found'],
 ])('%s opens "%s"', async (path, heading) => {
   serve({ 'GET /api/billing/v1/me': [200, OPERATOR] })

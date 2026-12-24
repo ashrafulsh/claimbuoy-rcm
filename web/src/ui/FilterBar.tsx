@@ -6,7 +6,7 @@ const SETTLE_MILLIS = 300
 
 export type Filter =
   | { type: 'search'; name: string; label: string }
-  | { type: 'choice'; name: string; label: string; options: { value: string; label: string }[] }
+  | { type: 'choice'; name: string; label: string; without?: string; options: { value: string; label: string }[] }
 
 interface FieldProps {
   id: string
@@ -59,7 +59,7 @@ function FilterField({ filter, value, onChange }: { filter: Filter; value: strin
         <Select
           id={id}
           allowClear
-          placeholder="All"
+          placeholder={filter.without ?? 'All'}
           value={value || null}
           options={filter.options}
           onChange={(chosen: string | null | undefined) => {
