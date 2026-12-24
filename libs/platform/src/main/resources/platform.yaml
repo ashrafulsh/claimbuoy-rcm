@@ -1,0 +1,61 @@
+spring:
+  config:
+    import: optional:configtree:/run/secrets/
+  http:
+    clients:
+      connect-timeout: 2s
+      read-timeout: 5s
+  kafka:
+    bootstrap-servers: ${KAFKA_ADDRESS:127.0.0.1:21421}
+    properties:
+      bootstrap.resolve.timeout.ms: 2147483647
+      security.protocol: SASL_PLAINTEXT
+      sasl.mechanism: PLAIN
+      sasl.jaas.config: org.apache.kafka.common.security.plain.PlainLoginModule required username="${spring.application.name}" password="${kafka_${spring.application.name}}";
+    admin:
+      operation-timeout: 5s
+      close-timeout: 1s
+    producer:
+      acks: all
+      properties:
+        max.block.ms: 2000
+        request.timeout.ms: 2000
+        delivery.timeout.ms: 5000
+    consumer:
+      group-id: ${spring.application.name}
+      auto-offset-reset: earliest
+      properties:
+        session.timeout.ms: 10000
+  rabbitmq:
+    addresses: ${RABBITMQ_ADDRESS:127.0.0.1:21422}
+    username: ${spring.application.name}
+    password: ${rabbitmq_${spring.application.name}}
+    connection-timeout: 2s
+    listener:
+      simple:
+        default-requeue-rejected: false
+  mvc:
+    problemdetails:
+      enabled: true
+  servlet:
+    multipart:
+      enabled: false
+logging:
+  level:
+    org.apache.kafka.clients.ClientUtils: error
+management:
+  otlp:
+    metrics:
+      export:
+        enabled: false
+  tracing:
+    sampling:
+      probability: 1.0
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true

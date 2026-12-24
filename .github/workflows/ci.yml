@@ -22,10 +22,14 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with: { distribution: temurin, java-version: "25", cache: maven }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: "24", cache: npm, cache-dependency-path: "*/package-lock.json" }
+      - run: scripts/build.sh pages
       - run: ./mvnw -q verify -DskipITs -Djacoco.skip -Dtest=ArchitectureTest -Dsurefire.failIfNoSpecifiedTests=false
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: jars, path: "services/*/target/*.jar", if-no-files-found: error, retention-days: 3 }
       - run: scripts/check.sh --only java_format --only guards --only shell_lint --only script_tests --only notices
+      - run: scripts/test-guards.sh
 
   unit:
     needs: static
@@ -37,6 +41,16 @@ jobs:
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with: { distribution: temurin, java-version: "25", cache: maven, cache-read-only: true }
       - run: scripts/check.sh --fast --only java_tests
+
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: "24", cache: npm, cache-dependency-path: "*/package-lock.json" }
+      - run: scripts/check.sh --only web
 
   integration:
     needs: static
@@ -68,7 +82,15 @@ jobs:
         with: { name: jars, path: services }
       - run: scripts/build.sh images
       - run: scripts/start.sh search --no-build
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: "24", cache: npm, cache-dependency-path: "*/package-lock.json" }
       - run: scripts/test-logins.sh
+      - run: |
+          npm --prefix e2e ci --ignore-scripts --no-fund
+          (cd e2e && npx playwright install --with-deps --only-shell chromium && npm test)
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: browser-traces, path: e2e/test-results, retention-days: 3 }
       - if: always()
         run: |
           free -m
@@ -97,7 +119,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [java-kotlin, actions]
+        language: [java-kotlin, javascript-typescript, actions]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -107,7 +129,7 @@ jobs:
 
   required:
     if: always()
-    needs: [static, unit, integration, stack, security, codeql]
+    needs: [static, unit, web, integration, stack, security, codeql]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:

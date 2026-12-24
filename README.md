@@ -2,7 +2,7 @@
 
 ClaimBuoy takes a finished patient visit and turns it into money that reconciles to the cent. It is a revenue cycle system for provider groups in the United States and for billing companies that work for many practices: claims, remittances, denials, patient balances, and a double-entry ledger underneath.
 
-**State**: under construction. The build, the container stack and the health endpoints exist; there are no screens yet. Features arrive one pull request at a time, and [CHANGELOG.md](CHANGELOG.md) says what is there.
+**State**: under construction. One screen works, the system check: it sends a message through every service, store and broker and shows which of them answered. The billing features come next. Features arrive one pull request at a time, and [CHANGELOG.md](CHANGELOG.md) says what is there.
 
 ## Quick start
 
@@ -12,6 +12,8 @@ You need Linux and Docker with 10 GiB of memory.
 git clone https://github.com/ashrafulsh/claimbuoy-rcm.git && cd claimbuoy-rcm
 scripts/start.sh core
 ```
+
+Then open <http://localhost:21400/system-check> and press **Run check**.
 
 The script checks memory and ports first, makes random passwords in `.local/secrets`, builds the images, and returns when every container is healthy. If something is missing it says so in one line and starts nothing. With Java 25 on the machine the build uses it, otherwise it runs in a container.
 
@@ -43,6 +45,14 @@ scripts/check.sh            everything
 scripts/check.sh --fast     without integration tests
 scripts/scan.sh secrets|code|files|images
 ```
+
+Browser tests against the running stack:
+
+```
+cd e2e && npm ci --ignore-scripts && npx playwright install chromium && npm test
+```
+
+A red row on the system check page: [runbook](docs/runbooks/system-check.md).
 
 ## Limits
 

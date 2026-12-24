@@ -15,6 +15,20 @@ generate() {
   echo "## Java"
   echo
   sed -nE 's/^ +(\(.*)$/- \1/p' target/notices/java.txt | LC_ALL=C sort -f
+  echo
+  echo "## Web pages"
+  echo
+  python3 - web/package-lock.json <<'PYTHON'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as lock:
+    packages = json.load(lock)["packages"]
+for path, package in sorted(packages.items()):
+    if path and not package.get("dev"):
+        name = path.rpartition("node_modules/")[2]
+        print(f"- ({package.get('license', 'GPL or unknown')}) {name} (npm:{name}:{package['version']} - no url)")
+PYTHON
 }
 
 refuse_copyleft() {

@@ -23,6 +23,7 @@
 
   <modules>
     <module>libs/testkit</module>
+    <module>libs/platform</module>
     <module>services/edge</module>
     <module>services/billing</module>
     <module>services/edi</module>
@@ -35,12 +36,15 @@
     <java.version>25</java.version>
     <maven.required.version>3.10.3</maven.required.version>
     <spring-cloud.version>2026.0.1</spring-cloud.version>
+    <lz4.version>1.16.0</lz4.version>
+    <snappy.version>1.1.10.12</snappy.version>
     <archunit.version>1.5.1</archunit.version>
     <spotless.version>3.12.0</spotless.version>
     <google-java-format.version>1.36.1</google-java-format.version>
     <jacoco.version>0.8.16</jacoco.version>
     <pitest.version>1.31.1</pitest.version>
     <pitest-junit5.version>1.2.3</pitest-junit5.version>
+    <openapi-generator.version>7.28.0</openapi-generator.version>
     <cyclonedx.version>2.9.3</cyclonedx.version>
     <license-maven-plugin.version>2.10.1</license-maven-plugin.version>
     <argLine>-Xmx512m -XX:+UseSerialGC -XX:TieredStopAtLevel=1</argLine>
@@ -61,6 +65,21 @@
         <groupId>io.claimbuoy</groupId>
         <artifactId>testkit</artifactId>
         <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.claimbuoy</groupId>
+        <artifactId>platform</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>at.yawk.lz4</groupId>
+        <artifactId>lz4-java</artifactId>
+        <version>${lz4.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.xerial.snappy</groupId>
+        <artifactId>snappy-java</artifactId>
+        <version>${snappy.version}</version>
       </dependency>
       <dependency>
         <groupId>com.tngtech.archunit</groupId>
@@ -93,6 +112,47 @@
             <failWhenNoMutations>false</failWhenNoMutations>
             <timestampedReports>false</timestampedReports>
           </configuration>
+        </plugin>
+        <plugin>
+          <groupId>org.openapitools</groupId>
+          <artifactId>openapi-generator-maven-plugin</artifactId>
+          <version>${openapi-generator.version}</version>
+          <executions>
+            <execution>
+              <id>api</id>
+              <goals>
+                <goal>generate</goal>
+              </goals>
+              <configuration>
+                <inputSpec>${maven.multiModuleProjectDirectory}/contracts/openapi/${project.artifactId}.yaml</inputSpec>
+                <generatorName>spring</generatorName>
+                <apiPackage>io.claimbuoy.${project.artifactId}.adapter.in.web.generated</apiPackage>
+                <modelPackage>io.claimbuoy.${project.artifactId}.adapter.in.web.generated</modelPackage>
+                <generateSupportingFiles>false</generateSupportingFiles>
+                <generateApiTests>false</generateApiTests>
+                <generateModelTests>false</generateModelTests>
+                <configOptions>
+                  <annotationLibrary>none</annotationLibrary>
+                  <documentationProvider>none</documentationProvider>
+                  <hideGenerationTimestamp>true</hideGenerationTimestamp>
+                  <interfaceOnly>true</interfaceOnly>
+                  <openApiNullable>false</openApiNullable>
+                  <skipDefaultInterface>true</skipDefaultInterface>
+                  <useBeanValidation>false</useBeanValidation>
+                  <useJackson3>true</useJackson3>
+                  <useJspecify>true</useJspecify>
+                  <useSpringBoot4>true</useSpringBoot4>
+                  <useTags>true</useTags>
+                </configOptions>
+                <typeMappings>
+                  <typeMapping>OffsetDateTime=Instant</typeMapping>
+                </typeMappings>
+                <importMappings>
+                  <importMapping>java.time.OffsetDateTime=java.time.Instant</importMapping>
+                </importMappings>
+              </configuration>
+            </execution>
+          </executions>
         </plugin>
         <plugin>
           <groupId>org.cyclonedx</groupId>
@@ -177,6 +237,9 @@
           <includes>
             <include>io/claimbuoy/**</include>
           </includes>
+          <excludes>
+            <exclude>**/generated/**</exclude>
+          </excludes>
           <rules>
             <rule>
               <element>BUNDLE</element>

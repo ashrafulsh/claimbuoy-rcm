@@ -112,6 +112,7 @@ flock --nonblock 9 || refuse "cannot start: another start is running"
 "$root/scripts/secrets.sh" init
 if $build; then "$root/scripts/build.sh"; fi
 
+[ "$profile" = core ] || export CLAIMBUOY_SEARCH=true
 started=$SECONDS
 if ! compose --profile "$profile" up --detach --wait --wait-timeout 300 9>&-; then
   restarted_containers >&2
