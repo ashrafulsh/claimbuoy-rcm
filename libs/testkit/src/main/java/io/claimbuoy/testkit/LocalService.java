@@ -1,15 +1,12 @@
 package io.claimbuoy.testkit;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.net.InetAddress;
-import java.net.ServerSocket;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.BiFunction;
+import org.springframework.test.util.TestSocketUtils;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.images.builder.Transferable;
@@ -58,7 +55,7 @@ public enum LocalService {
   }
 
   private static final class Ports {
-    static final int EDGE = freePort();
+    static final int EDGE = TestSocketUtils.findAvailableTcpPort();
   }
 
   private static final class Passwords {
@@ -197,7 +194,7 @@ public enum LocalService {
   }
 
   private static GenericContainer<?> identity() {
-    int port = freePort();
+    int port = TestSocketUtils.findAvailableTcpPort();
     GenericContainer<?> container =
         new GenericContainer<>(PinnedImages.named("KEYCLOAK", "keycloak/keycloak"))
             .withCopyFileToContainer(
@@ -239,14 +236,6 @@ public enum LocalService {
 
   static String identityPassword() {
     return Passwords.IDENTITY;
-  }
-
-  private static int freePort() {
-    try (ServerSocket socket = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
-      return socket.getLocalPort();
-    } catch (IOException refused) {
-      throw new UncheckedIOException(refused);
-    }
   }
 
   private static String address(GenericContainer<?> container, int port) {
