@@ -23,6 +23,7 @@
 
   <modules>
     <module>libs/testkit</module>
+    <module>libs/redaction</module>
     <module>libs/platform</module>
     <module>libs/x12</module>
     <module>services/edge</module>
@@ -45,16 +46,23 @@
     <jacoco.version>0.8.16</jacoco.version>
     <pitest.version>1.31.1</pitest.version>
     <pitest-junit5.version>1.2.3</pitest-junit5.version>
+    <json-schema-validator.version>3.0.9</json-schema-validator.version>
     <openapi-generator.version>7.28.0</openapi-generator.version>
     <cyclonedx.version>2.9.3</cyclonedx.version>
     <license-maven-plugin.version>2.10.1</license-maven-plugin.version>
-    <argLine>-Xmx512m -XX:+UseSerialGC -XX:TieredStopAtLevel=1</argLine>
+    <argLine>-Xmx512m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Dlogging.structured.format.console=</argLine>
     <coverage.minimum>0.80</coverage.minimum>
+    <library.skipITs>false</library.skipITs>
     <mutation.minimum>75</mutation.minimum>
   </properties>
 
   <dependencyManagement>
     <dependencies>
+      <dependency>
+        <groupId>com.networknt</groupId>
+        <artifactId>json-schema-validator</artifactId>
+        <version>${json-schema-validator.version}</version>
+      </dependency>
       <dependency>
         <groupId>org.springframework.cloud</groupId>
         <artifactId>spring-cloud-dependencies</artifactId>
@@ -70,6 +78,11 @@
       <dependency>
         <groupId>io.claimbuoy</groupId>
         <artifactId>platform</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.claimbuoy</groupId>
+        <artifactId>redaction</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

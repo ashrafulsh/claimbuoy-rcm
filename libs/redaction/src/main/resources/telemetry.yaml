@@ -1,0 +1,43 @@
+logging:
+  structured:
+    format:
+      console: io.claimbuoy.redaction.SafeLogFormat
+management:
+  tracing:
+    sampling:
+      probability: 1.0
+    propagation:
+      type: w3c
+    baggage:
+      enabled: false
+    export:
+      otlp:
+        enabled: ${TELEMETRY_ENABLED:false}
+  logging:
+    export:
+      otlp:
+        enabled: false
+  opentelemetry:
+    otlp:
+      endpoint: ${TELEMETRY_ADDRESS:http://127.0.0.1:21432}
+  otlp:
+    metrics:
+      export:
+        enabled: ${TELEMETRY_ENABLED:false}
+        step: 15s
+        base-time-unit: seconds
+  observations:
+    enable:
+      spring.security: false
+  metrics:
+    distribution:
+      slo:
+        http.server.requests: 50ms,100ms,200ms,300ms,500ms,800ms,1s,2s,5s
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
