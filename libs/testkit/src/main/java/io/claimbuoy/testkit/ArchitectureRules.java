@@ -27,6 +27,7 @@ public final class ArchitectureRules {
   private static final String CONFIG = "io.claimbuoy.*.config..";
   private static final String PLATFORM = "io.claimbuoy.platform..";
   private static final String X12 = "io.claimbuoy.x12..";
+  private static final String EXCHANGE = "io.claimbuoy.edi..";
   private static final String SIMULATOR = "io.claimbuoy.payersim..";
   private static final String CLOCK = "java.time.Clock";
   private static final Set<String> FLOATING_POINT_NAMES =
@@ -75,6 +76,7 @@ public final class ArchitectureRules {
         domainHasNoFloatingPoint(),
         servicesIgnoreEachOther(),
         simulatorSharesNoLibrary(),
+        onlyThePartnerExchangeUsesTheCodec(),
         onlyThePlatformSendsAndEncrypts(),
         nobodyRefusesWithNack(),
         controllersTouchNoEntity(),
@@ -146,6 +148,16 @@ public final class ArchitectureRules {
         .should()
         .dependOnClassesThat()
         .resideInAnyPackage(PLATFORM, X12)
+        .allowEmptyShould(true);
+  }
+
+  public static ArchRule onlyThePartnerExchangeUsesTheCodec() {
+    return noClasses()
+        .that()
+        .resideOutsideOfPackages(X12, EXCHANGE)
+        .should()
+        .dependOnClassesThat()
+        .resideInAPackage(X12)
         .allowEmptyShould(true);
   }
 

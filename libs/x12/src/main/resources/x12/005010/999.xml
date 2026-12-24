@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schema xmlns="http://xlate.io/EDISchema/v4">
+  <transaction>
+    <sequence>
+      <segment type="AK1" minOccurs="1" maxOccurs="1"/>
+      <loop code="CB-ACKSET" minOccurs="0" maxOccurs="999999">
+        <sequence>
+          <segment type="AK2" minOccurs="1" maxOccurs="1"/>
+          <loop code="CB-ACKSEGMENT" minOccurs="0" maxOccurs="999999">
+            <sequence>
+              <segment type="IK3" minOccurs="1" maxOccurs="1"/>
+              <segment type="CTX" minOccurs="0" maxOccurs="10"/>
+              <loop code="CB-ACKELEMENT" minOccurs="0" maxOccurs="99">
+                <sequence>
+                  <segment type="IK4" minOccurs="1" maxOccurs="1"/>
+                  <segment type="CTX" minOccurs="0" maxOccurs="10"/>
+                </sequence>
+              </loop>
+            </sequence>
+          </loop>
+          <segment type="IK5" minOccurs="1" maxOccurs="1"/>
+        </sequence>
+      </loop>
+      <segment type="AK9" minOccurs="1" maxOccurs="1"/>
+    </sequence>
+  </transaction>
+  <elementType name="ID-2-2" base="identifier" minLength="2" maxLength="2"/>
+  <elementType name="N0-1-9" base="numeric" minLength="1" maxLength="9"/>
+  <elementType name="AN-1-12" base="string" minLength="1" maxLength="12"/>
+  <elementType name="ID-3-3" base="identifier" minLength="3" maxLength="3"/>
+  <elementType name="AN-4-9" base="string" minLength="4" maxLength="9"/>
+  <elementType name="AN-1-35" base="string" minLength="1" maxLength="35"/>
+  <elementType name="ID-2-3" base="identifier" minLength="2" maxLength="3"/>
+  <elementType name="N0-1-10" base="numeric" minLength="1" maxLength="10"/>
+  <elementType name="AN-1-4" base="string" minLength="1" maxLength="4"/>
+  <elementType name="ID-1-3" base="identifier" minLength="1" maxLength="3"/>
+  <elementType name="N0-1-2" base="numeric" minLength="1" maxLength="2"/>
+  <elementType name="N0-1-4" base="numeric" minLength="1" maxLength="4"/>
+  <elementType name="AN-1-99" base="string" minLength="1" maxLength="99"/>
+  <elementType name="ID-1-1" base="identifier" minLength="1" maxLength="1"/>
+  <elementType name="N0-1-6" base="numeric" minLength="1" maxLength="6"/>
+  <compositeType name="C-CTX01">
+    <sequence>
+      <element type="AN-1-35" minOccurs="1"/>
+      <element type="AN-1-35"/>
+    </sequence>
+  </compositeType>
+  <compositeType name="C-CTX05">
+    <sequence>
+      <element type="N0-1-2" minOccurs="1"/>
+      <element type="N0-1-2"/>
+      <element type="N0-1-4"/>
+    </sequence>
+  </compositeType>
+  <compositeType name="C-CTX06">
+    <sequence>
+      <element type="N0-1-4" minOccurs="1"/>
+      <element type="N0-1-4"/>
+    </sequence>
+  </compositeType>
+  <segmentType name="AK1">
+    <sequence>
+      <element type="ID-2-2" minOccurs="1"/>
+      <element type="N0-1-9" minOccurs="1"/>
+      <element type="AN-1-12"/>
+    </sequence>
+  </segmentType>
+  <segmentType name="AK2">
+    <sequence>
+      <element type="ID-3-3" minOccurs="1"/>
+      <element type="AN-4-9" minOccurs="1"/>
+      <element type="AN-1-35"/>
+    </sequence>
+  </segmentType>
+  <segmentType name="IK3">
+    <sequence>
+      <element type="ID-2-3" minOccurs="1"/>
+      <element type="N0-1-10" minOccurs="1"/>
+      <element type="AN-1-4"/>
+      <element type="ID-1-3"/>
+    </sequence>
+  </segmentType>
+  <segmentType name="CTX">
+    <sequence>
+      <composite type="C-CTX01" minOccurs="1"/>
+      <element type="ID-2-3"/>
+      <element type="N0-1-10"/>
+      <element type="AN-1-4"/>
+      <composite type="C-CTX05"/>
+      <composite type="C-CTX06"/>
+    </sequence>
+  </segmentType>
+  <segmentType name="IK4">
+    <sequence>
+      <composite type="C-CTX05" minOccurs="1"/>
+      <element type="N0-1-4"/>
+      <element type="ID-1-3" minOccurs="1"/>
+      <element type="AN-1-99"/>
+    </sequence>
+  </segmentType>
+  <segmentType name="IK5">
+    <sequence>
+      <element type="ID-1-1" minOccurs="1"/>
+      <element type="ID-1-3"/>
+      <element type="ID-1-3"/>
+      <element type="ID-1-3"/>
+      <element type="ID-1-3"/>
+      <element type="ID-1-3"/>
+    </sequence>
+  </segmentType>
+  <segmentType name="AK9">
+    <sequence>
+      <element type="ID-1-1" minOccurs="1"/>
+      <element type="N0-1-6" minOccurs="1"/>
+      <element type="N0-1-6" minOccurs="1"/>
+      <element type="N0-1-6" minOccurs="1"/>
+      <element type="ID-1-3"/>
+      <element type="ID-1-3"/>
+      <element type="ID-1-3"/>
+      <element type="ID-1-3"/>
+      <element type="ID-1-3"/>
+    </sequence>
+  </segmentType>
+</schema>
