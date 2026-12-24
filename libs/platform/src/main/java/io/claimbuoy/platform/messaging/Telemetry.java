@@ -131,6 +131,7 @@ final class Telemetry implements AutoCloseable {
             """)
         .param("now", Timestamp.from(clock.instant()))
         .query(Count.class)
+        .list()
         .stream()
         .collect(toMap(Count::name, Count::value));
   }
@@ -149,6 +150,7 @@ final class Telemetry implements AutoCloseable {
                  limit 100
                 """)
             .query(Count.class)
+            .list()
             .stream()
             .collect(toMap(Count::name, Count::value));
     known.replaceAll((source, before) -> 0.0);

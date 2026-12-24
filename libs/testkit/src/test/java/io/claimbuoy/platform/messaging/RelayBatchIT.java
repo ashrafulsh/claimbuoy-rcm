@@ -3,6 +3,7 @@ package io.claimbuoy.platform.messaging;
 import static io.claimbuoy.platform.messaging.ProbeApplication.FACTS;
 import static io.claimbuoy.platform.messaging.ProbeApplication.WORK;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import io.claimbuoy.testkit.RoundTrips;
 import java.sql.Connection;
@@ -17,6 +18,7 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.rabbit.connection.CachingConnectionFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 
 class RelayBatchIT extends MessagingTest {
@@ -39,11 +41,19 @@ class RelayBatchIT extends MessagingTest {
     Relay relay = new Relay(connections, counted);
     try (Connection own = connections.open();
         Connection connection = trips.watching(only(own)).getConnection()) {
-      relay.relayOnce(connection);
-      sizes.clear();
+      awaitReadable(own);
+      await()
+          .until(
+              () -> {
+                sizes.clear();
+                relay.relayOnce(connection);
+                return sizes.isEmpty();
+              });
       publish(Effects.numbered(FACTS, UUID.randomUUID(), 1));
+      awaitReadable(own);
       int one = trips.during(() -> relay.relayOnce(connection));
       publish(Effects.numbered(FACTS, UUID.randomUUID(), Relay.BATCH));
+      awaitReadable(own);
       int full = trips.during(() -> relay.relayOnce(connection));
 
       assertThat(sizes).containsExactly(1, Relay.BATCH);
@@ -102,6 +112,21 @@ class RelayBatchIT extends MessagingTest {
 
     assertThat(sent).containsSubsequence(events);
     assertThat(sizes).hasSizeGreaterThan(1).allMatch(size -> size < 9 * 1024 * 1024);
+  }
+
+  private static void awaitReadable(Connection connection) {
+    await()
+        .until(
+            () ->
+                JdbcClient.create(only(connection))
+                    .sql(
+                        """
+                        select not exists (
+                          select from outbox
+                           where sent_at is null and xid >= pg_snapshot_xmin(pg_current_snapshot()))
+                        """)
+                    .query(Boolean.class)
+                    .single());
   }
 
   private static DataSource only(Connection connection) {

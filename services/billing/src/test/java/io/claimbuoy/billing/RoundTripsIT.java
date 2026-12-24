@@ -97,6 +97,7 @@ class RoundTripsIT {
                 """)
             .param(rows)
             .query(UUID.class)
+            .list()
             .stream()
             .collect(Collectors.toMap(Function.identity(), id -> Set.of(Tier.KAFKA, Tier.RABBIT)));
     return trips.during(() -> checks.answered(answers));

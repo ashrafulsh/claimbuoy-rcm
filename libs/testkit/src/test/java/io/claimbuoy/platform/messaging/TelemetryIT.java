@@ -61,6 +61,18 @@ class TelemetryIT extends MessagingTest {
   }
 
   @Test
+  void measuringGivesItsConnectionsBack() {
+    telemetry.measure();
+    long before = connectionsOfTheRelayRole();
+
+    for (int round = 0; round < 20; round++) {
+      telemetry.measure();
+    }
+
+    assertThat(connectionsOfTheRelayRole()).isLessThan(before + 10);
+  }
+
+  @Test
   void openDeadLettersAreCountedAndGoBackToZero() {
     UUID event =
         publish(List.of(Effects.message(FACTS, UUID.randomUUID(), 1, NEVER_WORKS))).getFirst();
@@ -125,6 +137,13 @@ class TelemetryIT extends MessagingTest {
 
     assertThat(metrics.find("cb.consumer.lag").gauges()).isEmpty();
     assertThat(metrics.find("cb.outbox.oldest").gauges()).hasSize(2);
+  }
+
+  private long connectionsOfTheRelayRole() {
+    return database
+        .sql("select count(*) from pg_stat_activity where usename = 'ledger_relay'")
+        .query(Long.class)
+        .single();
   }
 
   private void changeInbox(String change, Object... values) {

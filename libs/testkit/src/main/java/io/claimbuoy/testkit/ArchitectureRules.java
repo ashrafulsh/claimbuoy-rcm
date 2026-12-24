@@ -67,6 +67,17 @@ public final class ArchitectureRules {
               access.getTarget() instanceof CodeUnitAccessTarget target
                   && readsTheWallClock(target));
 
+  private static final DescribedPredicate<JavaAccess<?>> LEAVES_A_QUERY_OPEN =
+      DescribedPredicate.describe(
+          "target is a stream over a query, which keeps its connection until it is closed",
+          access ->
+              access.getTarget().getName().equals("queryForStream")
+                  || access
+                      .getTarget()
+                      .getFullName()
+                      .equals(
+                          "org.springframework.jdbc.core.simple.JdbcClient$MappedQuerySpec.stream()"));
+
   private ArchitectureRules() {}
 
   public static List<ArchRule> all() {
@@ -80,7 +91,8 @@ public final class ArchitectureRules {
         onlyThePlatformSendsAndEncrypts(),
         nobodyRefusesWithNack(),
         controllersTouchNoEntity(),
-        timeComesFromTheInjectedClock());
+        timeComesFromTheInjectedClock(),
+        queriesGiveTheirConnectionBack());
   }
 
   public static ArchRule domainUsesOnlyJava() {
@@ -192,6 +204,10 @@ public final class ArchitectureRules {
         .should()
         .accessTargetWhere(READS_THE_WALL_CLOCK)
         .allowEmptyShould(true);
+  }
+
+  public static ArchRule queriesGiveTheirConnectionBack() {
+    return noClasses().should().accessTargetWhere(LEAVES_A_QUERY_OPEN).allowEmptyShould(true);
   }
 
   private static boolean readsTheWallClock(CodeUnitAccessTarget target) {

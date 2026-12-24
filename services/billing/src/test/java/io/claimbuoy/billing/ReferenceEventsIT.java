@@ -109,6 +109,7 @@ class ReferenceEventsIT {
                                 "select payload::text from outbox where destination = ? order by seq")
                             .param(TOPIC)
                             .query(String.class)
+                            .list()
                             .stream()
                             .peek(
                                 text ->

@@ -31,7 +31,7 @@ public enum LocalService {
   LocalService(
       GenericContainer<?> container,
       BiFunction<GenericContainer<?>, String, Map<String, String>> settings) {
-    this.container = container;
+    this.container = container.withStartupAttempts(3);
     this.settings = settings;
   }
 
@@ -107,8 +107,7 @@ public enum LocalService {
     KafkaContainer container =
         new KafkaContainer(PinnedImages.named("KAFKA", "apache/kafka"))
             .withEnv("KAFKA_AUTO_CREATE_TOPICS_ENABLE", "false")
-            .withEnv("KAFKA_HEAP_OPTS", "-Xms256m -Xmx256m")
-            .withStartupAttempts(3);
+            .withEnv("KAFKA_HEAP_OPTS", "-Xms256m -Xmx256m");
     container.setPortBindings(List.of("127.0.0.1::9092"));
     return container;
   }

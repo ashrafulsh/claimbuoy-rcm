@@ -26,6 +26,9 @@ import io.claimbuoy.fixture.domain.DomainCallingDoubleValue;
 import io.claimbuoy.fixture.domain.DomainUsingSpring;
 import io.claimbuoy.fixture.domain.DomainWithDoubleField;
 import io.claimbuoy.fixture.domain.DomainWithFloatParameter;
+import io.claimbuoy.fixture.other.LeavesAQueryOpen;
+import io.claimbuoy.fixture.other.LeavesATemplateQueryOpen;
+import io.claimbuoy.fixture.other.ReadsAWholeList;
 import io.claimbuoy.fixture.other.UsesAnotherService;
 import io.claimbuoy.fixture.other.UsesTheCodec;
 import io.claimbuoy.fixture.other.UsesThePlatform;
@@ -132,6 +135,13 @@ class ArchitectureRulesTest {
         ArchitectureRules.timeComesFromTheInjectedClock(),
         CleanDomain.class,
         ConfigurationMakingTheClock.class);
+  }
+
+  @ParameterizedTest
+  @ValueSource(classes = {LeavesAQueryOpen.class, LeavesATemplateQueryOpen.class})
+  void aQueryGivesItsConnectionBack(Class<?> offender) {
+    assertViolated(ArchitectureRules.queriesGiveTheirConnectionBack(), offender);
+    assertHeld(ArchitectureRules.queriesGiveTheirConnectionBack(), ReadsAWholeList.class);
   }
 
   private static void assertViolated(ArchRule rule, Class<?>... classes) {
