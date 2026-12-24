@@ -35,6 +35,11 @@ verdict "redis refuses a caller without a login" "$(compose exec -T redis redis-
 verdict "redis lets billing write its keys" "$(redis_as "$(secret redis_billing)" --user billing set cb:probe 1 ex 5)" OK
 verdict "redis keeps billing out of other keys" "$(redis_as "$(secret redis_billing)" --user billing get other | cut -d' ' -f1)" NOPERM
 verdict "redis support may not write" "$(redis_as "$(secret redis_support)" --user support set cb:probe 1 | cut -d' ' -f1)" NOPERM
+for user in support billing; do
+  verdict "redis keeps $user out of the sessions" "$(redis_as "$(secret "redis_$user")" --user "$user" select 1 | cut -d' ' -f1)" NOPERM
+  verdict "redis keeps $user from reading a session" "$(redis_as "$(secret "redis_$user")" --user "$user" hgetall edge:session:sessions:probe | cut -d' ' -f1)" NOPERM
+done
+verdict "redis lets edge use its database" "$(redis_as "$(secret redis_edge)" --user edge -n 1 set edge:probe 1 ex 5)" OK
 verdict "kafka accepts billing" "$(kafka_topics_with "$(secret kafka_billing)")" accepted
 verdict "kafka refuses a wrong password" "$(kafka_topics_with wrong)" refused
 verdict "rabbitmq accepts the admin" "$(status_as admin "$(secret rabbitmq_admin)" http://127.0.0.1:21423/api/whoami)" 200
@@ -50,4 +55,11 @@ fi
 for port in 21400 21410 21411 21412 21414; do
   verdict "service on $port is ready" "$(status_of "http://127.0.0.1:$port/actuator/health/readiness")" 200
 done
-verdict "edge answers 404 for an unknown path" "$(status_of http://127.0.0.1:21400/api/billing/v1/anything)" 404
+verdict "edge answers 404 for an unknown path" "$(status_of http://127.0.0.1:21400/anything)" 404
+verdict "edge refuses a caller without a sign-in" "$(status_of http://127.0.0.1:21400/api/billing/v1/anything)" 401
+verdict "billing refuses a caller without a token" "$(status_of http://127.0.0.1:21410/api/billing/v1/me)" 401
+"$root/scripts/seed.sh" people >/dev/null
+for expected in A:3 B:1 none:0; do
+  verdict "postgres shows tenant ${expected%:*} ${expected#*:} practices" \
+    "$("$root/scripts/sql.sh" --tenant "${expected%:*}" billing 'select count(*) from practice' | sed -n 3p | tr -d ' ')" "${expected#*:}"
+done

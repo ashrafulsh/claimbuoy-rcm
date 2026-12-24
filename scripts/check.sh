@@ -30,6 +30,7 @@ java_tests() {
   local options=()
   if $fast; then options+=(-DskipITs -Djacoco.skip); fi
   ./mvnw "${options[@]}" verify
+  $fast || scripts/coverage.sh
 }
 
 java_format() {

@@ -71,6 +71,8 @@ jobs:
       - run: ./mvnw verify -am -pl "$MODULES"
         env:
           MODULES: ${{ matrix.modules }}
+      - if: contains(matrix.modules, ':billing')
+        run: scripts/coverage.sh
 
   stack:
     needs: static

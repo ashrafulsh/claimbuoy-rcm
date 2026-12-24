@@ -16,7 +16,7 @@ x-service: &service
   tmpfs: ["/tmp:size=64m,mode=1777"]
   networks: [inside]
   environment: &service-environment
-    SPRING_PROFILES_ACTIVE: slice
+    SIGN_IN_KEYS: http://keycloak:8080/realms/claimbuoy/protocol/openid-connect/certs
 
 x-service-health: &service-health
   interval: 5s
@@ -31,6 +31,10 @@ services:
     environment:
       <<: *service-environment
       BILLING_ADDRESS: billing:21410
+      KEYCLOAK_ADDRESS: http://keycloak:8080
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+    secrets: [redis_edge, keycloak_edge_client]
     profiles: [core, search, full]
     mem_limit: 320m
     ports: ["127.0.0.1:21400:21400"]
@@ -48,8 +52,9 @@ services:
       RABBITMQ_ADDRESS: rabbitmq:5672
       REDIS_HOST: redis
       REDIS_PORT: "6379"
+      KEYCLOAK_ADDRESS: http://keycloak:8080
       CLAIMBUOY_SEARCH: ${CLAIMBUOY_SEARCH:-false}
-    secrets: [postgres_billing_owner, postgres_billing_app, kafka_billing, rabbitmq_billing, redis_billing]
+    secrets: [postgres_billing_owner, postgres_billing_app, kafka_billing, rabbitmq_billing, redis_billing, keycloak_billing_client]
     depends_on:
       postgres: { condition: service_healthy }
       kafka: { condition: service_healthy }
@@ -254,7 +259,8 @@ services:
     command:
       - |
         export KC_BOOTSTRAP_ADMIN_PASSWORD="$$(</run/secrets/keycloak_admin)" KC_DB_PASSWORD="$$(</run/secrets/postgres_keycloak)"
-        exec /opt/keycloak/bin/kc.sh start-dev
+        export EDGE_CLIENT_SECRET="$$(</run/secrets/keycloak_edge_client)" BILLING_CLIENT_SECRET="$$(</run/secrets/keycloak_billing_client)"
+        exec /opt/keycloak/bin/kc.sh start-dev --import-realm
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_DB: postgres
@@ -264,14 +270,19 @@ services:
       KC_HEALTH_ENABLED: "true"
       KC_HOSTNAME: http://localhost:21426
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      EDGE_ADDRESS: http://localhost:21400
+      EDGE_INSIDE_ADDRESS: http://edge:21400
       JAVA_OPTS_KC_HEAP: -XX:MaxRAMPercentage=55
-    secrets: [keycloak_admin, postgres_keycloak]
+    secrets: [keycloak_admin, keycloak_edge_client, keycloak_billing_client, postgres_keycloak]
     tmpfs: ["/tmp:size=64m,mode=1777", "/opt/keycloak/data:size=64m,uid=1000,gid=0"]
     volumes:
       - ../keycloak/HealthProbe.java:/probe/HealthProbe.java:ro
+      - ../keycloak/claimbuoy-realm.json:/opt/keycloak/data/import/claimbuoy-realm.json:ro
+      - ../keycloak/theme:/opt/keycloak/themes/claimbuoy:ro
+      - ../../web/src/ui/fonts:/opt/keycloak/themes/claimbuoy/login/resources/fonts:ro
       - keycloak-build:/opt/keycloak/lib/quarkus
     healthcheck:
-      test: ["CMD", "java", "-Xmx48m", "-XX:TieredStopAtLevel=1", "/probe/HealthProbe.java", "http://127.0.0.1:9000/health/ready"]
+      test: ["CMD", "java", "-Xmx48m", "-XX:TieredStopAtLevel=1", "/probe/HealthProbe.java", "http://127.0.0.1:9000/health/ready", "http://127.0.0.1:8080/realms/claimbuoy"]
       start_period: 120s
       start_interval: 5s
       interval: 30s
@@ -402,6 +413,8 @@ secrets:
   redis_conf: { file: ../../.local/secrets/redis_conf }
   redis_health: { file: ../../.local/secrets/redis_health }
   keycloak_admin: { file: ../../.local/secrets/keycloak_admin }
+  keycloak_edge_client: { file: ../../.local/secrets/keycloak_edge_client }
+  keycloak_billing_client: { file: ../../.local/secrets/keycloak_billing_client }
   elasticsearch_superuser: { file: ../../.local/secrets/elasticsearch_superuser }
   elasticsearch_insight: { file: ../../.local/secrets/elasticsearch_insight }
   grafana_admin: { file: ../../.local/secrets/grafana_admin }
@@ -412,3 +425,4 @@ secrets:
   rabbitmq_edi: { file: ../../.local/secrets/rabbitmq_edi }
   rabbitmq_insight: { file: ../../.local/secrets/rabbitmq_insight }
   redis_billing: { file: ../../.local/secrets/redis_billing }
+  redis_edge: { file: ../../.local/secrets/redis_edge }

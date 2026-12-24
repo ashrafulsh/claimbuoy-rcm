@@ -119,6 +119,7 @@ if ! compose --profile "$profile" up --detach --wait --wait-timeout 300 9>&-; th
   compose --profile "$profile" ps --all --format '{{.Name}} {{.Status}}' | grep -v '(healthy)' >&2 || true
   refuse "cannot start: a container is not healthy; look with: docker logs <name>"
 fi
+"$root/scripts/seed.sh" people 9>&-
 echo "open http://localhost:$first_port, now watching for restarts until second $watch_seconds"
 remaining=$((watch_seconds - (SECONDS - started)))
 [ "$remaining" -le 0 ] || sleep "$remaining"
