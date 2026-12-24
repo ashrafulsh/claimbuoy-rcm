@@ -4,6 +4,8 @@ import static io.claimbuoy.platform.messaging.ProbeApplication.FACTS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import io.claimbuoy.platform.tenancy.TenantContext;
+import io.claimbuoy.platform.tenancy.TenantScope;
 import io.claimbuoy.testkit.LocalService;
 import java.time.Duration;
 import java.util.List;
@@ -12,6 +14,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.stream.IntStream;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.junit.jupiter.api.Test;
+import org.springframework.web.ErrorResponseException;
 
 class InboxIT extends MessagingTest {
 
@@ -85,14 +88,14 @@ class InboxIT extends MessagingTest {
                     .forEach(
                         number -> publish(List.of(Effects.message(FACTS, entity, number, 0)))));
     replay(events.getFirst());
-    replay(events.getLast());
+    replayIfStillParked(events.getLast());
     later.join();
 
     await()
         .atMost(PATIENCE)
         .untilAsserted(
             () -> {
-              firstParked(entity).ifPresent(this::replay);
+              firstParked(entity).ifPresent(this::replayIfStillParked);
               assertThat(effects.numbers(FACTS_READER, entity)).hasSize(23);
             });
     awaitNumbers(entity, IntStream.range(1, 24).boxed().toArray(Integer[]::new));
@@ -137,7 +140,16 @@ class InboxIT extends MessagingTest {
     assertThat(stateOf(FACTS_READER, event)).isEqualTo("DONE");
   }
 
+  private void replayIfStillParked(UUID event) {
+    try {
+      replay(event);
+    } catch (ErrorResponseException gone) {
+      assertThat(gone.getBody().getType()).hasToString("urn:claimbuoy:problem:dead-letter-gone");
+    }
+  }
+
   private void replay(UUID event) {
-    letters.replay("event:ledger.facts:" + event);
+    TenantContext.run(
+        TenantScope.system(null), () -> letters.replay("event:ledger.facts:" + event));
   }
 }

@@ -55,10 +55,7 @@ final class Replays implements AutoCloseable {
   }
 
   void replay(String consumer, String key, UUID tenant) {
-    TenantScope scope =
-        tenant.equals(TenantScope.SYSTEM)
-            ? TenantScope.system(null)
-            : TenantScope.wholeTenant(tenant);
+    TenantScope scope = TenantScope.wholeTenant(tenant);
     int freed = 0;
     while (true) {
       List<Parked> waiting = work.in(scope, () -> inbox.parked(consumer, key));

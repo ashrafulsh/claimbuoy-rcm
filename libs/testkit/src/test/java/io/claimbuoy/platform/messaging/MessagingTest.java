@@ -14,33 +14,40 @@ import java.util.UUID;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.junit.jupiter.api.AfterEach;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.jdbc.autoconfigure.JdbcConnectionDetails;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.test.context.ContextConfiguration;
 
 @AutoConfigureRestTestClient
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@SpringBootTest(classes = ProbeApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
 @ContextConfiguration(initializers = MessagingTest.Services.class)
-abstract class MessagingTest {
+public abstract class MessagingTest {
 
-  static final class Services extends LocalServices {
-    Services() {
+  public static final class Services extends LocalServices {
+    public Services() {
       super(POSTGRES, KAFKA, RABBIT);
     }
   }
 
-  static final Duration PATIENCE = Duration.ofSeconds(20);
+  protected static final Duration PATIENCE = Duration.ofSeconds(20);
 
   @Autowired Outbox outbox;
   @Autowired Effects effects;
-  @Autowired JdbcClient database;
+  @Autowired protected JdbcClient database;
   @Autowired Relays relays;
   @Autowired Relay.Connections connections;
   @Autowired DeadLetters letters;
   @Autowired KafkaTemplate<String, String> kafkaTemplate;
+  @Autowired private JdbcConnectionDetails details;
+
+  @Value("${postgres_ledger_owner}")
+  private String ownerPassword;
 
   @AfterEach
   void bringEverythingBack() {
@@ -158,6 +165,14 @@ abstract class MessagingTest {
                     .query(Row.class)
                     .single());
     return new ProducerRecord<>(row.destination(), row.key(), row.body());
+  }
+
+  protected void asOwner(UUID tenant, String... statements) {
+    DriverManagerDataSource owner =
+        new DriverManagerDataSource(details.getJdbcUrl(), "ledger_owner", ownerPassword);
+    String all =
+        "begin; set local app.practice_scope = '*'; set local app.tenant_id = '" + tenant + "'; ";
+    JdbcClient.create(owner).sql(all + String.join("; ", statements) + "; commit").update();
   }
 
   static void pause(Duration time) {

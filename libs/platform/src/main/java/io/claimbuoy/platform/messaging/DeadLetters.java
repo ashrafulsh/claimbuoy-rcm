@@ -1,5 +1,10 @@
 package io.claimbuoy.platform.messaging;
 
+import io.claimbuoy.platform.audit.Audit;
+import io.claimbuoy.platform.audit.AuditAction;
+import io.claimbuoy.platform.audit.AuditField;
+import io.claimbuoy.platform.audit.AuditSubject;
+import io.claimbuoy.platform.tenancy.TenantContext;
 import io.claimbuoy.platform.tenancy.TenantScope;
 import io.claimbuoy.platform.web.Page;
 import io.claimbuoy.platform.web.Problems;
@@ -11,8 +16,10 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.support.TransactionTemplate;
 
 final class DeadLetters {
 
@@ -47,28 +54,34 @@ final class DeadLetters {
       """;
 
   private final JdbcClient database;
+  private final TransactionTemplate relay;
   private final Catalogue catalogue;
   private final String service;
   private final DeadJobs jobs;
   private final Replays replays;
   private final Inbox inbox;
   private final Work work;
+  private final Audit audit;
 
   DeadLetters(
       JdbcClient database,
+      TransactionTemplate relay,
       Catalogue catalogue,
       String service,
       DeadJobs jobs,
       Replays replays,
       Inbox inbox,
-      Work work) {
+      Work work,
+      Audit audit) {
     this.database = database;
+    this.relay = relay;
     this.catalogue = catalogue;
     this.service = service;
     this.jobs = jobs;
     this.replays = replays;
     this.inbox = inbox;
     this.work = work;
+    this.audit = audit;
   }
 
   Page<DeadLetter> list(String wanted, Integer limit, String cursor) {
@@ -125,55 +138,98 @@ final class DeadLetters {
     return switch (parts[0]) {
       case "event" -> {
         Row row = parked(parts);
+        record(AuditAction.DEAD_LETTER_REPLAYED, id, row.tenant(), null);
         replays.begin(row.consumer(), row.key(), row.tenant());
         yield row.tenant().toString();
       }
-      case "job" -> jobs.replay(queue(parts), parts[2]).orElseThrow(DeadLetters::gone);
+      case "job" ->
+          jobs.replay(
+                  queue(parts),
+                  parts[2],
+                  tenant -> record(AuditAction.DEAD_LETTER_REPLAYED, id, known(tenant), null))
+              .orElseThrow(DeadLetters::gone);
       default ->
-          tenantOfUnsent(
-              """
-              update outbox set failed_reason = null, attempts = 0
-               where id = ? and failed_reason is not null and sent_at is null
-              returning tenant_id
-              """,
-              parts[1]);
+          unsent(
+              uuid(parts[1]),
+              "update outbox set failed_reason = null, attempts = 0 where id = ?",
+              tenant -> record(AuditAction.DEAD_LETTER_REPLAYED, id, tenant, null));
     };
   }
 
-  String discard(String id) {
+  String discard(String id, String reason) {
     String[] parts = parts(id);
     return switch (parts[0]) {
       case "event" -> {
         Row row = parked(parts);
-        TenantScope scope =
-            row.tenant().equals(TenantScope.SYSTEM)
-                ? TenantScope.system(null)
-                : TenantScope.wholeTenant(row.tenant());
-        if (!work.in(scope, () -> inbox.discarded(row.consumer(), uuid(parts[2])))) {
-          throw gone();
-        }
+        work.in(
+            scope(row.tenant()),
+            () -> {
+              if (!inbox.discarded(row.consumer(), uuid(parts[2]))) {
+                throw gone();
+              }
+              record(AuditAction.DEAD_LETTER_DISCARDED, id, row.tenant(), reason);
+              return null;
+            });
         yield row.tenant().toString();
       }
-      case "job" -> jobs.discard(queue(parts), parts[2]).orElseThrow(DeadLetters::gone);
+      case "job" ->
+          jobs.discard(
+                  queue(parts),
+                  parts[2],
+                  tenant -> record(AuditAction.DEAD_LETTER_DISCARDED, id, known(tenant), reason))
+              .orElseThrow(DeadLetters::gone);
       default ->
-          tenantOfUnsent(
-              """
-              delete from outbox
-               where id = ? and failed_reason is not null and sent_at is null
-              returning tenant_id
-              """,
-              parts[1]);
+          unsent(
+              uuid(parts[1]),
+              "delete from outbox where id = ?",
+              tenant -> record(AuditAction.DEAD_LETTER_DISCARDED, id, tenant, reason));
     };
   }
 
-  private String tenantOfUnsent(String change, String id) {
-    return database
-        .sql(change)
-        .param(uuid(id))
-        .query(UUID.class)
-        .optional()
-        .orElseThrow(DeadLetters::gone)
-        .toString();
+  private void record(AuditAction action, String letter, UUID tenant, String reason) {
+    TenantContext.run(
+        scope(tenant),
+        () ->
+            audit.record(
+                action,
+                AuditSubject.DEAD_LETTER,
+                null,
+                note -> note.with(AuditField.LETTER, letter).with(AuditField.REASON, reason)));
+  }
+
+  private static TenantScope scope(UUID tenant) {
+    UUID actor = TenantContext.require().actor();
+    return tenant.equals(TenantScope.SYSTEM)
+        ? TenantScope.system(actor)
+        : new TenantScope(tenant, actor, true, Set.of());
+  }
+
+  private static UUID known(String tenant) {
+    try {
+      return UUID.fromString(tenant);
+    } catch (IllegalArgumentException unreadable) {
+      return TenantScope.SYSTEM;
+    }
+  }
+
+  private String unsent(UUID message, String change, Consumer<UUID> before) {
+    return relay.execute(
+        status -> {
+          UUID tenant =
+              database
+                  .sql(
+                      """
+                      select tenant_id from outbox
+                       where id = ? and failed_reason is not null and sent_at is null for update
+                      """)
+                  .param(message)
+                  .query(UUID.class)
+                  .optional()
+                  .orElseThrow(DeadLetters::gone);
+          before.accept(tenant);
+          database.sql(change).param(message).update();
+          return tenant.toString();
+        });
   }
 
   private Row parked(String[] parts) {

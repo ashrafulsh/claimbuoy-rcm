@@ -2,6 +2,7 @@ package io.claimbuoy.platform.messaging;
 
 import static java.util.stream.Collectors.toMap;
 
+import io.claimbuoy.platform.audit.Audit;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.tracing.Tracer;
 import io.micrometer.tracing.propagation.Propagator;
@@ -191,9 +192,18 @@ class MessagingAutoConfiguration {
       RabbitBroker broker,
       Replays replays,
       Inbox inbox,
-      Work work) {
+      Work work,
+      Audit audit) {
     return new DeadLetters(
-        database.client(), catalogue, service, new DeadJobs(rabbit, broker), replays, inbox, work);
+        database.client(),
+        database.transaction(),
+        catalogue,
+        service,
+        new DeadJobs(rabbit, broker),
+        replays,
+        inbox,
+        work,
+        audit);
   }
 
   @Bean

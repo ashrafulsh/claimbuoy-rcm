@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AuditRecorded",
+  "description": "One entry of the audit chain of a tenant in one service, without its detail. The hash is the one of the entry, so a copy proves what the chain was.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["service", "seq", "at", "action", "entityType", "outcome", "hash"],
+  "properties": {
+    "service": { "type": "string", "enum": ["billing", "edi", "ledger", "insight"] },
+    "seq": { "type": "integer", "minimum": 1 },
+    "at": { "type": "string", "format": "date-time" },
+    "actorId": { "type": "string", "format": "uuid" },
+    "action": { "type": "string", "pattern": "^[A-Z][A-Z_]+$" },
+    "entityType": { "type": "string", "pattern": "^[A-Z][A-Z_]+$" },
+    "entityId": { "type": "string", "format": "uuid" },
+    "practiceId": { "type": "string", "format": "uuid" },
+    "outcome": { "type": "string", "enum": ["OK", "DENIED"] },
+    "hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+  }
+}

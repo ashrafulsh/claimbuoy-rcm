@@ -13,9 +13,14 @@ import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.AccessTarget.CodeUnitAccessTarget;
 import com.tngtech.archunit.core.domain.JavaAccess;
 import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.properties.HasAnnotations;
+import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.CompositeArchRule;
+import com.tngtech.archunit.lang.ConditionEvents;
+import com.tngtech.archunit.lang.SimpleConditionEvent;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 public final class ArchitectureRules {
@@ -30,6 +35,12 @@ public final class ArchitectureRules {
   private static final String EXCHANGE = "io.claimbuoy.edi..";
   private static final String SIMULATOR = "io.claimbuoy.payersim..";
   private static final String CLOCK = "java.time.Clock";
+  private static final String AUDITED = "io.claimbuoy.platform.audit.Audited";
+  private static final String NOT_AUDITED = "io.claimbuoy.platform.audit.NotAudited";
+  private static final String TRANSACTIONAL =
+      "org.springframework.transaction.annotation.Transactional";
+  private static final String TRANSACTIONS =
+      "org.springframework.transaction.support.TransactionOperations";
   private static final Set<String> FLOATING_POINT_NAMES =
       Set.of("double", "float", "java.lang.Double", "java.lang.Float");
   private static final Set<String> GUARDED_TOOLS =
@@ -67,6 +78,34 @@ public final class ArchitectureRules {
               access.getTarget() instanceof CodeUnitAccessTarget target
                   && readsTheWallClock(target));
 
+  private static final ArchCondition<JavaClass> HAVE_AN_ENTRY_FOR_EACH_WRITE =
+      new ArchCondition<>("say @Audited or @NotAudited where they write") {
+        @Override
+        public void check(JavaClass type, ConditionEvents events) {
+          boolean isAudited =
+              type.getMethods().stream().anyMatch(method -> method.isAnnotatedWith(AUDITED));
+          boolean opensTransactions =
+              type.getMethodCallsFromSelf().stream()
+                  .anyMatch(
+                      call ->
+                          call.getTargetOwner().isAssignableTo(TRANSACTIONS)
+                              && call.getName().startsWith("execute"));
+          if (writes(type) || opensTransactions && !isAudited) {
+            events.add(SimpleConditionEvent.violated(type, type.getName() + " has no entry"));
+          }
+          type.getMethods().stream()
+              .filter(ArchitectureRules::writes)
+              .filter(
+                  method ->
+                      !method.isAnnotatedWith(AUDITED) && !method.isAnnotatedWith(NOT_AUDITED))
+              .forEach(
+                  method ->
+                      events.add(
+                          SimpleConditionEvent.violated(
+                              method, method.getFullName() + " has no entry")));
+        }
+      };
+
   private static final DescribedPredicate<JavaAccess<?>> LEAVES_A_QUERY_OPEN =
       DescribedPredicate.describe(
           "target is a stream over a query, which keeps its connection until it is closed",
@@ -92,6 +131,7 @@ public final class ArchitectureRules {
         nobodyRefusesWithNack(),
         controllersTouchNoEntity(),
         timeComesFromTheInjectedClock(),
+        everyWriteIsAudited(),
         queriesGiveTheirConnectionBack());
   }
 
@@ -204,6 +244,23 @@ public final class ArchitectureRules {
         .should()
         .accessTargetWhere(READS_THE_WALL_CLOCK)
         .allowEmptyShould(true);
+  }
+
+  public static ArchRule everyWriteIsAudited() {
+    return classes()
+        .that()
+        .resideInAPackage(APPLICATION)
+        .and()
+        .areNotAnnotatedWith(NOT_AUDITED)
+        .should(HAVE_AN_ENTRY_FOR_EACH_WRITE)
+        .allowEmptyShould(true);
+  }
+
+  private static boolean writes(HasAnnotations<?> place) {
+    return place
+        .tryGetAnnotationOfType(TRANSACTIONAL)
+        .filter(annotation -> !annotation.get("readOnly").equals(Optional.of(true)))
+        .isPresent();
   }
 
   public static ArchRule queriesGiveTheirConnectionBack() {

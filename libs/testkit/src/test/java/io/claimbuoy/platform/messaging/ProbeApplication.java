@@ -1,5 +1,6 @@
 package io.claimbuoy.platform.messaging;
 
+import io.claimbuoy.platform.audit.Deeds;
 import io.claimbuoy.platform.messaging.Catalogue.Queue;
 import io.claimbuoy.platform.messaging.Catalogue.Retry;
 import io.claimbuoy.platform.messaging.Catalogue.Topic;
@@ -13,7 +14,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 
 @SpringBootApplication
-@Import(ReferenceConfiguration.class)
+@Import({ReferenceConfiguration.class, Deeds.class})
 class ProbeApplication {
 
   static final String FACTS = "cb.probe.fact.v1";
@@ -33,7 +34,8 @@ class ProbeApplication {
             topic(FACTS, NOTED),
             topic(LOST, NOTED),
             topic(CHECKS, NOTED),
-            topic(REFERENCE, "TenantChanged", "PracticeChanged")),
+            topic(REFERENCE, "TenantChanged", "PracticeChanged"),
+            topic(Event.AUDIT, "AuditRecorded")),
         List.of(
             new Queue(
                 WORK,

@@ -1,3 +1,6 @@
+io.claimbuoy.platform.audit.AuditAutoConfiguration
+io.claimbuoy.platform.crypto.CryptoAutoConfiguration
+io.claimbuoy.platform.crypto.TransitAutoConfiguration
 io.claimbuoy.platform.config.TimeAutoConfiguration
 io.claimbuoy.platform.messaging.MessagingAutoConfiguration
 io.claimbuoy.platform.tenancy.TenancyAutoConfiguration

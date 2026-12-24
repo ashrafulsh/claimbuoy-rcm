@@ -20,6 +20,11 @@ import io.claimbuoy.fixture.application.ApplicationMakingItsOwnClock;
 import io.claimbuoy.fixture.application.ApplicationReadingMilliseconds;
 import io.claimbuoy.fixture.application.ApplicationReadingTheWallClock;
 import io.claimbuoy.fixture.application.ApplicationUsingAdapter;
+import io.claimbuoy.fixture.application.AuditedWrites;
+import io.claimbuoy.fixture.application.NotAuditedWrites;
+import io.claimbuoy.fixture.application.UnauditedClassTransaction;
+import io.claimbuoy.fixture.application.UnauditedTemplate;
+import io.claimbuoy.fixture.application.UnauditedTransaction;
 import io.claimbuoy.fixture.config.ConfigurationMakingTheClock;
 import io.claimbuoy.fixture.domain.CleanDomain;
 import io.claimbuoy.fixture.domain.DomainCallingDoubleValue;
@@ -135,6 +140,19 @@ class ArchitectureRulesTest {
         ArchitectureRules.timeComesFromTheInjectedClock(),
         CleanDomain.class,
         ConfigurationMakingTheClock.class);
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      classes = {
+        UnauditedTransaction.class,
+        UnauditedClassTransaction.class,
+        UnauditedTemplate.class
+      })
+  void everyUseCaseThatWritesIsAudited(Class<?> offender) {
+    assertViolated(ArchitectureRules.everyWriteIsAudited(), offender);
+    assertHeld(
+        ArchitectureRules.everyWriteIsAudited(), AuditedWrites.class, NotAuditedWrites.class);
   }
 
   @ParameterizedTest

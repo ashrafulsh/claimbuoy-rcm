@@ -1,0 +1,27 @@
+package io.claimbuoy.platform.audit;
+
+public enum AuditSubject {
+  TENANT("tenants"),
+  PRACTICE("practices"),
+  PERSON("users"),
+  SYSTEM_CHECK("system-checks"),
+  DEAD_LETTER("dead-letters"),
+  SESSION("session-events"),
+  DATA_KEY("keys"),
+  REQUEST(null);
+
+  private final String path;
+
+  AuditSubject(String path) {
+    this.path = path;
+  }
+
+  public static AuditSubject at(String address) {
+    for (AuditSubject subject : values()) {
+      if (subject.path != null && address.matches(".*/" + subject.path + "(/.*)?")) {
+        return subject;
+      }
+    }
+    return REQUEST;
+  }
+}

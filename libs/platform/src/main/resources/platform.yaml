@@ -92,8 +92,10 @@ management:
     health:
       group:
         readiness:
-          include: readinessState,db
+          include: readinessState,db,masterKey
 claimbuoy:
+  audit:
+    anchors: ${AUDIT_ANCHORS:}
   messaging:
     relay-password: ${postgres_${spring.application.name}_relay}
   sign-in:

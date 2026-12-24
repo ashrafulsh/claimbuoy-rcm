@@ -27,7 +27,7 @@ public record TenantScope(UUID tenant, UUID actor, boolean allPractices, Set<UUI
     return new TenantScope(tenant, actor, true, Set.of());
   }
 
-  String practiceSetting() {
+  public String practiceSetting() {
     return allPractices ? "*" : practices.stream().map(UUID::toString).collect(joining(","));
   }
 }

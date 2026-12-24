@@ -23,6 +23,10 @@ public final class TenantWalk {
     this.metrics = metrics;
   }
 
+  public List<UUID> active() {
+    return tenants.ids();
+  }
+
   public Runnable each(String schedule, Runnable work) {
     Counter failures = metrics.counter("cb.schedule.failed", "schedule", schedule);
     return () -> walk(schedule, work, failures);

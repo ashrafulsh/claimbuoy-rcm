@@ -229,6 +229,7 @@ class DeadLettersIT extends MessagingTest {
     assertThat(post(first + "/discard", Map.of("reason", "two\nlines of text"))).isEqualTo(422);
     assertThat(post(first + "/discard", Map.of("reason", REASON))).isEqualTo(204);
 
+    assertThat(entriesOf(first)).containsExactly("DEAD_LETTER_DISCARDED: " + REASON);
     assertThat(stateOf("facts", events.getFirst())).isEqualTo("DISCARDED");
     assertThat(stateOf("facts", events.getLast())).isEqualTo("PARKED");
     post("event:ledger.facts:" + events.getLast() + "/replay", Map.of());
@@ -253,6 +254,9 @@ class DeadLettersIT extends MessagingTest {
     assertThat(post("job:" + WORK + ":" + gone + "/discard", Map.of("reason", REASON)))
         .isEqualTo(204);
 
+    assertThat(entriesOf(letter.id())).containsExactly("DEAD_LETTER_REPLAYED: ");
+    assertThat(entriesOf("job:" + WORK + ":" + gone))
+        .containsExactly("DEAD_LETTER_DISCARDED: " + REASON);
     await().atMost(PATIENCE).until(() -> effects.numbers(WORK, entity).equals(List.of(1)));
     assertThat(list("").items())
         .extracting(Letter::messageId)
@@ -279,32 +283,30 @@ class DeadLettersIT extends MessagingTest {
         enqueue(List.of(Effects.message(WORK, UUID.randomUUID(), 1, NEVER_WORKS))).getFirst();
     awaitLetter(job);
     UUID event = parkedEvent(UUID.randomUUID(), NEVER_WORKS);
+    UUID unsent = publish(List.of(tooLarge())).getFirst();
+    awaitLetter(unsent);
 
-    for (String id : List.of("job:" + WORK + ":" + job, "event:ledger.facts:" + event)) {
+    for (String id :
+        List.of("job:" + WORK + ":" + job, "event:ledger.facts:" + event, "unsent:" + unsent)) {
       Callable<Integer> press = () -> post(id + "/discard", Map.of("reason", REASON));
       try (ExecutorService people = Executors.newFixedThreadPool(2)) {
         assertThat(people.invokeAll(List.of(press, press)).stream().map(Future::resultNow))
             .containsExactlyInAnyOrder(204, 404);
       }
+      assertThat(entriesOf(id)).containsExactly("DEAD_LETTER_DISCARDED: " + REASON);
     }
   }
 
   @Test
   void aMessageThatNeverLeftIsShownToo() {
-    Message tooLarge =
-        new Message(
-            FACTS,
-            ProbeApplication.NOTED,
-            UUID.randomUUID(),
-            null,
-            Map.of("text", "x".repeat(1024 * 1024)));
-    UUID event = publish(List.of(tooLarge)).getFirst();
+    UUID event = publish(List.of(tooLarge())).getFirst();
     Letter letter =
         await().atMost(Duration.ofSeconds(30)).until(() -> maybe(event), found -> found != null);
 
     assertThat(letter.kind()).isEqualTo("UNSENT");
     assertThat(letter.error()).isEqualTo("too large");
     assertThat(post(letter.id() + "/discard", Map.of("reason", REASON))).isEqualTo(204);
+    assertThat(entriesOf(letter.id())).containsExactly("DEAD_LETTER_DISCARDED: " + REASON);
     assertThat(maybe(event)).isNull();
   }
 
@@ -376,6 +378,50 @@ class DeadLettersIT extends MessagingTest {
     LocalService.RABBIT.pause();
 
     assertThat(text(ALL)).contains("broker-unavailable");
+  }
+
+  @Test
+  void nothingIsDiscardedWithoutItsEntry() {
+    UUID job =
+        enqueue(List.of(Effects.message(WORK, UUID.randomUUID(), 1, NEVER_WORKS))).getFirst();
+    awaitLetter(job);
+    UUID event = parkedEvent(UUID.randomUUID(), NEVER_WORKS);
+    asOwner(Effects.TENANT, "alter table audit_log add constraint shut check (false) not valid");
+    try {
+      assertThat(post("job:" + WORK + ":" + job + "/discard", Map.of("reason", REASON)))
+          .isEqualTo(503);
+      assertThat(post("event:ledger.facts:" + event + "/discard", Map.of("reason", REASON)))
+          .isGreaterThanOrEqualTo(500);
+    } finally {
+      asOwner(Effects.TENANT, "alter table audit_log drop constraint shut");
+    }
+
+    assertThat(awaitLetter(job).state()).isEqualTo("PARKED");
+    assertThat(stateOf("facts", event)).isEqualTo("PARKED");
+  }
+
+  private List<String> entriesOf(String letter) {
+    return effects.in(
+        Effects.TENANT,
+        () ->
+            database
+                .sql(
+                    """
+                    select action || ': ' || coalesce(detail ->> 'reason', '') from audit_log
+                     where detail ->> 'letter' = ? order by seq
+                    """)
+                .param(letter)
+                .query(String.class)
+                .list());
+  }
+
+  private static Message tooLarge() {
+    return new Message(
+        FACTS,
+        ProbeApplication.NOTED,
+        UUID.randomUUID(),
+        null,
+        Map.of("text", "x".repeat(1024 * 1024)));
   }
 
   private UUID parkedEvent(UUID entity, int failures) {

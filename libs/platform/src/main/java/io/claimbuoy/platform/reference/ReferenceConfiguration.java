@@ -1,5 +1,6 @@
 package io.claimbuoy.platform.reference;
 
+import io.claimbuoy.platform.crypto.TenantKeys;
 import io.claimbuoy.platform.messaging.EventReader;
 import io.claimbuoy.platform.tenancy.TenantWalk;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -25,8 +26,8 @@ public class ReferenceConfiguration {
   }
 
   @Bean
-  TenantRefs tenantRefs(JdbcClient database) {
-    return new TenantRefs(database);
+  TenantRefs tenantRefs(JdbcClient database, TenantKeys keys) {
+    return new TenantRefs(database, keys);
   }
 
   @Bean

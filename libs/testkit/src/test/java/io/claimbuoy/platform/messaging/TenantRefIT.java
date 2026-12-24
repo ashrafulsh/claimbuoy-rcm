@@ -16,11 +16,13 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.support.TransactionTemplate;
 
 class TenantRefIT extends MessagingTest {
 
   private final UUID tenant = UUID.randomUUID();
 
+  @Autowired private TransactionTemplate transaction;
   @Autowired private TenantRefs tenants;
 
   @Test
@@ -59,7 +61,9 @@ class TenantRefIT extends MessagingTest {
     changed("SUSPENDED", 0);
     awaitKnown();
 
-    tenants.ensureTenant(tenant);
+    TenantContext.run(
+        TenantScope.wholeTenant(tenant),
+        () -> transaction.executeWithoutResult(status -> tenants.ensureTenant(tenant)));
 
     assertThat(tenants.ids()).doesNotContain(tenant);
   }

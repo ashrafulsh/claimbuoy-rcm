@@ -241,6 +241,8 @@ public enum LocalService {
             .withEnv("KC_HOSTNAME_BACKCHANNEL_DYNAMIC", "true")
             .withEnv("EDGE_CLIENT_SECRET", Passwords.IDENTITY)
             .withEnv("BILLING_CLIENT_SECRET", Passwords.IDENTITY)
+            .withEnv("LEDGER_CLIENT_SECRET", Passwords.IDENTITY)
+            .withEnv("INSIGHT_CLIENT_SECRET", Passwords.IDENTITY)
             .withEnv("EDGE_ADDRESS", "http://localhost:" + edgePort())
             .withEnv("EDGE_INSIDE_ADDRESS", "http://host.docker.internal:" + edgePort())
             .withExtraHost("host.docker.internal", "host-gateway")

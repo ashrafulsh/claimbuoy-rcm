@@ -312,6 +312,62 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/PersonGrants" }
         default: { $ref: "#/components/responses/Refused" }
+  /internal/v1/keys/transit/{version}:
+    get:
+      tags: [Keys]
+      operationId: getTransitKey
+      summary: Key that opens the sealed part of an event
+      description: >-
+        The key is wrapped with the public key of the caller, which is part of the configuration of
+        this service. A token alone opens nothing.
+      x-callers: [ledger, insight]
+      security:
+        - serviceSignIn: []
+      parameters:
+        - name: version
+          in: path
+          required: true
+          description: Version of the key, as the sealed part names it
+          schema: { type: integer, format: int32, minimum: 1 }
+        - name: X-CB-Tenant
+          in: header
+          required: true
+          description: Tenant of the caller's own work
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: The wrapped key
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WrappedKey" }
+        default: { $ref: "#/components/responses/Refused" }
+  /internal/v1/session-events:
+    post:
+      tags: [SessionEvents]
+      operationId: recordSessionEvent
+      summary: Record that a person signed in or out
+      description: >-
+        A session is usable only after this answer. A sign-out is sent again until it is answered,
+        so one sign-out can be recorded twice.
+      x-callers: [gate]
+      x-repeatable: true
+      security:
+        - serviceSignIn: []
+      parameters:
+        - name: X-CB-Tenant
+          in: header
+          required: true
+          description: Tenant of the person, or the system tenant for a platform administrator
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SessionEvent" }
+      responses:
+        "204":
+          description: Recorded
+        default: { $ref: "#/components/responses/Refused" }
   /api/billing/v1/system-checks:
     post:
       tags: [SystemChecks]
@@ -651,6 +707,18 @@ components:
         practices:
           type: array
           items: { type: string, format: uuid }
+    WrappedKey:
+      type: object
+      required: [version, key]
+      properties:
+        version: { type: integer, format: int32 }
+        key: { type: string, format: byte, description: Wrapped with RSA-OAEP and SHA-256 }
+    SessionEvent:
+      type: object
+      required: [subject, kind]
+      properties:
+        subject: { type: string, format: uuid, description: The subject of the sign-in token }
+        kind: { type: string, enum: [SIGNED_IN, SIGNED_OUT] }
     SystemCheckId:
       type: object
       required: [id]

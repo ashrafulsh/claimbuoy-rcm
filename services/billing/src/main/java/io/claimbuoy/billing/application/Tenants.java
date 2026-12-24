@@ -2,6 +2,11 @@ package io.claimbuoy.billing.application;
 
 import io.claimbuoy.billing.application.People.NewPerson;
 import io.claimbuoy.billing.domain.Tenant;
+import io.claimbuoy.platform.audit.Audit;
+import io.claimbuoy.platform.audit.AuditAction;
+import io.claimbuoy.platform.audit.AuditField;
+import io.claimbuoy.platform.audit.AuditSubject;
+import io.claimbuoy.platform.audit.Audited;
 import io.claimbuoy.platform.tenancy.TenantContext;
 import io.claimbuoy.platform.tenancy.TenantScope;
 import io.claimbuoy.platform.tenancy.TenantSwitch;
@@ -20,14 +25,18 @@ public class Tenants {
   private final People people;
   private final TenantSwitch tenants;
   private final ReferenceEvents events;
+  private final Audit audit;
 
-  public Tenants(TenantStore store, People people, TenantSwitch tenants, ReferenceEvents events) {
+  public Tenants(
+      TenantStore store, People people, TenantSwitch tenants, ReferenceEvents events, Audit audit) {
     this.store = store;
     this.people = people;
     this.tenants = tenants;
     this.events = events;
+    this.audit = audit;
   }
 
+  @Audited(AuditAction.TENANT_ADDED)
   @Transactional
   public Tenant add(
       String name, String username, String administrator, String email, String password) {
@@ -49,6 +58,7 @@ public class Tenants {
           first,
           () -> {
             events.changed(added);
+            audit.note(AuditSubject.TENANT, added.id(), null).with(AuditField.NAME, name);
             return people.add(person);
           });
     } catch (ErrorResponseException refused) {

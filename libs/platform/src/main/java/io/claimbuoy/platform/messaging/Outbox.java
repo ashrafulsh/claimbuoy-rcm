@@ -2,25 +2,28 @@ package io.claimbuoy.platform.messaging;
 
 import io.claimbuoy.platform.tenancy.TenantContext;
 import io.claimbuoy.platform.tenancy.TenantScope;
-import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 public final class Outbox {
 
-  private static final String INSERT =
+  public static final String INSERT_EVENTS =
       """
       insert into outbox
         (id, tenant_id, channel, destination, msg_key, type, headers, payload, created_at)
-      values (?, ?, ?, ?, ?, ?, jsonb_strip_nulls(jsonb_build_object('traceparent', ?::text)),
-              ?::jsonb, ?)
+      select (item ->> 'id')::uuid, (item ->> 'tenant')::uuid, item ->> 'channel',
+             item ->> 'destination', item ->> 'key', item ->> 'type', item -> 'headers',
+             item -> 'payload', (item ->> 'at')::timestamptz
+        from jsonb_array_elements(?::jsonb) with ordinality as messages (item, place)
+       order by place
       """;
 
   private final JdbcTemplate database;
@@ -49,27 +52,38 @@ public final class Outbox {
     if (!TransactionSynchronizationManager.isActualTransactionActive()) {
       throw new IllegalStateException("a message is written in the transaction of its change");
     }
-    TenantScope scope = TenantContext.require();
+    if (!messages.isEmpty()) {
+      database.update(INSERT_EVENTS, rows(channel, TenantContext.require(), messages));
+    }
+  }
+
+  public String events(TenantScope scope, List<Message> events) {
+    return rows(KafkaBroker.CHANNEL, scope, events);
+  }
+
+  private String rows(String channel, TenantScope scope, List<Message> messages) {
     Instant now = clock.instant();
     String trace = traces.current();
-    List<Object[]> rows = new ArrayList<>(messages.size());
+    ArrayNode rows = Event.JSON.createArrayNode();
     for (Message message : messages) {
       Event event = event(message, scope, now, trace);
       event.requireKnown(message.destination(), typesOf(channel, message.destination()));
-      rows.add(
-          new Object[] {
-            event.eventId(),
-            scope.tenant(),
-            channel,
-            message.destination(),
-            scope.tenant() + ":" + message.entity(),
-            message.type(),
-            trace,
-            Event.JSON.writeValueAsString(event),
-            Timestamp.from(now)
-          });
+      ObjectNode row =
+          rows.addObject()
+              .put("id", event.eventId().toString())
+              .put("tenant", scope.tenant().toString())
+              .put("channel", channel)
+              .put("destination", message.destination())
+              .put("key", scope.tenant() + ":" + message.entity())
+              .put("type", message.type())
+              .put("at", now.toString());
+      ObjectNode headers = row.putObject("headers");
+      if (trace != null) {
+        headers.put(Traces.HEADER, trace);
+      }
+      row.set("payload", Event.JSON.valueToTree(event));
     }
-    database.batchUpdate(INSERT, rows);
+    return Event.JSON.writeValueAsString(rows);
   }
 
   private static Event event(Message message, TenantScope scope, Instant now, String trace) {
