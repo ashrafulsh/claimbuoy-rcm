@@ -310,3 +310,7 @@ ClaimBuoy uses the following libraries. Each keeps its own licence. `scripts/not
 - (MIT) string-convert (npm:string-convert:0.2.1 - no url)
 - (MIT) stylis (npm:stylis:4.4.0 - no url)
 - (MIT) throttle-debounce (npm:throttle-debounce:5.0.2 - no url)
+
+## Fonts
+
+- (OFL-1.1) Source Sans 3, copyright Adobe (http://www.adobe.com/), licence text in web/src/ui/fonts/OFL.txt

@@ -96,3 +96,13 @@ components:
         status: { type: integer }
         detail: { type: string }
         instance: { type: string }
+        errors:
+          type: array
+          description: One entry per fault of the request body, only with status 422
+          items: { $ref: "#/components/schemas/FieldFault" }
+    FieldFault:
+      type: object
+      required: [pointer, detail]
+      properties:
+        pointer: { type: string, description: JSON pointer into the request body, example: "#/memberNumber" }
+        detail: { type: string }
