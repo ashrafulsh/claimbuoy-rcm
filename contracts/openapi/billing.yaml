@@ -3,8 +3,8 @@ info:
   title: ClaimBuoy billing
   version: 0.1.0
   description: >-
-    Patients, coverage, charges, claims and denials. For now it holds accounts, practices, tenants and the system
-    check. Every refusal is a problem of RFC 9457. `x-permission` names the permission of contracts/permissions.yaml
+    Patients, coverage, charges, claims and denials. For now it holds accounts, practices, tenants, the system
+    check and the messages that could not be handled. Every refusal is a problem of RFC 9457. `x-permission` names the permission of contracts/permissions.yaml
     that a caller needs, `x-callers` the services that may call an internal address. A POST without `x-repeatable`
     needs the header Idempotency-Key.
   license:
@@ -27,6 +27,8 @@ tags:
     description: What a person may do, for the other services
   - name: SystemChecks
     description: One request that travels through every part of the system
+  - name: DeadLetters
+    description: Messages between the services that could not be handled
 paths:
   /api/billing/v1/me:
     get:
@@ -342,6 +344,57 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/SystemCheck" }
         default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/platform/dead-letters:
+    get:
+      tags: [DeadLetters]
+      operationId: listDeadLetters
+      summary: Messages that could not be handled, the newest first
+      x-permission: platform.queue.read
+      parameters:
+        - name: state
+          in: query
+          description: PARKED without it. Jobs of a queue are only known while they are parked.
+          schema: { $ref: "#/components/schemas/DeadLetterState" }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: One page. The first page of the parked ones also holds every parked job.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeadLetterPage" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/platform/dead-letters/{id}/replay:
+    parameters:
+      - { $ref: "#/components/parameters/LetterId" }
+    post:
+      tags: [DeadLetters]
+      operationId: replayDeadLetter
+      summary: Handle a message again, for an event with everything that waits behind it
+      x-permission: platform.queue.write
+      x-repeatable: true
+      responses:
+        "202":
+          description: Begun. The entry leaves the list when it worked.
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/platform/dead-letters/{id}/discard:
+    parameters:
+      - { $ref: "#/components/parameters/LetterId" }
+    post:
+      tags: [DeadLetters]
+      operationId: discardDeadLetter
+      summary: Give a message up for good
+      x-permission: platform.queue.write
+      x-repeatable: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DiscardReason" }
+      responses:
+        "204":
+          description: Given up
+        default: { $ref: "#/components/responses/Refused" }
 components:
   securitySchemes:
     signIn:
@@ -360,6 +413,12 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    LetterId:
+      name: id
+      in: path
+      required: true
+      description: The id of an entry of the list
+      schema: { type: string, pattern: "^(event|job|unsent):[A-Za-z0-9.:-]+$", maxLength: 200 }
     Limit:
       name: limit
       in: query
@@ -619,6 +678,41 @@ components:
           type: integer
           minimum: 0
           description: Time until the answer, only when the tier answered
+    DeadLetterState:
+      type: string
+      enum: [PARKED, REPLAYED, DISCARDED]
+    DeadLetterPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/DeadLetter" }
+        next: { type: string }
+    DeadLetter:
+      type: object
+      description: What is known about a message without showing its content
+      required: [id, kind, source, reader, attempts, state]
+      properties:
+        id: { type: string }
+        kind:
+          type: string
+          enum: [EVENT, JOB, UNSENT]
+          description: An event a reader gave up on, a job a worker gave up on, or a message that never left
+        source: { type: string, description: Topic or queue }
+        reader: { type: string, description: "Who should have handled it, empty for UNSENT" }
+        type: { type: string }
+        messageId: { type: string, format: uuid }
+        tenantId: { type: string, format: uuid }
+        at: { type: string, format: date-time }
+        attempts: { type: integer, minimum: 0, description: "0 for an event that only waits behind another" }
+        error: { type: string }
+        state: { $ref: "#/components/schemas/DeadLetterState" }
+    DiscardReason:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 10, maxLength: 500, pattern: '^[^\x00-\x1f\x7f]+$' }
     Problem:
       type: object
       description: RFC 9457 problem details

@@ -3,3 +3,12 @@ billing:
     reason: Result of the technical self test. Holds nothing about a customer.
   - table: tenant_registry
     reason: The list of tenants itself. Holds a name and a state, and only a platform administrator reads the list.
+edi:
+  - table: tenant_ref
+    reason: Which tenants are open. Holds an id and a state, and schedules walk it.
+insight:
+  - table: tenant_ref
+    reason: Which tenants are open. Holds an id and a state, and schedules walk it.
+ledger:
+  - table: tenant_ref
+    reason: Which tenants are open. Holds an id and a state, and schedules walk it.

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PartnerPing",
+  "description": "Ask the simulated partner whether it is there.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["checkId"],
+  "properties": {
+    "checkId": { "type": "string", "format": "uuid" }
+  }
+}

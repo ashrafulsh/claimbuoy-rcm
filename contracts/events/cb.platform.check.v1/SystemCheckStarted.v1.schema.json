@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SystemCheckStarted",
+  "description": "Somebody pressed the button of the system check.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["checkId"],
+  "properties": {
+    "checkId": { "type": "string", "format": "uuid" }
+  }
+}

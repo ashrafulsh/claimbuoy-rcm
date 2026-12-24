@@ -1,0 +1,103 @@
+topics:
+  - name: cb.billing.reference.v1
+    owner: billing
+    readers: [edi, ledger, insight]
+    kept: compacted
+    megabytes: 1
+    events: [TenantChanged, PracticeChanged, PayerChanged, RoleMapChanged]
+  - name: cb.billing.patient.v1
+    owner: billing
+    readers: [ledger, insight]
+    kept: compacted
+    megabytes: 1
+    events: [PatientChanged, CoverageChanged]
+  - name: cb.billing.encounter.v1
+    owner: billing
+    readers: [ledger, insight]
+    kept: 30d
+    megabytes: 1
+    events: [EncounterFinalized, EncounterVoided]
+  - name: cb.billing.claim.v1
+    owner: billing
+    readers: [ledger, insight]
+    kept: 30d
+    megabytes: 1
+    events: [ClaimCreated, ClaimSubmitted, ClaimStateChanged, ClaimClosed, DenialOpened, DenialClosed, UnderpaymentOpened, UnderpaymentClosed]
+  - name: cb.edi.answer.v1
+    owner: edi
+    readers: [billing, insight]
+    kept: 30d
+    megabytes: 2
+    events: [BatchSent, BatchHeld, BatchClaimsOmitted, BatchAbandoned, BatchRejected, ClaimAcknowledged, ClaimStatusReported, EligibilityAnswered, AuthorizationAnswered]
+  - name: cb.edi.remittance.v1
+    owner: edi
+    readers: [ledger, insight]
+    kept: 30d
+    megabytes: 2
+    events: [RemittanceReceived, RemittanceClaimReceived, RemittanceCompleted]
+  - name: cb.ledger.money.v1
+    owner: ledger
+    readers: [billing, insight]
+    kept: 30d
+    megabytes: 2
+    events: [ClaimPosted, ClaimUnposted, PatientBalanceChanged, JournalPosted, DepositMatched, PeriodClosed, PeriodReopened, ArSnapshotTaken]
+  - name: cb.platform.check.v1
+    owner: billing
+    writers: [billing, edi, insight]
+    readers: [billing, edi, insight]
+    kept: 1d
+    megabytes: 1
+    events: [SystemCheckStarted, SystemCheckAnswered]
+  - name: cb.audit.entry.v1
+    owner: billing
+    writers: [billing, edi, ledger, insight]
+    readers: [insight]
+    kept: 7d
+    megabytes: 1
+    events: [AuditRecorded]
+
+queues:
+  - name: cb.platform.ping
+    writer: billing
+    reader: edi
+    jobs: [PartnerPing]
+  - name: cb.edi.send-batch
+    writer: billing
+    reader: edi
+    jobs: [SendBatch]
+    retry: {times: 5, first: 30s, longest: 10m}
+  - name: cb.edi.poll-partner
+    writer: edi
+    reader: edi
+    jobs: [PollPartner]
+    retry: {times: 3, first: 60s, longest: 5m}
+  - name: cb.edi.inquiry
+    writer: billing
+    reader: edi
+    jobs: [CheckEligibility, CheckClaimStatus, RequestAuthorization]
+    retry: {times: 3, first: 10s, longest: 60s}
+  - name: cb.edi.process-file
+    writer: edi
+    reader: edi
+    jobs: [ProcessFile]
+    retry: {times: 3, first: 10s, longest: 2m}
+  - name: cb.ledger.render-statement
+    writer: ledger
+    reader: ledger
+    jobs: [RenderStatement]
+    retry: {times: 5, first: 30s, longest: 10m}
+  - name: cb.ledger.send-mail
+    writer: ledger
+    reader: ledger
+    jobs: [SendMail]
+    retry: {times: 5, first: 60s, longest: 30m}
+  - name: cb.billing.send-mail
+    writer: billing
+    reader: billing
+    jobs: [SendMail]
+    retry: {times: 5, first: 60s, longest: 30m}
+  - name: cb.billing.render-letter
+    writer: billing
+    reader: billing
+    jobs: [RenderLetter]
+    retry: {times: 5, first: 30s, longest: 10m}
