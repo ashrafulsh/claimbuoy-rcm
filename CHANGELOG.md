@@ -20,7 +20,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - Messages between the services: saved with the change they tell about, sent in order, applied once, repeated when they fail, and kept for a person when they keep failing. Changes of companies and practices reach the other services this way. [ADR-007](docs/adr/007-delivery-between-services.md)
 - Page for messages that could not be handled, where the platform operator replays or discards them.
 - One trace from the browser over the brokers to the last reader. Logs and traces show only fields on a list, with e-mail addresses, member ids and tax ids masked.
-- Three dashboards and four alerts in Grafana, each alert with a runbook.
+- Audit trail: every write, denied request, sign-in and sign-out leaves an entry in a chain of hashes, written in the same transaction. Copies and daily anchors outside the databases show when a chain was changed or cut. `scripts/audit-verify.sh` checks all chains. [Audit trail and keys](docs/security/keys.md)
+- Keys for each company and service, sealed columns, search in sealed values by exact match, sealed names in events, and a new version of a key without a stop.
+- Three dashboards and six alerts in Grafana, each alert with a runbook.
 - `scripts/kafka.sh` and `scripts/rabbit.sh` to look into the brokers; the rights of every service on them come from `contracts/messages.yaml`.
 - Schemas of all events and a check that refuses a change that a reader could not follow.
 - Health endpoints of the six services.

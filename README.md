@@ -68,11 +68,11 @@ Browser tests against the running stack:
 cd e2e && npm ci --ignore-scripts && npx playwright install chromium && npm test
 ```
 
-A red row on the system check page: [runbook](docs/runbooks/system-check.md). Nobody can sign in: [runbook](docs/runbooks/sign-in-down.md). Messages wait or fail: [outbox](docs/runbooks/outbox-stuck.md), [dead letters](docs/runbooks/dead-letters.md), [slow readers](docs/runbooks/consumer-lag.md).
+A red row on the system check page: [runbook](docs/runbooks/system-check.md). Nobody can sign in: [runbook](docs/runbooks/sign-in-down.md). Messages wait or fail: [outbox](docs/runbooks/outbox-stuck.md), [dead letters](docs/runbooks/dead-letters.md), [slow readers](docs/runbooks/consumer-lag.md). An entry of the audit trail was changed: [runbook](docs/runbooks/audit-chain-broken.md). A protected value cannot be read: [runbook](docs/runbooks/sealed-value-unreadable.md).
 
 In the profile `full`, Grafana on <http://localhost:21430> has the dashboards, alerts and traces.
 
-Who may do what: [roles and permissions](docs/security/permissions.md). How tenants are kept apart: [ADR-002](docs/adr/002-sign-in-and-tenants.md). How a message arrives exactly once in effect: [ADR-007](docs/adr/007-delivery-between-services.md).
+Who may do what: [roles and permissions](docs/security/permissions.md). What the audit trail proves and where the keys are: [audit trail and keys](docs/security/keys.md). How tenants are kept apart: [ADR-002](docs/adr/002-sign-in-and-tenants.md). How a message arrives exactly once in effect: [ADR-007](docs/adr/007-delivery-between-services.md).
 
 ## Limits
 

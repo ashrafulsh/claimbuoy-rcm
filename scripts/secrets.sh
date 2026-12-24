@@ -10,8 +10,10 @@ password_names=(
   postgres_{billing,edi,ledger,insight}_{owner,app,relay,support}
   kafka_{admin,billing,edi,ledger,insight} rabbitmq_{admin,billing,edi,ledger,insight}
   redis_{health,support,edge,billing,edi,ledger,insight}
-  elasticsearch_{superuser,insight} keycloak_{admin,edge_client,billing_client} grafana_admin
+  elasticsearch_{superuser,insight} keycloak_{admin,edge_client,billing_client,ledger_client,insight_client} grafana_admin
 )
+master_keys=(billing edi ledger insight)
+transit_readers=(ledger insight)
 
 secret() {
   cat "$secrets_dir/$1"
@@ -19,6 +21,18 @@ secret() {
 
 write_password() {
   [ -s "$secrets_dir/$1" ] || openssl rand -hex 16 | tr -d '\n' >"$secrets_dir/$1"
+}
+
+write_master_key() {
+  [ -s "$secrets_dir/master_key_$1" ] || openssl rand -hex 32 | tr -d '\n' >"$secrets_dir/master_key_$1"
+}
+
+write_transit_pair() {
+  local private=$secrets_dir/transit_private_key_$1 public=$secrets_dir/transit_public_key_$1
+  [ -s "$private" ] || openssl genpkey -quiet -algorithm RSA -pkeyopt rsa_keygen_bits:3072 |
+    openssl pkcs8 -topk8 -nocrypt -outform DER | openssl base64 -A >"$private"
+  [ -s "$public" ] || openssl base64 -A -d -in "$private" | openssl pkey -inform DER -pubout -outform DER |
+    openssl base64 -A >"$public"
 }
 
 kafka_properties() {
@@ -78,6 +92,8 @@ init() {
   mkdir -p "$secrets_dir"
   chmod 700 "$secrets_dir"
   for name in "${password_names[@]}"; do write_password "$name"; done
+  for name in "${master_keys[@]}"; do write_master_key "$name"; done
+  for name in "${transit_readers[@]}"; do write_transit_pair "$name"; done
   { kafka_properties inside; kafka_properties host; } >"$secrets_dir/kafka_properties"
   rabbitmq_definitions >"$secrets_dir/rabbitmq_definitions"
   redis_conf >"$secrets_dir/redis_conf"

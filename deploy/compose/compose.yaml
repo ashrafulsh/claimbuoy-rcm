@@ -58,13 +58,15 @@ services:
     environment:
       <<: *service-environment
       POSTGRES_ADDRESS: postgres:5432
+      AUDIT_ANCHORS: /anchors
       KAFKA_ADDRESS: kafka:9092
       RABBITMQ_ADDRESS: rabbitmq:5672
       REDIS_HOST: redis
       REDIS_PORT: "6379"
       KEYCLOAK_ADDRESS: http://keycloak:8080
       CLAIMBUOY_SEARCH: ${CLAIMBUOY_SEARCH:-false}
-    secrets: [postgres_billing_owner, postgres_billing_app, postgres_billing_relay, kafka_billing, rabbitmq_billing, redis_billing, keycloak_billing_client]
+    secrets: [postgres_billing_owner, postgres_billing_app, postgres_billing_relay, kafka_billing, rabbitmq_billing, redis_billing, keycloak_billing_client, master_key_billing, transit_public_key_ledger, transit_public_key_insight]
+    volumes: ["audit-anchor:/anchors:ro"]
     depends_on: *brokers-and-database
     profiles: [core, search, full]
     mem_limit: 512m
@@ -79,10 +81,12 @@ services:
     environment:
       <<: *service-environment
       POSTGRES_ADDRESS: postgres:5432
+      AUDIT_ANCHORS: /anchors
       KAFKA_ADDRESS: kafka:9092
       RABBITMQ_ADDRESS: rabbitmq:5672
       PARTNER_ADDRESS: http://payersim:21414
-    secrets: [postgres_edi_owner, postgres_edi_app, postgres_edi_relay, kafka_edi, rabbitmq_edi]
+    secrets: [postgres_edi_owner, postgres_edi_app, postgres_edi_relay, kafka_edi, rabbitmq_edi, master_key_edi]
+    volumes: ["audit-anchor:/anchors:ro"]
     depends_on: *brokers-and-database
     profiles: [core, search, full]
     mem_limit: 448m
@@ -98,9 +102,13 @@ services:
     environment:
       <<: *service-environment
       POSTGRES_ADDRESS: postgres:5432
+      AUDIT_ANCHORS: /anchors
       KAFKA_ADDRESS: kafka:9092
       RABBITMQ_ADDRESS: rabbitmq:5672
-    secrets: [postgres_ledger_owner, postgres_ledger_app, postgres_ledger_relay, kafka_ledger, rabbitmq_ledger]
+      BILLING_ADDRESS: billing:21410
+      KEYCLOAK_ADDRESS: http://keycloak:8080
+    secrets: [postgres_ledger_owner, postgres_ledger_app, postgres_ledger_relay, kafka_ledger, rabbitmq_ledger, master_key_ledger, transit_private_key_ledger, keycloak_ledger_client]
+    volumes: ["audit-anchor:/anchors:ro"]
     depends_on: *brokers-and-database
     profiles: [core, search, full]
     mem_limit: 448m
@@ -115,10 +123,14 @@ services:
     environment:
       <<: *service-environment
       POSTGRES_ADDRESS: postgres:5432
+      AUDIT_ANCHORS: /anchors
       KAFKA_ADDRESS: kafka:9092
       RABBITMQ_ADDRESS: rabbitmq:5672
       SEARCH_ADDRESS: http://elasticsearch:9200
-    secrets: [postgres_insight_owner, postgres_insight_app, postgres_insight_relay, kafka_insight, rabbitmq_insight, elasticsearch_insight]
+      BILLING_ADDRESS: billing:21410
+      KEYCLOAK_ADDRESS: http://keycloak:8080
+    secrets: [postgres_insight_owner, postgres_insight_app, postgres_insight_relay, kafka_insight, rabbitmq_insight, elasticsearch_insight, master_key_insight, transit_private_key_insight, keycloak_insight_client]
+    volumes: ["audit-anchor:/anchors"]
     depends_on: *brokers-and-database
     profiles: [search, full]
     mem_limit: 448m
@@ -281,6 +293,7 @@ services:
       - |
         export KC_BOOTSTRAP_ADMIN_PASSWORD="$$(</run/secrets/keycloak_admin)" KC_DB_PASSWORD="$$(</run/secrets/postgres_keycloak)"
         export EDGE_CLIENT_SECRET="$$(</run/secrets/keycloak_edge_client)" BILLING_CLIENT_SECRET="$$(</run/secrets/keycloak_billing_client)"
+        export LEDGER_CLIENT_SECRET="$$(</run/secrets/keycloak_ledger_client)" INSIGHT_CLIENT_SECRET="$$(</run/secrets/keycloak_insight_client)"
         exec /opt/keycloak/bin/kc.sh start-dev --import-realm
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
@@ -294,7 +307,7 @@ services:
       EDGE_ADDRESS: http://localhost:21400
       EDGE_INSIDE_ADDRESS: http://edge:21400
       JAVA_OPTS_KC_HEAP: -XX:MaxRAMPercentage=55
-    secrets: [keycloak_admin, keycloak_edge_client, keycloak_billing_client, postgres_keycloak]
+    secrets: [keycloak_admin, keycloak_edge_client, keycloak_billing_client, keycloak_ledger_client, keycloak_insight_client, postgres_keycloak]
     tmpfs: ["/tmp:size=64m,mode=1777", "/opt/keycloak/data:size=64m,uid=1000,gid=0"]
     volumes:
       - ../keycloak/HealthProbe.java:/probe/HealthProbe.java:ro
@@ -411,6 +424,7 @@ networks:
   partner-store:
 
 volumes:
+  audit-anchor:
   postgres-data:
   kafka-data:
   rabbitmq-data:
@@ -446,6 +460,16 @@ secrets:
   keycloak_admin: { file: ../../.local/secrets/keycloak_admin }
   keycloak_edge_client: { file: ../../.local/secrets/keycloak_edge_client }
   keycloak_billing_client: { file: ../../.local/secrets/keycloak_billing_client }
+  keycloak_ledger_client: { file: ../../.local/secrets/keycloak_ledger_client }
+  keycloak_insight_client: { file: ../../.local/secrets/keycloak_insight_client }
+  master_key_billing: { file: ../../.local/secrets/master_key_billing }
+  master_key_edi: { file: ../../.local/secrets/master_key_edi }
+  master_key_ledger: { file: ../../.local/secrets/master_key_ledger }
+  master_key_insight: { file: ../../.local/secrets/master_key_insight }
+  transit_private_key_ledger: { file: ../../.local/secrets/transit_private_key_ledger }
+  transit_private_key_insight: { file: ../../.local/secrets/transit_private_key_insight }
+  transit_public_key_ledger: { file: ../../.local/secrets/transit_public_key_ledger }
+  transit_public_key_insight: { file: ../../.local/secrets/transit_public_key_insight }
   elasticsearch_superuser: { file: ../../.local/secrets/elasticsearch_superuser }
   elasticsearch_insight: { file: ../../.local/secrets/elasticsearch_insight }
   grafana_admin: { file: ../../.local/secrets/grafana_admin }
