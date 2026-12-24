@@ -39,6 +39,7 @@ import org.springframework.security.oauth2.server.resource.web.authentication.Be
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
+import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.firewall.RequestRejectedHandler;
 import org.springframework.security.web.firewall.StrictHttpFirewall;
 import tools.jackson.databind.json.JsonMapper;
@@ -143,17 +144,22 @@ class SignInAutoConfiguration {
                 refusals
                     .authenticationEntryPoint(signInFirst)
                     .accessDeniedHandler(
-                        (request, response, refused) ->
+                        (request, response, refused) -> {
+                          if (refused instanceof CsrfException) {
+                            signInFirst.commence(request, response, null);
+                          } else {
                             write(
                                 response,
                                 json,
                                 Problems.of(
                                     HttpStatus.FORBIDDEN,
                                     "access-denied",
-                                    "This is not open to you."))))
+                                    "This is not open to you."));
+                          }
+                        }))
         .sessionManagement(
             session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-        .csrf(AbstractHttpConfigurer::disable)
+        .csrf(writes -> writes.csrfTokenRepository(new NoFormToken()))
         .logout(AbstractHttpConfigurer::disable)
         .requestCache(AbstractHttpConfigurer::disable)
         .build();

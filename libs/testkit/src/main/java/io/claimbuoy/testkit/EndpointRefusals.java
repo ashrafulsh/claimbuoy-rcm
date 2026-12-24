@@ -23,6 +23,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.security.web.FilterChainProxy;
+import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -39,6 +41,7 @@ public abstract class EndpointRefusals {
   @LocalServerPort private int port;
   @Autowired private Operations operations;
   @Autowired private RequestMappingHandlerMapping requestMappingHandlerMapping;
+  @Autowired private FilterChainProxy filters;
 
   protected abstract UUID tenant();
 
@@ -86,6 +89,11 @@ public abstract class EndpointRefusals {
                                     token.getValue(),
                                     401,
                                     "sign-in-required"))));
+  }
+
+  @Test
+  void writesWithoutAnAccessTokenMeetTheProtectionAgainstForgery() {
+    assertThat(filters.getFilters("/api/")).hasAtLeastOneElementOfType(CsrfFilter.class);
   }
 
   @TestFactory

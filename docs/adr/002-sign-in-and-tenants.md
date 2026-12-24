@@ -10,7 +10,7 @@ One installation serves many billing companies, and each of them works for many 
 
 **Sign-in.** People sign in at Keycloak. `edge` runs the authorization code flow with PKCE as a confidential client and keeps the tokens in Redis, in a database of their own that no other login can open: who reads the name of a session could take it over. The browser gets the cookie `__Host-cb` and nothing else: `HttpOnly`, `Secure`, `SameSite=Lax`, a new value at each sign-in. A session ends after 30 minutes without a click, after 8 hours in any case, and when the account is closed or its roles change. If Keycloak does not answer at that moment, the services still refuse the old roles from the next request on, and the page asks to save again.
 
-**Writes** need two more things: an `Origin` that is ours, and the header `X-CB-CSRF` with the token of the session.
+**Writes** need two more things: an `Origin` that is ours, and the header `X-CB-CSRF` with the token of the session. The services behind `edge` keep the same protection switched on: they take a write only with an access token in the `Authorization` header, which a browser never adds by itself, and answer everything else with 401.
 
 **Who may do what.** Each service checks the signature, the issuer, the audience and the age of the token by itself. The tenant comes from the token and from nowhere else. The permission of each address is written in its contract as `x-permission`, and the service reads it from there. An address without one is refused, and a test names it. The roles that count are those that stand in the token *and* in our database, so a role that was taken away is gone although the token still names it.
 
