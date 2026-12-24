@@ -26,6 +26,18 @@
     </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-resttestclient</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers-kafka</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers-postgresql</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-data-jpa</artifactId>
       <scope>test</scope>
     </dependency>
@@ -54,6 +66,9 @@
         <configuration>
           <excludes>
             <exclude>io/claimbuoy/testkit/HealthContract*</exclude>
+            <exclude>io/claimbuoy/testkit/LocalService*</exclude>
+            <exclude>io/claimbuoy/testkit/OpenApiContract*</exclude>
+            <exclude>io/claimbuoy/testkit/PinnedImages*</exclude>
             <exclude>io/claimbuoy/testkit/ServiceArchitecture*</exclude>
           </excludes>
         </configuration>
