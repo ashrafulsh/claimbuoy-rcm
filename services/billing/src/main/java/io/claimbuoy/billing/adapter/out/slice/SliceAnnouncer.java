@@ -5,12 +5,10 @@ import io.claimbuoy.platform.slice.SliceEvent;
 import io.claimbuoy.platform.slice.SliceMessages;
 import java.time.Duration;
 import java.util.UUID;
-import org.springframework.context.annotation.Profile;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
 @Component
-@Profile("slice")
 class SliceAnnouncer implements CheckAnnouncer {
 
   private static final String LAST = "cb:slice:last";

@@ -8,6 +8,7 @@ import io.claimbuoy.billing.domain.Tier;
 import io.claimbuoy.platform.slice.SliceEvent;
 import io.claimbuoy.platform.slice.SliceMessages;
 import io.claimbuoy.testkit.LocalService;
+import io.claimbuoy.testkit.SignedTokens;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -15,6 +16,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,13 +28,11 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @AutoConfigureRestTestClient
-@ActiveProfiles("slice")
 @ContextConfiguration(initializers = BillingServices.class)
 class SystemCheckIT {
 
@@ -45,6 +45,15 @@ class SystemCheckIT {
   @Autowired private StringRedisTemplate redis;
   @Autowired private AnsweringPartner partner;
   @Autowired private SystemChecks checks;
+
+  @BeforeEach
+  void signInAsThePlatform() {
+    client =
+        client
+            .mutate()
+            .defaultHeader("Authorization", "Bearer " + SignedTokens.LOCAL.platformAdmin())
+            .build();
+  }
 
   @AfterEach
   void bringEverythingBack() {
