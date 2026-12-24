@@ -3,7 +3,7 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 cd "$root"
 logs=$root/target/check
-all_groups=(java_tests java_format guards refused_words shell_lint script_tests notices)
+all_groups=(java_tests java_format web guards refused_words shell_lint script_tests notices)
 groups=()
 fast=false
 
@@ -34,6 +34,21 @@ java_tests() {
 
 java_format() {
   ./mvnw -q spotless:check
+}
+
+node_modules() {
+  [ "$1/node_modules/.package-lock.json" -nt "$1/package-lock.json" ] || npm --prefix "$1" ci --ignore-scripts --no-fund
+}
+
+web() {
+  node_modules web
+  node_modules e2e
+  npm --prefix web run generate
+  npm --prefix web run types
+  npm --prefix e2e run types
+  npm --prefix web run lint
+  (cd e2e && ../web/node_modules/.bin/eslint --max-warnings 0 .)
+  npm --prefix web test -- --coverage
 }
 
 guards() {
@@ -67,6 +82,11 @@ notices() {
   scripts/notices.sh --self-test
   scripts/notices.sh --check
 }
+
+free_mib=${CLAIMBUOY_FREE_MIB:-$(($(awk '/^MemAvailable/ { print $2 }' /proc/meminfo) / 1024))}
+if ! $fast && [[ " ${groups[*]} " == *" java_tests "* ]] && [ "$free_mib" -lt 3072 ]; then
+  refuse "cannot start: the integration tests need 3072 MiB of free memory, measured $free_mib MiB; stop the stack or close other programs"
+fi
 
 mkdir -p "$logs"
 declare -A running

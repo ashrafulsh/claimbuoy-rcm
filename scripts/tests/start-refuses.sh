@@ -6,6 +6,12 @@ enough=20000
 tools=$HOME/.local/opt/ent
 [ ! -f "$tools/env.sh" ] || export JAVA_HOME=$tools/jdk
 
+fake=$(mktemp -d)
+trap 'rm -rf "$fake"' EXIT
+mkdir "$fake/secrets"
+echo present >"$fake/secrets/postgres_superuser"
+export CLAIMBUOY_SECRETS_DIR=$fake/secrets
+
 expect() {
   local wanted=$1 text=$2 output status=0
   shift 2
@@ -23,11 +29,9 @@ expect 1 "host has 4667 MiB free, profile search needs at least 4668 MiB" search
 expect 0 "warning: host has 4668 MiB free, profile search may use 6224 MiB" search --docker-free $enough --host-free 4668
 expect 64 "usage:" none
 
-fake=$(mktemp -d)
-trap 'rm -rf "$fake"' EXIT
 printf '#!/bin/sh\nexit 0\n' >"$fake/docker"
 chmod +x "$fake/docker"
-CLAIMBUOY_SECRETS_DIR=$fake/secrets PATH=$fake:$PATH \
+CLAIMBUOY_SECRETS_DIR=$fake/none PATH=$fake:$PATH \
   expect 1 "data of an earlier start exists but its passwords are gone" core --docker-free $enough --host-free $enough
 
 python3 -c 'import socket, time

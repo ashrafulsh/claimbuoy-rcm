@@ -14,10 +14,12 @@ RULES = {
     ".sql": re.compile(r"'(?:''|[^'])*'|\"(?:\"\"|[^\"])*\"|(?P<comment>--[^\n]*|/\*.*?\*/)", re.S),
     ".sh": re.compile(r"\\.|" + DOUBLE + r"|'[^']*'|" + HASH, re.S),
     ".yaml": re.compile(r'"(?:\\.|[^"\\\n])*"|(?<![\w])\'(?:\'\'|[^\'\n])*\'|' + HASH, re.S),
+    ".css": re.compile(DOUBLE + "|" + SINGLE + r"|(?P<comment>/\*.*?\*/)", re.S),
+    ".ts": re.compile(DOUBLE + "|" + SINGLE + r"|`(?:\\.|[^`\\])*`|(?<![:\w\\])" + C_STYLE, re.S),
     ".xml": re.compile(r"(?P<comment><!--.*?-->)", re.S),
     "Dockerfile": re.compile(DOUBLE + "|" + HASH, re.S),
 }
-ALIASES = {".yml": ".yaml", ".bash": ".sh"}
+ALIASES = {".yml": ".yaml", ".bash": ".sh", ".tsx": ".ts", ".js": ".ts"}
 DIRECTIVES = re.compile(r"#!.*|# shellcheck .*")
 VERSION_NOTE = re.compile(r"# v\d+(\.\d+)*")
 PINNED_ACTION = re.compile(r"\./\S+|\S+@[0-9a-f]{40}(\s+# v\d+(\.\d+)*)?")
@@ -27,6 +29,7 @@ BASE_IMAGE = re.compile(r"^FROM\s+(?:--\S+\s+)*(\S+)(?:\s+AS\s+(\S+))?", re.I)
 LITERAL_OR_COMMENT = RULES[".java"]
 DOMAIN = re.compile(r"^(?!.*/src/test/).*(?:^|/)domain/.*\.java$")
 FLOATING_POINT = re.compile(r"\b(?:double|float|Double|Float)\b|\b\d[\d_]*(?:\.\d|[eE][+-]?\d|[dDfF]\b)|(?<![\w.])\.\d")
+PUBLISHED_PORT = re.compile(r"\"((?:[\d.]+:)?)(\d+):\d+\"")
 PINNED_IMAGE = re.compile(r"[A-Z_]+_IMAGE=[a-z0-9./-]+:[\w.-]+@sha256:[0-9a-f]{64}")
 DOCUMENT = re.compile(r"^(?:(?:docs|site)/.*|[^/]+)\.(?:md|mdx|png|svg)$")
 MADE_BY_TOOLS = re.compile(r"(?:^|/)(?:node_modules|dist|\.astro)/")
@@ -135,8 +138,17 @@ def lines_with_pins(path):
     return read(path).splitlines() if wanted else []
 
 
+def check_ports():
+    for path in our_files():
+        if path.startswith("deploy/") and suffix(path) == ".yaml":
+            for number, line in enumerate(read(path).splitlines(), 1):
+                for address, port in PUBLISHED_PORT.findall(re.sub(r"\buser:.*", "", line)):
+                    if address != "127.0.0.1:" or not 21400 <= int(port) <= 21450:
+                        yield f"{path}:{number}: port outside 21400 to 21450 or open to the network: {address}{port}"
+
+
 def main():
-    problems = [problem for check in (check_comments, check_documents, check_domain, check_pins) for problem in check()]
+    problems = [problem for check in (check_comments, check_documents, check_domain, check_pins, check_ports) for problem in check()]
     for problem in problems:
         print(problem)
     print(f"guards: {len(problems)} problems")

@@ -6,6 +6,12 @@ updates:
     schedule: { interval: weekly }
     groups:
       maven: { patterns: ["*"], update-types: [minor, patch] }
+  - package-ecosystem: npm
+    directories: [/web, /e2e]
+    target-branch: dev
+    schedule: { interval: weekly }
+    groups:
+      npm: { patterns: ["*"], update-types: [minor, patch] }
   - package-ecosystem: github-actions
     directory: /
     target-branch: dev

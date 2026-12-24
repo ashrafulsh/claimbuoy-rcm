@@ -11,6 +11,15 @@ in_container() {
     --env HOME=/repo/.local/cache --env MAVEN_USER_HOME=/repo/.local/cache/m2 "$(image "$tool")" "$@"
 }
 
+build_pages() {
+  if [[ $(node --version 2>/dev/null || true) == v24.* ]]; then
+    [ web/node_modules/.package-lock.json -nt web/package-lock.json ] || npm --prefix web ci --ignore-scripts --no-fund --silent
+    npm --prefix web run --silent build
+  else
+    in_container NODE sh -c 'npm --prefix web ci --ignore-scripts --no-fund --silent && npm --prefix web run --silent build'
+  fi
+}
+
 build_jars() {
   local arguments=(-q package -DskipTests)
   if [[ $(java -version 2>&1 || true) == *'version "25'* ]]; then
@@ -31,8 +40,9 @@ build_images() {
 }
 
 case "${1:-all}" in
-  all) build_jars; build_images ;;
+  all) build_pages; build_jars; build_images ;;
+  pages) build_pages ;;
   jars) build_jars ;;
   images) build_images ;;
-  *) echo "usage: scripts/build.sh [jars|images]" >&2; exit 64 ;;
+  *) echo "usage: scripts/build.sh [pages|jars|images]" >&2; exit 64 ;;
 esac
