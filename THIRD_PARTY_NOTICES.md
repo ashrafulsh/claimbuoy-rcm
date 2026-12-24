@@ -130,6 +130,7 @@ ClaimBuoy uses the following libraries. Each keeps its own licence. `scripts/not
 - (Apache License, Version 2.0) spring-cloud-starter (org.springframework.cloud:spring-cloud-starter:5.1.1 - https://projects.spring.io/spring-cloud)
 - (Apache License, Version 2.0) spring-cloud-starter-gateway-server-webflux (org.springframework.cloud:spring-cloud-starter-gateway-server-webflux:5.1.1 - https://projects.spring.io/spring-cloud)
 - (Apache License, Version 2.0) spring-security-crypto (org.springframework.security:spring-security-crypto:7.2.1 - https://spring.io/projects/spring-security)
+- (Apache License, Version 2.0) StAEDI : Streaming API for EDI for Java (io.xlate:staedi:1.28.0 - https://github.com/xlate/staedi)
 - (Apache License, Version 2.0) tomcat-embed-core (org.apache.tomcat.embed:tomcat-embed-core:11.0.30 - https://tomcat.apache.org/)
 - (Apache License, Version 2.0) tomcat-embed-el (org.apache.tomcat.embed:tomcat-embed-el:11.0.30 - https://tomcat.apache.org/)
 - (Apache License, Version 2.0) tomcat-embed-websocket (org.apache.tomcat.embed:tomcat-embed-websocket:11.0.30 - https://tomcat.apache.org/)

@@ -24,6 +24,7 @@
   <modules>
     <module>libs/testkit</module>
     <module>libs/platform</module>
+    <module>libs/x12</module>
     <module>services/edge</module>
     <module>services/billing</module>
     <module>services/edi</module>

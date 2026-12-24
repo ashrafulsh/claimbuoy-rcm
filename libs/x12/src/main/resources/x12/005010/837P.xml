@@ -1,0 +1,533 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schema xmlns="http://xlate.io/EDISchema/v4">
+  <transaction>
+    <sequence>
+      <segment type="BHT" minOccurs="1" maxOccurs="1"/>
+      <loop code="ENTITY" minOccurs="0" maxOccurs="10">
+        <sequence>
+          <segment type="NM1" minOccurs="1" maxOccurs="1"/>
+          <segment type="PER" minOccurs="0" maxOccurs="2"/>
+        </sequence>
+      </loop>
+      <loop code="LEVEL" minOccurs="1" maxOccurs="99999" levelIdPosition="1" parentIdPosition="2">
+        <sequence>
+          <segment type="HL" minOccurs="1" maxOccurs="1"/>
+          <segment type="PRV" minOccurs="0" maxOccurs="1"/>
+          <segment type="SBR" minOccurs="0" maxOccurs="1"/>
+          <segment type="PAT" minOccurs="0" maxOccurs="1"/>
+          <loop code="PARTY" minOccurs="0" maxOccurs="10">
+            <sequence>
+              <segment type="NM1" minOccurs="1" maxOccurs="1"/>
+              <segment type="N3" minOccurs="0" maxOccurs="1"/>
+              <segment type="N4" minOccurs="0" maxOccurs="1"/>
+              <segment type="DMG" minOccurs="0" maxOccurs="1"/>
+              <segment type="REF" minOccurs="0" maxOccurs="8"/>
+              <segment type="PER" minOccurs="0" maxOccurs="2"/>
+            </sequence>
+          </loop>
+          <loop code="CLAIM" minOccurs="0" maxOccurs="5000">
+            <sequence>
+              <segment type="CLM" minOccurs="1" maxOccurs="1"/>
+              <segment type="DTP" minOccurs="0" maxOccurs="20"/>
+              <segment type="REF" minOccurs="0" maxOccurs="20"/>
+              <segment type="HI" minOccurs="0" maxOccurs="1"/>
+              <loop code="CLAIMPARTY" minOccurs="0" maxOccurs="9">
+                <sequence>
+                  <segment type="NM1" minOccurs="1" maxOccurs="1"/>
+                  <segment type="PRV" minOccurs="0" maxOccurs="1"/>
+                  <segment type="REF" minOccurs="0" maxOccurs="4"/>
+                </sequence>
+              </loop>
+              <loop code="LINE" minOccurs="0" maxOccurs="5000">
+                <sequence>
+                  <segment type="LX" minOccurs="1" maxOccurs="1"/>
+                  <segment type="SV1" minOccurs="1" maxOccurs="1"/>
+                  <segment type="DTP" minOccurs="0" maxOccurs="15"/>
+                  <segment type="REF" minOccurs="0" maxOccurs="15"/>
+                </sequence>
+              </loop>
+            </sequence>
+          </loop>
+        </sequence>
+      </loop>
+    </sequence>
+  </transaction>
+  <implementation>
+    <sequence>
+      <segment type="BHT" minOccurs="1" maxOccurs="1"/>
+      <loop type="ENTITY" code="CB-SUBMITTER" discriminator="1" minOccurs="1" maxOccurs="1">
+        <sequence>
+          <segment type="NM1" minOccurs="1" maxOccurs="1">
+            <sequence>
+              <element position="1" minOccurs="1">
+                <enumeration>
+                  <value>41</value>
+                </enumeration>
+              </element>
+              <element position="2" minOccurs="1"/>
+              <element position="3"/>
+              <element position="4"/>
+              <element position="5"/>
+              <element position="6"/>
+              <element position="7"/>
+              <element position="8"/>
+              <element position="9"/>
+            </sequence>
+          </segment>
+          <segment type="PER" minOccurs="1" maxOccurs="2"/>
+        </sequence>
+      </loop>
+      <loop type="ENTITY" code="CB-RECEIVER" discriminator="1" minOccurs="1" maxOccurs="1">
+        <sequence>
+          <segment type="NM1" minOccurs="1" maxOccurs="1">
+            <sequence>
+              <element position="1" minOccurs="1">
+                <enumeration>
+                  <value>40</value>
+                </enumeration>
+              </element>
+              <element position="2" minOccurs="1"/>
+              <element position="3"/>
+              <element position="4"/>
+              <element position="5"/>
+              <element position="6"/>
+              <element position="7"/>
+              <element position="8"/>
+              <element position="9"/>
+            </sequence>
+          </segment>
+        </sequence>
+      </loop>
+      <loop type="LEVEL" code="CB-BILLING" discriminator="3" minOccurs="1" maxOccurs="99999">
+        <sequence>
+          <segment type="HL" minOccurs="1" maxOccurs="1">
+            <sequence>
+              <element position="1" minOccurs="1"/>
+              <element position="2"/>
+              <element position="3" minOccurs="1">
+                <enumeration>
+                  <value>20</value>
+                </enumeration>
+              </element>
+              <element position="4"/>
+            </sequence>
+          </segment>
+          <segment type="PRV" minOccurs="0" maxOccurs="1"/>
+          <loop type="PARTY" code="CB-PROVIDER" discriminator="1" minOccurs="1" maxOccurs="1">
+            <sequence>
+              <segment type="NM1" minOccurs="1" maxOccurs="1">
+                <sequence>
+                  <element position="1" minOccurs="1">
+                    <enumeration>
+                      <value>85</value>
+                    </enumeration>
+                  </element>
+                  <element position="2" minOccurs="1"/>
+                  <element position="3"/>
+                  <element position="4"/>
+                  <element position="5"/>
+                  <element position="6"/>
+                  <element position="7"/>
+                  <element position="8"/>
+                  <element position="9"/>
+                </sequence>
+              </segment>
+              <segment type="N3" minOccurs="1" maxOccurs="1"/>
+              <segment type="N4" minOccurs="1" maxOccurs="1"/>
+              <segment type="REF" minOccurs="1" maxOccurs="8"/>
+            </sequence>
+          </loop>
+        </sequence>
+      </loop>
+      <loop type="LEVEL" code="CB-SUBSCRIBER" discriminator="3" minOccurs="1" maxOccurs="99999">
+        <sequence>
+          <segment type="HL" minOccurs="1" maxOccurs="1">
+            <sequence>
+              <element position="1" minOccurs="1"/>
+              <element position="2"/>
+              <element position="3" minOccurs="1">
+                <enumeration>
+                  <value>22</value>
+                </enumeration>
+              </element>
+              <element position="4"/>
+            </sequence>
+          </segment>
+          <segment type="SBR" minOccurs="1" maxOccurs="1"/>
+          <segment type="PAT" minOccurs="0" maxOccurs="1"/>
+          <loop type="PARTY" code="CB-INSURED" discriminator="1" minOccurs="1" maxOccurs="1">
+            <sequence>
+              <segment type="NM1" minOccurs="1" maxOccurs="1">
+                <sequence>
+                  <element position="1" minOccurs="1">
+                    <enumeration>
+                      <value>IL</value>
+                    </enumeration>
+                  </element>
+                  <element position="2" minOccurs="1"/>
+                  <element position="3"/>
+                  <element position="4"/>
+                  <element position="5"/>
+                  <element position="6"/>
+                  <element position="7"/>
+                  <element position="8"/>
+                  <element position="9"/>
+                </sequence>
+              </segment>
+              <segment type="N3" minOccurs="0" maxOccurs="1"/>
+              <segment type="N4" minOccurs="0" maxOccurs="1"/>
+              <segment type="DMG" minOccurs="0" maxOccurs="1"/>
+              <segment type="REF" minOccurs="0" maxOccurs="8"/>
+            </sequence>
+          </loop>
+          <loop type="PARTY" code="CB-PAYER" discriminator="1" minOccurs="1" maxOccurs="1">
+            <sequence>
+              <segment type="NM1" minOccurs="1" maxOccurs="1">
+                <sequence>
+                  <element position="1" minOccurs="1">
+                    <enumeration>
+                      <value>PR</value>
+                    </enumeration>
+                  </element>
+                  <element position="2" minOccurs="1"/>
+                  <element position="3"/>
+                  <element position="4"/>
+                  <element position="5"/>
+                  <element position="6"/>
+                  <element position="7"/>
+                  <element position="8"/>
+                  <element position="9"/>
+                </sequence>
+              </segment>
+              <segment type="N3" minOccurs="0" maxOccurs="1"/>
+              <segment type="N4" minOccurs="0" maxOccurs="1"/>
+              <segment type="REF" minOccurs="0" maxOccurs="8"/>
+            </sequence>
+          </loop>
+          <loop type="CLAIM" code="CB-CLAIM" minOccurs="0" maxOccurs="5000">
+            <sequence>
+              <segment type="CLM" minOccurs="1" maxOccurs="1"/>
+              <segment type="DTP" minOccurs="0" maxOccurs="20"/>
+              <segment type="REF" minOccurs="0" maxOccurs="20"/>
+              <segment type="HI" minOccurs="1" maxOccurs="1"/>
+              <loop type="CLAIMPARTY" code="CB-RENDERING" discriminator="1" minOccurs="0" maxOccurs="1">
+                <sequence>
+                  <segment type="NM1" minOccurs="1" maxOccurs="1">
+                    <sequence>
+                      <element position="1" minOccurs="1">
+                        <enumeration>
+                          <value>82</value>
+                        </enumeration>
+                      </element>
+                      <element position="2" minOccurs="1"/>
+                      <element position="3"/>
+                      <element position="4"/>
+                      <element position="5"/>
+                      <element position="6"/>
+                      <element position="7"/>
+                      <element position="8"/>
+                      <element position="9"/>
+                    </sequence>
+                  </segment>
+                  <segment type="PRV" minOccurs="0" maxOccurs="1"/>
+                  <segment type="REF" minOccurs="0" maxOccurs="4"/>
+                </sequence>
+              </loop>
+              <loop type="LINE" code="CB-LINE" minOccurs="1" maxOccurs="5000">
+                <sequence>
+                  <segment type="LX" minOccurs="1" maxOccurs="1"/>
+                  <segment type="SV1" minOccurs="1" maxOccurs="1"/>
+                  <segment type="DTP" minOccurs="1" maxOccurs="15"/>
+                  <segment type="REF" minOccurs="0" maxOccurs="15"/>
+                </sequence>
+              </loop>
+            </sequence>
+          </loop>
+        </sequence>
+      </loop>
+      <loop type="LEVEL" code="CB-PATIENT" discriminator="3" minOccurs="0" maxOccurs="99999">
+        <sequence>
+          <segment type="HL" minOccurs="1" maxOccurs="1">
+            <sequence>
+              <element position="1" minOccurs="1"/>
+              <element position="2"/>
+              <element position="3" minOccurs="1">
+                <enumeration>
+                  <value>23</value>
+                </enumeration>
+              </element>
+              <element position="4"/>
+            </sequence>
+          </segment>
+          <segment type="PAT" minOccurs="1" maxOccurs="1"/>
+          <loop type="PARTY" code="CB-PERSON" discriminator="1" minOccurs="1" maxOccurs="1">
+            <sequence>
+              <segment type="NM1" minOccurs="1" maxOccurs="1">
+                <sequence>
+                  <element position="1" minOccurs="1">
+                    <enumeration>
+                      <value>QC</value>
+                    </enumeration>
+                  </element>
+                  <element position="2" minOccurs="1"/>
+                  <element position="3"/>
+                  <element position="4"/>
+                  <element position="5"/>
+                  <element position="6"/>
+                  <element position="7"/>
+                  <element position="8"/>
+                  <element position="9"/>
+                </sequence>
+              </segment>
+              <segment type="N3" minOccurs="1" maxOccurs="1"/>
+              <segment type="N4" minOccurs="1" maxOccurs="1"/>
+              <segment type="DMG" minOccurs="1" maxOccurs="1"/>
+              <segment type="REF" minOccurs="0" maxOccurs="8"/>
+            </sequence>
+          </loop>
+          <loop type="CLAIM" code="CB-CLAIM" minOccurs="0" maxOccurs="5000">
+            <sequence>
+              <segment type="CLM" minOccurs="1" maxOccurs="1"/>
+              <segment type="DTP" minOccurs="0" maxOccurs="20"/>
+              <segment type="REF" minOccurs="0" maxOccurs="20"/>
+              <segment type="HI" minOccurs="1" maxOccurs="1"/>
+              <loop type="CLAIMPARTY" code="CB-RENDERING" discriminator="1" minOccurs="0" maxOccurs="1">
+                <sequence>
+                  <segment type="NM1" minOccurs="1" maxOccurs="1">
+                    <sequence>
+                      <element position="1" minOccurs="1">
+                        <enumeration>
+                          <value>82</value>
+                        </enumeration>
+                      </element>
+                      <element position="2" minOccurs="1"/>
+                      <element position="3"/>
+                      <element position="4"/>
+                      <element position="5"/>
+                      <element position="6"/>
+                      <element position="7"/>
+                      <element position="8"/>
+                      <element position="9"/>
+                    </sequence>
+                  </segment>
+                  <segment type="PRV" minOccurs="0" maxOccurs="1"/>
+                  <segment type="REF" minOccurs="0" maxOccurs="4"/>
+                </sequence>
+              </loop>
+              <loop type="LINE" code="CB-LINE" minOccurs="1" maxOccurs="5000">
+                <sequence>
+                  <segment type="LX" minOccurs="1" maxOccurs="1"/>
+                  <segment type="SV1" minOccurs="1" maxOccurs="1"/>
+                  <segment type="DTP" minOccurs="1" maxOccurs="15"/>
+                  <segment type="REF" minOccurs="0" maxOccurs="15"/>
+                </sequence>
+              </loop>
+            </sequence>
+          </loop>
+        </sequence>
+      </loop>
+    </sequence>
+  </implementation>
+  <elementType name="ID-4-4" base="identifier" minLength="4" maxLength="4"/>
+  <elementType name="ID-2-2" base="identifier" minLength="2" maxLength="2"/>
+  <elementType name="AN-1-50" base="string" minLength="1" maxLength="50"/>
+  <elementType name="DT-8-8" base="date" minLength="8" maxLength="8"/>
+  <elementType name="TM-4-8" base="time" minLength="4" maxLength="8"/>
+  <elementType name="ID-2-3" base="identifier" minLength="2" maxLength="3"/>
+  <elementType name="ID-1-1" base="identifier" minLength="1" maxLength="1"/>
+  <elementType name="AN-1-60" base="string" minLength="1" maxLength="60"/>
+  <elementType name="AN-1-35" base="string" minLength="1" maxLength="35"/>
+  <elementType name="AN-1-25" base="string" minLength="1" maxLength="25"/>
+  <elementType name="AN-1-10" base="string" minLength="1" maxLength="10"/>
+  <elementType name="ID-1-2" base="identifier" minLength="1" maxLength="2"/>
+  <elementType name="AN-2-80" base="string" minLength="2" maxLength="80"/>
+  <elementType name="AN-1-256" base="string" minLength="1" maxLength="256"/>
+  <elementType name="AN-1-12" base="string" minLength="1" maxLength="12"/>
+  <elementType name="ID-1-3" base="identifier" minLength="1" maxLength="3"/>
+  <elementType name="AN-1-55" base="string" minLength="1" maxLength="55"/>
+  <elementType name="AN-2-30" base="string" minLength="2" maxLength="30"/>
+  <elementType name="ID-3-15" base="identifier" minLength="3" maxLength="15"/>
+  <elementType name="AN-1-38" base="string" minLength="1" maxLength="38"/>
+  <elementType name="R-1-18" base="decimal" minLength="1" maxLength="18"/>
+  <elementType name="AN-1-2" base="string" minLength="1" maxLength="2"/>
+  <elementType name="ID-3-3" base="identifier" minLength="3" maxLength="3"/>
+  <elementType name="AN-1-30" base="string" minLength="1" maxLength="30"/>
+  <elementType name="N0-1-6" base="numeric" minLength="1" maxLength="6"/>
+  <elementType name="AN-1-48" base="string" minLength="1" maxLength="48"/>
+  <elementType name="AN-2-2" base="string" minLength="2" maxLength="2"/>
+  <elementType name="R-1-15" base="decimal" minLength="1" maxLength="15"/>
+  <elementType name="N0-1-2" base="numeric" minLength="1" maxLength="2"/>
+  <compositeType name="C-CLM05">
+    <sequence>
+      <element type="AN-1-2" minOccurs="1"/>
+      <element type="ID-1-2" minOccurs="1"/>
+      <element type="ID-1-1" minOccurs="1"/>
+    </sequence>
+  </compositeType>
+  <compositeType name="C-HI01">
+    <sequence>
+      <element type="ID-1-3" minOccurs="1"/>
+      <element type="AN-1-30" minOccurs="1"/>
+    </sequence>
+  </compositeType>
+  <compositeType name="C-SV101">
+    <sequence>
+      <element type="ID-2-2" minOccurs="1"/>
+      <element type="AN-1-48" minOccurs="1"/>
+      <element type="AN-2-2"/>
+      <element type="AN-2-2"/>
+      <element type="AN-2-2"/>
+      <element type="AN-2-2"/>
+    </sequence>
+  </compositeType>
+  <compositeType name="C-SV107">
+    <sequence>
+      <element type="N0-1-2" minOccurs="1"/>
+      <element type="N0-1-2"/>
+      <element type="N0-1-2"/>
+      <element type="N0-1-2"/>
+    </sequence>
+  </compositeType>
+  <segmentType name="BHT">
+    <sequence>
+      <element type="ID-4-4" minOccurs="1"/>
+      <element type="ID-2-2" minOccurs="1"/>
+      <element type="AN-1-50" minOccurs="1"/>
+      <element type="DT-8-8" minOccurs="1"/>
+      <element type="TM-4-8" minOccurs="1"/>
+      <element type="ID-2-2" minOccurs="1"/>
+    </sequence>
+  </segmentType>
+  <segmentType name="NM1">
+    <sequence>
+      <element type="ID-2-3" minOccurs="1"/>
+      <element type="ID-1-1" minOccurs="1"/>
+      <element type="AN-1-60"/>
+      <element type="AN-1-35"/>
+      <element type="AN-1-25"/>
+      <element type="AN-1-10"/>
+      <element type="AN-1-10"/>
+      <element type="ID-1-2"/>
+      <element type="AN-2-80"/>
+    </sequence>
+  </segmentType>
+  <segmentType name="PER">
+    <sequence>
+      <element type="ID-2-2" minOccurs="1"/>
+      <element type="AN-1-60"/>
+      <element type="ID-2-2"/>
+      <element type="AN-1-256"/>
+    </sequence>
+  </segmentType>
+  <segmentType name="HL">
+    <sequence>
+      <element type="AN-1-12" minOccurs="1"/>
+      <element type="AN-1-12"/>
+      <element type="ID-1-2" minOccurs="1"/>
+      <element type="ID-1-1"/>
+    </sequence>
+  </segmentType>
+  <segmentType name="PRV">
+    <sequence>
+      <element type="ID-1-3" minOccurs="1"/>
+      <element type="ID-2-3"/>
+      <element type="AN-1-50"/>
+    </sequence>
+  </segmentType>
+  <segmentType name="SBR">
+    <sequence>
+      <element type="ID-1-1" minOccurs="1"/>
+      <element type="ID-2-2"/>
+      <element type="AN-1-50"/>
+      <element type="AN-1-60"/>
+      <element type="ID-1-3"/>
+      <element type="ID-1-1"/>
+      <element type="ID-1-1"/>
+      <element type="ID-2-2"/>
+      <element type="ID-1-2"/>
+    </sequence>
+  </segmentType>
+  <segmentType name="PAT">
+    <sequence>
+      <element type="ID-2-2"/>
+    </sequence>
+  </segmentType>
+  <segmentType name="N3">
+    <sequence>
+      <element type="AN-1-55" minOccurs="1"/>
+      <element type="AN-1-55"/>
+    </sequence>
+  </segmentType>
+  <segmentType name="N4">
+    <sequence>
+      <element type="AN-2-30"/>
+      <element type="ID-2-2"/>
+      <element type="ID-3-15"/>
+    </sequence>
+  </segmentType>
+  <segmentType name="REF">
+    <sequence>
+      <element type="ID-2-3" minOccurs="1"/>
+      <element type="AN-1-50" minOccurs="1"/>
+    </sequence>
+  </segmentType>
+  <segmentType name="DMG">
+    <sequence>
+      <element type="ID-2-3" minOccurs="1"/>
+      <element type="AN-1-35" minOccurs="1"/>
+      <element type="ID-1-1"/>
+    </sequence>
+  </segmentType>
+  <segmentType name="CLM">
+    <sequence>
+      <element type="AN-1-38" minOccurs="1"/>
+      <element type="R-1-18" minOccurs="1"/>
+      <element type="ID-1-2"/>
+      <element type="ID-1-2"/>
+      <composite type="C-CLM05" minOccurs="1"/>
+      <element type="ID-1-1"/>
+      <element type="ID-1-1"/>
+      <element type="ID-1-1"/>
+      <element type="ID-1-1"/>
+    </sequence>
+  </segmentType>
+  <segmentType name="DTP">
+    <sequence>
+      <element type="ID-3-3" minOccurs="1"/>
+      <element type="ID-2-3" minOccurs="1"/>
+      <element type="AN-1-35" minOccurs="1"/>
+    </sequence>
+  </segmentType>
+  <segmentType name="HI">
+    <sequence>
+      <composite type="C-HI01" minOccurs="1"/>
+      <composite type="C-HI01"/>
+      <composite type="C-HI01"/>
+      <composite type="C-HI01"/>
+      <composite type="C-HI01"/>
+      <composite type="C-HI01"/>
+      <composite type="C-HI01"/>
+      <composite type="C-HI01"/>
+      <composite type="C-HI01"/>
+      <composite type="C-HI01"/>
+      <composite type="C-HI01"/>
+      <composite type="C-HI01"/>
+    </sequence>
+  </segmentType>
+  <segmentType name="LX">
+    <sequence>
+      <element type="N0-1-6" minOccurs="1"/>
+    </sequence>
+  </segmentType>
+  <segmentType name="SV1">
+    <sequence>
+      <composite type="C-SV101" minOccurs="1"/>
+      <element type="R-1-18" minOccurs="1"/>
+      <element type="ID-2-2"/>
+      <element type="R-1-15"/>
+      <element type="AN-1-2"/>
+      <element type="ID-1-2"/>
+      <composite type="C-SV107"/>
+    </sequence>
+  </segmentType>
+</schema>
