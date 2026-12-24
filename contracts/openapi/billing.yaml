@@ -1,0 +1,98 @@
+openapi: 3.0.3
+info:
+  title: ClaimBuoy billing
+  version: 0.1.0
+  description: Patients, coverage, charges, claims and denials. For now it holds the system check only.
+  license:
+    name: Apache-2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0
+servers:
+  - url: /
+tags:
+  - name: SystemChecks
+    description: One request that travels through every part of the system
+paths:
+  /api/billing/v1/system-checks:
+    post:
+      tags: [SystemChecks]
+      operationId: startSystemCheck
+      summary: Start a check
+      responses:
+        "202":
+          description: Started. Read the check until its status is no longer RUNNING.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SystemCheckId" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/billing/v1/system-checks/{id}:
+    get:
+      tags: [SystemChecks]
+      operationId: getSystemCheck
+      summary: State of a check
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: The check with one line per tier
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SystemCheck" }
+        "400":
+          description: The id is not a UUID
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "404":
+          description: No check has this id
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+components:
+  responses:
+    Unavailable:
+      description: The database did not answer in time
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+  schemas:
+    SystemCheckId:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string, format: uuid }
+    SystemCheck:
+      type: object
+      required: [id, status, startedAt, tiers]
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [RUNNING, PASSED, FAILED] }
+        startedAt: { type: string, format: date-time }
+        tiers:
+          type: array
+          minItems: 5
+          maxItems: 5
+          items: { $ref: "#/components/schemas/TierResult" }
+    TierResult:
+      type: object
+      required: [tier, state]
+      properties:
+        tier: { type: string, enum: [POSTGRES, KAFKA, RABBIT, REDIS, SEARCH] }
+        state: { type: string, enum: [WAITING, ANSWERED, MISSING, "OFF"] }
+        milliseconds:
+          type: integer
+          minimum: 0
+          description: Time until the answer, only when the tier answered
+    Problem:
+      type: object
+      description: RFC 9457 problem details
+      required: [status]
+      properties:
+        type: { type: string, example: "urn:claimbuoy:problem:check-not-found" }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }

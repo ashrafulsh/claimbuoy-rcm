@@ -4,14 +4,38 @@ server:
 spring:
   application:
     name: billing
+  config:
+    import: classpath:platform.yaml
   lifecycle:
     timeout-per-shutdown-phase: 20s
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_ADDRESS:127.0.0.1:21420}/billing
+    username: billing_app
+    password: ${postgres_billing_app}
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 2000
+      validation-timeout: 1000
+      data-source-properties:
+        connectTimeout: 2
+        socketTimeout: 5
+  flyway:
+    url: ${spring.datasource.url}?connectTimeout=2&socketTimeout=60
+    user: billing_owner
+    password: ${postgres_billing_owner}
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:21424}
+      username: billing
+      password: ${redis_billing}
+      connect-timeout: 2s
+      timeout: 2s
 management:
-  endpoints:
-    web:
-      exposure:
-        include: health
   endpoint:
     health:
-      probes:
-        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+claimbuoy:
+  search: ${CLAIMBUOY_SEARCH:false}

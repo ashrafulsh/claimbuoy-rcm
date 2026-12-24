@@ -8,7 +8,29 @@ spring:
     web-application-type: reactive
   lifecycle:
     timeout-per-shutdown-phase: 20s
+  reactor:
+    context-propagation: auto
+  web:
+    resources:
+      add-mappings: false
+  webflux:
+    problemdetails:
+      enabled: true
+  cloud:
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            connect-timeout: 2000
+            response-timeout: 10s
 management:
+  otlp:
+    metrics:
+      export:
+        enabled: false
+  tracing:
+    sampling:
+      probability: 1.0
   endpoints:
     web:
       exposure:

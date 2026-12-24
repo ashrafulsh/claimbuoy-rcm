@@ -4,14 +4,13 @@ server:
 spring:
   application:
     name: insight
+  config:
+    import: classpath:platform.yaml
   lifecycle:
     timeout-per-shutdown-phase: 20s
-management:
-  endpoints:
-    web:
-      exposure:
-        include: health
-  endpoint:
-    health:
-      probes:
-        enabled: true
+  elasticsearch:
+    uris: ${SEARCH_ADDRESS:http://127.0.0.1:21425}
+    username: insight
+    password: ${elasticsearch_insight}
+    connection-timeout: 2s
+    socket-timeout: 5s

@@ -15,6 +15,8 @@ x-service: &service
   user: "10001:10001"
   tmpfs: ["/tmp:size=64m,mode=1777"]
   networks: [inside]
+  environment: &service-environment
+    SPRING_PROFILES_ACTIVE: slice
 
 x-service-health: &service-health
   interval: 5s
@@ -26,6 +28,9 @@ services:
   edge:
     <<: *service
     image: claimbuoy/edge:local
+    environment:
+      <<: *service-environment
+      BILLING_ADDRESS: billing:21410
     profiles: [core, search, full]
     mem_limit: 320m
     ports: ["127.0.0.1:21400:21400"]
@@ -36,6 +41,18 @@ services:
   billing:
     <<: *service
     image: claimbuoy/billing:local
+    environment:
+      <<: *service-environment
+      POSTGRES_ADDRESS: postgres:5432
+      KAFKA_ADDRESS: kafka:9092
+      RABBITMQ_ADDRESS: rabbitmq:5672
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      CLAIMBUOY_SEARCH: ${CLAIMBUOY_SEARCH:-false}
+    secrets: [postgres_billing_owner, postgres_billing_app, kafka_billing, rabbitmq_billing, redis_billing]
+    depends_on:
+      postgres: { condition: service_healthy }
+      kafka: { condition: service_healthy }
     profiles: [core, search, full]
     mem_limit: 512m
     ports: ["127.0.0.1:21410:21410"]
@@ -46,6 +63,12 @@ services:
   edi:
     <<: *service
     image: claimbuoy/edi:local
+    environment:
+      <<: *service-environment
+      KAFKA_ADDRESS: kafka:9092
+      RABBITMQ_ADDRESS: rabbitmq:5672
+      PARTNER_ADDRESS: http://payersim:21414
+    secrets: [kafka_edi, rabbitmq_edi]
     profiles: [core, search, full]
     mem_limit: 448m
     ports: ["127.0.0.1:21411:21411"]
@@ -67,6 +90,12 @@ services:
   insight:
     <<: *service
     image: claimbuoy/insight:local
+    environment:
+      <<: *service-environment
+      KAFKA_ADDRESS: kafka:9092
+      RABBITMQ_ADDRESS: rabbitmq:5672
+      SEARCH_ADDRESS: http://elasticsearch:9200
+    secrets: [kafka_insight, rabbitmq_insight, elasticsearch_insight]
     profiles: [search, full]
     mem_limit: 448m
     ports: ["127.0.0.1:21413:21413"]
@@ -376,3 +405,10 @@ secrets:
   elasticsearch_superuser: { file: ../../.local/secrets/elasticsearch_superuser }
   elasticsearch_insight: { file: ../../.local/secrets/elasticsearch_insight }
   grafana_admin: { file: ../../.local/secrets/grafana_admin }
+  kafka_billing: { file: ../../.local/secrets/kafka_billing }
+  kafka_edi: { file: ../../.local/secrets/kafka_edi }
+  kafka_insight: { file: ../../.local/secrets/kafka_insight }
+  rabbitmq_billing: { file: ../../.local/secrets/rabbitmq_billing }
+  rabbitmq_edi: { file: ../../.local/secrets/rabbitmq_edi }
+  rabbitmq_insight: { file: ../../.local/secrets/rabbitmq_insight }
+  redis_billing: { file: ../../.local/secrets/redis_billing }

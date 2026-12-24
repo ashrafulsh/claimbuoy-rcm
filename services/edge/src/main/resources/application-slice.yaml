@@ -1,0 +1,10 @@
+spring:
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: system-checks
+              uri: http://${BILLING_ADDRESS:127.0.0.1:21410}
+              predicates:
+                - Path=/api/billing/v1/system-checks,/api/billing/v1/system-checks/{id:[\w-]+}
