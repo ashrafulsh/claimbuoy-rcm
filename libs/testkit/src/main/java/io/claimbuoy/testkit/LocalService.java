@@ -1,5 +1,9 @@
 package io.claimbuoy.testkit;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.net.InetAddress;
+import java.net.ServerSocket;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -18,7 +22,8 @@ public enum LocalService {
   KAFKA(kafka(), LocalService::kafkaSettings),
   RABBIT(rabbit(), LocalService::rabbitSettings),
   REDIS(redis(), LocalService::redisSettings),
-  SEARCH(search(), LocalService::searchSettings);
+  SEARCH(search(), LocalService::searchSettings),
+  IDENTITY(identity(), LocalService::identitySettings);
 
   private final GenericContainer<?> container;
   private final BiFunction<GenericContainer<?>, String, Map<String, String>> settings;
@@ -48,8 +53,17 @@ public enum LocalService {
     }
   }
 
+  public static int edgePort() {
+    return Ports.EDGE;
+  }
+
+  private static final class Ports {
+    static final int EDGE = freePort();
+  }
+
   private static final class Passwords {
     static final String BROKER = UUID.randomUUID().toString();
+    static final String IDENTITY = UUID.randomUUID().toString();
     static final Map<String, String> DATABASE = databasePasswords();
   }
 
@@ -180,6 +194,59 @@ public enum LocalService {
         "http://" + address(container, 9200),
         "elasticsearch_" + application,
         "unused");
+  }
+
+  private static GenericContainer<?> identity() {
+    int port = freePort();
+    GenericContainer<?> container =
+        new GenericContainer<>(PinnedImages.named("KEYCLOAK", "keycloak/keycloak"))
+            .withCopyFileToContainer(
+                MountableFile.forHostPath(
+                    PinnedImages.REPOSITORY.resolve("deploy/keycloak/claimbuoy-realm.json")),
+                "/opt/keycloak/data/import/claimbuoy-realm.json")
+            .withEnv("KC_BOOTSTRAP_ADMIN_USERNAME", "admin")
+            .withEnv("KC_BOOTSTRAP_ADMIN_PASSWORD", Passwords.IDENTITY)
+            .withEnv("KC_HOSTNAME", "http://localhost:" + port)
+            .withEnv("KC_HOSTNAME_BACKCHANNEL_DYNAMIC", "true")
+            .withEnv("EDGE_CLIENT_SECRET", Passwords.IDENTITY)
+            .withEnv("BILLING_CLIENT_SECRET", Passwords.IDENTITY)
+            .withEnv("EDGE_ADDRESS", "http://localhost:" + edgePort())
+            .withEnv("EDGE_INSIDE_ADDRESS", "http://host.docker.internal:" + edgePort())
+            .withExtraHost("host.docker.internal", "host-gateway")
+            .withCommand("start-dev", "--import-realm")
+            .waitingFor(
+                Wait.forHttp("/realms/claimbuoy")
+                    .forPort(8080)
+                    .withStartupTimeout(Duration.ofMinutes(3)));
+    container.setPortBindings(List.of("127.0.0.1:" + port + ":8080"));
+    container.addExposedPort(8080);
+    return container;
+  }
+
+  private static Map<String, String> identitySettings(
+      GenericContainer<?> container, String application) {
+    String address = "http://localhost:" + container.getMappedPort(8080);
+    return Map.of(
+        "KEYCLOAK_ADDRESS",
+        address,
+        "KEYCLOAK_ISSUER",
+        address + "/realms/claimbuoy",
+        "EDGE_ADDRESS",
+        "http://localhost:" + edgePort(),
+        "keycloak_" + application + "_client",
+        Passwords.IDENTITY);
+  }
+
+  static String identityPassword() {
+    return Passwords.IDENTITY;
+  }
+
+  private static int freePort() {
+    try (ServerSocket socket = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+      return socket.getLocalPort();
+    } catch (IOException refused) {
+      throw new UncheckedIOException(refused);
+    }
   }
 
   private static String address(GenericContainer<?> container, int port) {

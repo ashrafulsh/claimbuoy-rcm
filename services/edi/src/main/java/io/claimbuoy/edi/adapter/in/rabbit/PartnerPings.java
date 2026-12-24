@@ -4,11 +4,9 @@ import io.claimbuoy.edi.application.PartnerCheck;
 import io.claimbuoy.platform.slice.SliceMessages;
 import java.util.UUID;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
-import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 @Component
-@Profile("slice")
 class PartnerPings {
 
   private final PartnerCheck check;

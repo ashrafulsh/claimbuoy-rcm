@@ -28,6 +28,7 @@ grant connect on database :"name" to :"role";
 grant usage on schema public to :"role";
 alter role :"role" set idle_in_transaction_session_timeout = '60s';
 alter role :"role" set transaction_timeout = '15min';
+alter role :"role" set lock_timeout = '3s';
 SQL
 }
 

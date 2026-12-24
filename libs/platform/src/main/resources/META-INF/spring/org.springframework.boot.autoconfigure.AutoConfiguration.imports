@@ -1,0 +1,4 @@
+io.claimbuoy.platform.config.TimeAutoConfiguration
+io.claimbuoy.platform.tenancy.TenancyAutoConfiguration
+io.claimbuoy.platform.web.SignInAutoConfiguration
+io.claimbuoy.platform.web.WebAutoConfiguration

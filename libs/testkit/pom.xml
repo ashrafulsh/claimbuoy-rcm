@@ -13,6 +13,11 @@
 
   <dependencies>
     <dependency>
+      <groupId>io.claimbuoy</groupId>
+      <artifactId>platform</artifactId>
+      <optional>true</optional>
+    </dependency>
+    <dependency>
       <groupId>com.tngtech.archunit</groupId>
       <artifactId>archunit</artifactId>
     </dependency>
@@ -39,12 +44,12 @@
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-data-jpa</artifactId>
-      <scope>test</scope>
+      <optional>true</optional>
     </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-webmvc</artifactId>
-      <scope>test</scope>
+      <optional>true</optional>
     </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
@@ -65,11 +70,15 @@
         <artifactId>jacoco-maven-plugin</artifactId>
         <configuration>
           <excludes>
+            <exclude>io/claimbuoy/testkit/EndpointRefusals*</exclude>
             <exclude>io/claimbuoy/testkit/HealthContract*</exclude>
+            <exclude>io/claimbuoy/testkit/KeycloakAdmin*</exclude>
             <exclude>io/claimbuoy/testkit/LocalService*</exclude>
             <exclude>io/claimbuoy/testkit/OpenApiContract*</exclude>
             <exclude>io/claimbuoy/testkit/PinnedImages*</exclude>
             <exclude>io/claimbuoy/testkit/ServiceArchitecture*</exclude>
+            <exclude>io/claimbuoy/testkit/SignedTokens*</exclude>
+            <exclude>io/claimbuoy/testkit/TenantIsolation*</exclude>
           </excludes>
         </configuration>
       </plugin>

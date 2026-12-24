@@ -1,3 +1,5 @@
 billing:
   - table: system_check
     reason: Result of the technical self test. Holds nothing about a customer.
+  - table: tenant_registry
+    reason: The list of tenants itself. Holds a name and a state, and only a platform administrator reads the list.

@@ -1,0 +1,59 @@
+roles: [FRONT_DESK, CODER, BILLER, POSTER, BILLING_MANAGER, FINANCE_MANAGER, TENANT_ADMIN, AUDITOR, PLATFORM_ADMIN]
+
+levels:
+  R: [read]
+  W: [read, write]
+  A: [read, write, approve]
+
+groups:
+  patient: [W, R, R, R, R, R, "-", R, "-"]
+  coverage: [W, R, W, R, R, "-", "-", R, "-"]
+  eligibility: [W, R, W, R, R, "-", "-", R, "-"]
+  priorauth: [W, R, W, "-", W, "-", "-", R, "-"]
+  encounter: [R, W, R, R, R, "-", "-", R, "-"]
+  charge: [R, W, R, R, R, "-", "-", R, "-"]
+  scrub.finding: ["-", W, W, "-", W, "-", "-", R, "-"]
+  scrub.rule: ["-", R, R, "-", A, "-", "-", R, "-"]
+  claim: [R, R, W, R, W, R, "-", R, "-"]
+  contract: ["-", "-", R, R, W, R, "-", R, "-"]
+  feeschedule: ["-", "-", R, R, W, R, "-", R, "-"]
+  reference: [R, R, R, R, W, R, W, R, "-"]
+  edi.file: ["-", "-", R, R, R, "-", W, R, "-"]
+  edi.partner: ["-", "-", R, R, R, "-", W, R, "-"]
+  remittance: ["-", "-", R, W, R, R, "-", R, "-"]
+  posting: ["-", "-", R, W, R, R, "-", R, "-"]
+  unpost: ["-", "-", "-", W, A, A, "-", R, "-"]
+  denial: ["-", "-", W, "-", W, "-", "-", R, "-"]
+  appeal: ["-", "-", W, "-", W, "-", "-", R, "-"]
+  underpayment: ["-", "-", W, "-", W, R, "-", R, "-"]
+  patientbilling: [W, "-", R, W, W, R, "-", R, "-"]
+  payment: [W, "-", "-", W, R, R, "-", R, "-"]
+  writeoff: ["-", "-", W, W, A, A, "-", R, "-"]
+  refund: ["-", "-", "-", W, "-", A, "-", R, "-"]
+  period: ["-", "-", "-", "-", "-", A, "-", R, "-"]
+  kpi: ["-", "-", R, R, R, R, "-", R, "-"]
+  dashboard: [W, W, W, W, W, W, W, W, "-"]
+  dashboard.admin: ["-", "-", "-", "-", A, "-", "-", "-", "-"]
+  export: ["-", "-", R, R, R, R, "-", R, "-"]
+  user: ["-", "-", "-", "-", R, "-", W, R, "-"]
+  practice: ["-", "-", "-", "-", R, "-", W, R, "-"]
+  audit: ["-", "-", "-", "-", "-", R, R, R, "-"]
+  tenant: ["-", "-", "-", "-", "-", "-", "-", "-", W]
+  platform.queue: ["-", "-", "-", "-", "-", "-", "-", "-", W]
+
+limits:
+  writeoff.approve:
+    BILLING_MANAGER: 50000
+
+second_factor: [POSTER, BILLING_MANAGER, FINANCE_MANAGER, TENANT_ADMIN, PLATFORM_ADMIN]
+
+never_together:
+  - [POSTER, FINANCE_MANAGER]
+  - [BILLER, FINANCE_MANAGER]
+  - [TENANT_ADMIN, FRONT_DESK]
+  - [TENANT_ADMIN, BILLER]
+  - [TENANT_ADMIN, POSTER]
+  - [TENANT_ADMIN, BILLING_MANAGER]
+  - [TENANT_ADMIN, FINANCE_MANAGER]
+
+always_alone: [AUDITOR, PLATFORM_ADMIN]
