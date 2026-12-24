@@ -29,6 +29,10 @@ for path, package in sorted(packages.items()):
         name = path.rpartition("node_modules/")[2]
         print(f"- ({package.get('license', 'GPL or unknown')}) {name} (npm:{name}:{package['version']} - no url)")
 PYTHON
+  echo
+  echo "## Fonts"
+  echo
+  echo "- (OFL-1.1) Source Sans 3, copyright Adobe (http://www.adobe.com/), licence text in web/src/ui/fonts/OFL.txt"
 }
 
 refuse_copyleft() {

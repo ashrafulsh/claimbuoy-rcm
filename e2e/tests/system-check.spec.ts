@@ -1,6 +1,6 @@
-import { AxeBuilder } from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
+import { seriousFindings } from './axe.ts'
 
 const PARTS = ['Postgres', 'Kafka', 'RabbitMQ and partner', 'Redis', 'Search']
 
@@ -16,11 +16,6 @@ test.beforeEach(({ page }) => {
 
 function part(page: Page, name: string) {
   return page.getByRole('row', { name: new RegExp(`^${name}`) })
-}
-
-async function seriousFindings(page: Page) {
-  const { violations } = await new AxeBuilder({ page }).analyze()
-  return violations.filter(({ impact }) => impact === 'serious' || impact === 'critical').flatMap(({ id, nodes }) => nodes.map(({ html }) => ({ id, html })))
 }
 
 const PARTNER = 'claimbuoy-rcm-payersim-1'
@@ -40,9 +35,7 @@ test('turns five rows green', async ({ page }) => {
   await page.getByRole('button', { name: 'Run check' }).click()
 
   await expect(page.getByText('Every part answered')).toBeVisible({ timeout: 15_000 })
-  for (const name of PARTS) {
-    await expect(part(page, name)).toContainText('answered')
-  }
+  await Promise.all(PARTS.map((name) => expect(part(page, name)).toContainText('answered')))
   expect(await seriousFindings(page)).toEqual([])
   expect(browserErrors).toEqual([])
 })

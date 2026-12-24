@@ -105,6 +105,36 @@ class RoutingIT {
         .value(page -> assertThat(page).contains("page under test"));
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"/elsewhere", "/index.html", "/dev/ui", "/claims/019430c2"})
+  void anUnknownPageShowsTheApplicationWithTheStatusNotFound(String path) {
+    client
+        .get()
+        .uri(path)
+        .accept(MediaType.TEXT_HTML)
+        .exchange()
+        .expectStatus()
+        .isNotFound()
+        .expectHeader()
+        .valueEquals("Cache-Control", "no-cache")
+        .expectBody(String.class)
+        .value(page -> assertThat(page).contains("page under test"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"/api/unknown", "/assets/absent.js", "/actuator/unknown"})
+  void anUnknownAddressOfAProgramGivesNoPage(String path) {
+    client
+        .get()
+        .uri(path)
+        .accept(MediaType.TEXT_HTML, MediaType.ALL)
+        .exchange()
+        .expectStatus()
+        .isNotFound()
+        .expectBody(String.class)
+        .value(page -> assertThat(page).isNotNull().doesNotContain("page under test"));
+  }
+
   @Test
   void hashedAssetIsKeptByTheBrowser() {
     client

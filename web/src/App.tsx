@@ -1,41 +1,77 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { ConfigProvider } from 'antd'
 import { useState } from 'react'
-import { Navigate, RouterProvider, type createBrowserRouter, type RouteObject } from 'react-router'
-import { PlainPage, Shell } from './shell/Shell'
-import { SystemCheckPage } from './system-check/SystemCheckPage'
+import { Navigate, Outlet, RouterProvider, useRouteError, type createBrowserRouter, type RouteObject } from 'react-router'
+import { RequestFailed } from './api/request'
+import { AppFrame, asFailure, PageHeader, StateView, UiProvider, type Area } from './ui'
+
+const AREAS: Area[] = [{ label: 'Platform', pages: [{ to: '/system-check', label: 'System check' }] }]
+
+const gallery: RouteObject[] =
+  import.meta.env.MODE === 'production' ? [] : [{ path: '/dev/ui/:part?', lazy: async () => ({ Component: (await import('./gallery/Gallery')).Gallery }) }]
+
+function Shell() {
+  return (
+    <AppFrame areas={AREAS}>
+      <Outlet />
+    </AppFrame>
+  )
+}
+
+function PageFault() {
+  return (
+    <StateView
+      kind="error"
+      title="This page could not be shown"
+      failure={asFailure(useRouteError())}
+      onRetry={() => {
+        location.reload()
+      }}
+    />
+  )
+}
+
+function PageNotFound() {
+  return (
+    <>
+      <PageHeader title="Page not found" />
+      <p>Check the address, or pick a page from the menu.</p>
+    </>
+  )
+}
 
 export const routes: RouteObject[] = [
+  ...gallery,
   {
     element: <Shell />,
+    HydrateFallback: () => <StateView kind="loading" label="Loading the page" />,
     children: [
-      { path: '/', element: <Navigate to="/system-check" replace /> },
-      { path: '/system-check', element: <SystemCheckPage /> },
-      { path: '*', element: <PlainPage title="Page not found" text="Check the address, or pick a page from the menu." /> },
+      {
+        ErrorBoundary: PageFault,
+        children: [
+          { path: '/', element: <Navigate to="/system-check" replace /> },
+          { path: '/system-check', lazy: async () => ({ Component: (await import('./system-check/SystemCheckPage')).SystemCheckPage }) },
+          { path: '*', element: <PageNotFound /> },
+        ],
+      },
     ],
   },
 ]
 
-const GROUND = '#f3f7f7'
-const COLOURS = {
-  colorPrimary: '#0b5d6b',
-  colorPrimaryBg: GROUND,
-  colorInfo: '#0b5d6b',
-  colorInfoBg: GROUND,
-  colorLink: '#0b5d6b',
-  colorSuccess: '#1f6b45',
-  colorSuccessBg: GROUND,
-  colorError: '#b3261e',
-  colorErrorBg: GROUND,
+const TRIES = 2
+const TOO_MANY_REQUESTS = 429
+
+export function askAgain(tries: number, failure: Error) {
+  const refused = failure instanceof RequestFailed && failure.status !== undefined && failure.status < 500 && failure.status !== TOO_MANY_REQUESTS
+  return !refused && tries < TRIES
 }
 
 export function App({ router }: { router: ReturnType<typeof createBrowserRouter> }) {
-  const [client] = useState(() => new QueryClient())
+  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: askAgain, staleTime: 5_000 } } }))
   return (
     <QueryClientProvider client={client}>
-      <ConfigProvider theme={{ token: COLOURS }}>
+      <UiProvider>
         <RouterProvider router={router} />
-      </ConfigProvider>
+      </UiProvider>
     </QueryClientProvider>
   )
 }

@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { SystemCheck } from '../../target/generated/billing'
+import { show as showPart } from '../ui/testing'
 import { SystemCheckPage } from './SystemCheckPage'
 
 const server = vi.fn<typeof fetch>()
@@ -40,7 +41,7 @@ function serve(check: SystemCheck) {
 }
 
 function show() {
-  render(
+  showPart(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <SystemCheckPage />
     </QueryClientProvider>,
