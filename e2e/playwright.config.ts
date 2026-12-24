@@ -14,4 +14,8 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
   },
+  projects: [
+    { name: 'sessions', testMatch: 'sessions.setup.ts' },
+    { name: 'pages', testMatch: '*.spec.ts', dependencies: ['sessions'] },
+  ],
 })

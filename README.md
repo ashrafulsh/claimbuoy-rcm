@@ -2,7 +2,7 @@
 
 ClaimBuoy takes a finished patient visit and turns it into money that reconciles to the cent. It is a revenue cycle system for provider groups in the United States and for billing companies that work for many practices: claims, remittances, denials, patient balances, and a double-entry ledger underneath.
 
-**State**: under construction. One screen works, the system check: it sends a message through every service, store and broker and shows which of them answered. The billing features come next. Features arrive one pull request at a time, and [CHANGELOG.md](CHANGELOG.md) says what is there.
+**State**: under construction. People can sign in, and an administrator gives them roles and practices. The system check sends a message through every service, store and broker and shows which of them answered. The billing features come next. Features arrive one pull request at a time, and [CHANGELOG.md](CHANGELOG.md) says what is there.
 
 ## Quick start
 
@@ -13,7 +13,23 @@ git clone https://github.com/ashrafulsh/claimbuoy-rcm.git && cd claimbuoy-rcm
 scripts/start.sh core
 ```
 
-Then open <http://localhost:21400/system-check> and press **Run check**.
+Then open <http://localhost:21400>. `.local/secrets/demo-users.txt` lists the demo people and their passwords:
+
+| User name | Company | Role | Sees |
+|---|---|---|---|
+| `fd.ada` | A | front desk | one practice |
+| `coder.bo` | A | coder | all practices |
+| `biller.cy` | A | biller | two of three practices |
+| `poster.di` | A | payment poster, with code | all practices |
+| `mgr.eve` | A | billing manager, with code | all practices, reads users |
+| `fin.fay` | A | finance manager, with code | all practices |
+| `admin.gil` | A | administrator, with code | users and practices |
+| `audit.hal` | A | auditor | reads everything |
+| `biller.ivo` | B | biller | one practice |
+| `mgr.jun` | B | billing manager, with code | all practices |
+| `ops.kit` | none | platform operator, with code | the system check |
+
+`scripts/secrets.sh code admin.gil` prints the one-time code of this moment.
 
 The script checks memory and ports first, makes random passwords in `.local/secrets`, builds the images, and returns when every container is healthy. If something is missing it says so in one line and starts nothing. With Java 25 on the machine the build uses it, otherwise it runs in a container.
 
@@ -52,7 +68,9 @@ Browser tests against the running stack:
 cd e2e && npm ci --ignore-scripts && npx playwright install chromium && npm test
 ```
 
-A red row on the system check page: [runbook](docs/runbooks/system-check.md).
+A red row on the system check page: [runbook](docs/runbooks/system-check.md). Nobody can sign in: [runbook](docs/runbooks/sign-in-down.md).
+
+Who may do what: [roles and permissions](docs/security/permissions.md). How tenants are kept apart: [ADR-002](docs/adr/002-sign-in-and-tenants.md).
 
 ## Limits
 
