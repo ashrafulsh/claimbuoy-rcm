@@ -110,6 +110,15 @@ body {
   flex: 0 1 360px;
   margin-left: auto;
 }
+.cb-client .ant-select {
+  margin-inline: calc(-1 * var(--cb-space-3));
+  font-weight: 600;
+}
+.cb-account {
+  display: flex;
+  align-items: center;
+  gap: var(--cb-space-2);
+}
 .cb-head .cb-menu-button {
   display: none;
 }
@@ -335,6 +344,31 @@ body {
 }
 .cb-form .ant-form-item :is(input, textarea) {
   scroll-margin-block: calc(var(--cb-header) + var(--cb-space-6));
+}
+.cb-choices.cb-choices {
+  display: grid;
+  gap: var(--cb-space-2);
+}
+.cb-choice-notes p {
+  margin: var(--cb-space-2) 0 0;
+}
+.cb-facts-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cb-space-1) var(--cb-space-4);
+  margin: 0;
+}
+.cb-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--cb-space-2) var(--cb-space-5);
+  margin: 0;
+}
+.cb-facts dt {
+  color: var(--cb-muted);
+}
+.cb-facts dd {
+  margin: 0;
 }
 .cb-form-end {
   display: flex;

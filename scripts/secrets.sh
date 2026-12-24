@@ -10,7 +10,7 @@ password_names=(
   postgres_{billing,edi,ledger,insight}_{owner,app,relay,support}
   kafka_{admin,billing,edi,ledger,insight} rabbitmq_{admin,billing,edi,ledger,insight}
   redis_{health,support,edge,billing,edi,ledger,insight}
-  elasticsearch_{superuser,insight} keycloak_admin grafana_admin
+  elasticsearch_{superuser,insight} keycloak_{admin,edge_client,billing_client} grafana_admin
 )
 
 secret() {
@@ -66,12 +66,14 @@ redis_user() {
 }
 
 redis_conf() {
-  local user
+  local user keys
   echo 'user default off'
   redis_user health '-@all +ping'
-  redis_user support '~* -@all +@read +ping'
+  redis_user support '~cb:* -@all +@read +ping'
   for user in "${redis_users[@]}"; do
-    redis_user "$user" '~cb:* &cb:* +@all -@admin -@dangerous +info'
+    keys='~cb:* &cb:* +@all -select'
+    [ "$user" != edge ] || keys='~edge:* ~request_rate_limiter.* &edge:* +@all'
+    redis_user "$user" "$keys -@admin -@dangerous +info"
   done
   printf 'save ""\nappendonly no\nmaxmemory 64mb\nmaxmemory-policy volatile-ttl\n'
 }
@@ -95,10 +97,30 @@ show() {
     RabbitMQ http://localhost:21423 admin "$(secret rabbitmq_admin)" \
     Grafana http://localhost:21430 admin "$(secret grafana_admin)" \
     Search http://localhost:21425 insight "$(secret elasticsearch_insight)"
+  [ ! -s "$secrets_dir/demo-users.txt" ] || { echo; secret demo-users.txt; }
+}
+
+code() {
+  python3 - "$secrets_dir/demo-users.txt" "$1" <<'PYTHON'
+import base64
+import hmac
+import pathlib
+import sys
+import time
+
+logins = dict(line.split()[::2] for line in pathlib.Path(sys.argv[1]).read_text().splitlines()[1:])
+key = logins.get(sys.argv[2], "-")
+if key == "-":
+    sys.exit(f"{sys.argv[2]} signs in without a one-time code")
+digest = hmac.digest(base64.b32decode(key), int(time.time() // 30).to_bytes(8), "sha1")
+start = digest[-1] & 15
+print(f"{(int.from_bytes(digest[start:start + 4]) & 0x7FFFFFFF) % 1000000:06}")
+PYTHON
 }
 
 case "${1:-}" in
   init) init ;;
   show) show ;;
-  *) echo "usage: scripts/secrets.sh init|show" >&2; exit 64 ;;
+  code) code "${2:?user name}" ;;
+  *) echo "usage: scripts/secrets.sh init|show|code <user name>" >&2; exit 64 ;;
 esac

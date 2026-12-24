@@ -1,6 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { seriousFindings } from './axe.ts'
+import { sessionOf } from './people.ts'
+
+test.use({ storageState: sessionOf('ops.kit') })
 
 const PARTS = ['Postgres', 'Kafka', 'RabbitMQ and partner', 'Redis', 'Search']
 

@@ -3,11 +3,9 @@ package io.claimbuoy.insight.application;
 import io.claimbuoy.platform.slice.SliceEvent;
 import io.claimbuoy.platform.slice.SliceMessages;
 import java.util.UUID;
-import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 
 @Service
-@Profile("slice")
 public class SearchCheck {
 
   private final CheckIndex index;

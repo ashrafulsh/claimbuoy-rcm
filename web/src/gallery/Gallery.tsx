@@ -193,7 +193,7 @@ function CoverageForm({ onSave }: { onSave: () => Promise<unknown> }) {
       saved="Coverage saved."
       initial={{ member: 'LSM 4471 0093', group: 'Harborview Boatworks' }}
       onSave={onSave}
-      onLoadNewer={() => Promise.resolve({ member: 'LSM 4471 0094', group: 'Harborview Boatworks' })}
+      onLoadNewer={() => Promise.resolve({ values: { member: 'LSM 4471 0094', group: 'Harborview Boatworks' }, version: 2 })}
     >
       <FormField name="member" label="Member number">
         <Input />

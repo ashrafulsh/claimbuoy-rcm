@@ -4,6 +4,8 @@ import { defineConfig } from 'vitest/config'
 
 const SAFE_PAGE = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'"
 
+const EDGE = 'http://localhost:21400'
+
 export const parted: BuildEnvironmentOptions = {
   manifest: true,
   chunkSizeWarningLimit: 1500,
@@ -16,7 +18,7 @@ export default defineConfig(({ mode }) => ({
     host: '127.0.0.1',
     port: 21450,
     strictPort: true,
-    proxy: { '/api': 'http://127.0.0.1:21400' },
+    proxy: { '^/(api|auth)/': { target: EDGE, headers: { origin: EDGE } } },
   },
   preview: { host: '127.0.0.1', port: 21450, strictPort: true, headers: { 'Content-Security-Policy': SAFE_PAGE } },
   build: { ...parted, outDir: mode === 'gallery' ? 'target/gallery' : 'dist' },

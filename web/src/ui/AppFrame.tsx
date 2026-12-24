@@ -53,15 +53,17 @@ export function AppFrame({ areas, client, search, account, children }: AppFrameP
       </a>
       <header className="cb-head">
         <div className="cb-head-line">
-          <Button
-            className="cb-menu-button"
-            type="text"
-            icon={<MenuOutlined aria-hidden />}
-            aria-label="Open the menu"
-            onClick={() => {
-              setOpen(true)
-            }}
-          />
+          {areas.length > 0 ? (
+            <Button
+              className="cb-menu-button"
+              type="text"
+              icon={<MenuOutlined aria-hidden />}
+              aria-label="Open the menu"
+              onClick={() => {
+                setOpen(true)
+              }}
+            />
+          ) : null}
           <span className="cb-brand">
             <Mark />
             <span className="cb-brand-word">ClaimBuoy</span>

@@ -17,6 +17,10 @@ The mark beside the name and the dot under the open page are the same sign. The 
 5. The page never scrolls sideways. A wide table scrolls inside its own area.
 6. Each route is its own chunk of at most 150 KiB gzipped, the frame at most 450 KiB. Charts load only on pages that show one. `npm --prefix web run bundle` checks it.
 
+## The sign-in page
+
+Keycloak serves this page, so it cannot use the components. `deploy/keycloak/theme` holds one style sheet and our own words. The style sheet repeats the values of the tokens, and `web/guards/sign-in-form.test.ts` fails when a colour is not one of them.
+
 ## Tokens
 
 | Token | Value | For |
@@ -47,6 +51,7 @@ Start the gallery with `npm --prefix web run gallery` and open <http://127.0.0.1
 | `StateView` | loading, empty, failed, not allowed, old data |
 | `FormPage`, `FormField` | a form that shows the server's faults at their fields |
 | `ConfirmAction` | only for what cannot be undone |
+| `ButtonLink` | a link that looks like the main action, for a step that opens another page |
 | `StatusTag`, `Amount`, `When`, `IdText` | one value, shown the same everywhere |
 | `PartBoundary` | a part that fails does not take the page with it |
 

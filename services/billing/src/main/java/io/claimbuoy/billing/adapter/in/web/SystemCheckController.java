@@ -9,15 +9,15 @@ import io.claimbuoy.billing.adapter.in.web.generated.TierResult.TierEnum;
 import io.claimbuoy.billing.application.SystemChecks;
 import io.claimbuoy.billing.domain.CheckStatus;
 import io.claimbuoy.billing.domain.Tier;
+import io.claimbuoy.platform.web.Problems;
 import java.time.Clock;
 import java.util.Arrays;
 import java.util.UUID;
-import org.springframework.context.annotation.Profile;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@Profile("slice")
 class SystemCheckController implements SystemChecksApi {
 
   private final SystemChecks checks;
@@ -36,7 +36,12 @@ class SystemCheckController implements SystemChecksApi {
   @Override
   public ResponseEntity<SystemCheck> getSystemCheck(UUID id) {
     io.claimbuoy.billing.domain.SystemCheck check =
-        checks.find(id).orElseThrow(() -> new CheckNotFound(id));
+        checks
+            .find(id)
+            .orElseThrow(
+                () ->
+                    Problems.refusal(
+                        HttpStatus.NOT_FOUND, "check-not-found", "There is no such check."));
     CheckStatus status = check.statusAt(clock.instant());
     return ResponseEntity.ok(
         new SystemCheck(

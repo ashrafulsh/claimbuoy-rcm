@@ -21,7 +21,7 @@ public abstract class LocalServices
   public void initialize(ConfigurableApplicationContext context) {
     Startables.deepStart(needed.stream().map(LocalService::container)).join();
     String application = context.getEnvironment().getProperty("spring.application.name");
-    Map<String, String> settings = new HashMap<>();
+    Map<String, String> settings = new HashMap<>(SignedTokens.LOCAL.settings());
     needed.forEach(service -> settings.putAll(service.settingsFor(application)));
     TestPropertyValues.of(settings).applyTo(context);
   }

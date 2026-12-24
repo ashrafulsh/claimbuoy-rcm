@@ -1,17 +1,21 @@
-import { cleanup, render, screen } from '@testing-library/react'
-import { createMemoryRouter } from 'react-router'
-import { afterEach, expect, test } from 'vitest'
+import { cleanup, screen } from '@testing-library/react'
+import { afterEach, expect, test, vi } from 'vitest'
 import { RequestFailed } from './api/request'
-import { App, askAgain, routes } from './App'
+import { askAgain } from './App'
+import { openApp, OPERATOR, serve } from './testing'
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 test.each([
   ['/', 'System check'],
   ['/system-check', 'System check'],
   ['/nowhere', 'Page not found'],
 ])('%s opens "%s"', async (path, heading) => {
-  render(<App router={createMemoryRouter(routes, { initialEntries: [path] })} />)
+  serve({ 'GET /api/billing/v1/me': [200, OPERATOR] })
+  openApp(path)
   expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeTruthy()
   expect(screen.getByRole('link', { name: 'Skip to content' }).getAttribute('href')).toBe('#content')
   expect(screen.getByRole('navigation', { name: 'Main' })).toBeTruthy()

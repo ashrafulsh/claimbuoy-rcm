@@ -1,21 +1,42 @@
 server:
   port: 21400
   shutdown: graceful
+  reactive:
+    session:
+      timeout: 30m
+      cookie:
+        name: __Host-cb
+        path: /
+        http-only: true
+        secure: true
+        same-site: lax
 spring:
   application:
     name: edge
+  config:
+    import: optional:configtree:/run/secrets/
   main:
     web-application-type: reactive
   lifecycle:
     timeout-per-shutdown-phase: 20s
   reactor:
     context-propagation: auto
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:21424}
+      username: edge
+      password: ${redis_edge}
+      database: 1
+      connect-timeout: 2s
+      timeout: 2s
+  session:
+    data:
+      redis:
+        namespace: edge:session
   web:
     resources:
       add-mappings: false
-  webflux:
-    problemdetails:
-      enabled: true
   cloud:
     gateway:
       server:
@@ -23,6 +44,21 @@ spring:
           httpclient:
             connect-timeout: 2000
             response-timeout: 10s
+          redis-rate-limiter:
+            include-headers: false
+            config:
+              person:
+                replenish-rate: 20
+                burst-capacity: 40
+              login:
+                replenish-rate: 1
+                burst-capacity: 60
+                requested-tokens: 6
+          routes:
+            - id: billing
+              uri: http://${BILLING_ADDRESS:127.0.0.1:21410}
+              predicates:
+                - Path=/api/billing/**
 management:
   otlp:
     metrics:
@@ -39,3 +75,10 @@ management:
     health:
       probes:
         enabled: true
+claimbuoy:
+  edge:
+    address: ${EDGE_ADDRESS:http://localhost:21400}
+    names: localhost,127.0.0.1,edge
+    issuer: ${KEYCLOAK_ISSUER:http://localhost:21426/realms/claimbuoy}
+    sign-in: ${KEYCLOAK_ADDRESS:http://127.0.0.1:21426}/realms/claimbuoy
+    secret: ${keycloak_edge_client}

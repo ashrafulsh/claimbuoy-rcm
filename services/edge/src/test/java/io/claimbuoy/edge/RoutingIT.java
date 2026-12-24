@@ -1,58 +1,31 @@
 package io.claimbuoy.edge;
 
-import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpServer;
-import java.io.IOException;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
 import java.net.http.HttpClient;
-import java.util.concurrent.Executors;
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
-import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
-@SpringBootTest(
-    webEnvironment = WebEnvironment.RANDOM_PORT,
-    properties = "spring.cloud.gateway.server.webflux.httpclient.response-timeout=1s")
-@ActiveProfiles("slice")
-class RoutingIT {
-
-  private static final HttpServer BILLING = billing();
+class RoutingIT extends EdgeTest {
 
   private RestTestClient client;
 
-  @DynamicPropertySource
-  static void pointAtTheStub(DynamicPropertyRegistry settings) {
-    settings.add("BILLING_ADDRESS", () -> "127.0.0.1:" + BILLING.getAddress().getPort());
-  }
-
   @BeforeEach
-  void connect(@LocalServerPort int port) {
-    HttpClient browser =
-        HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build();
+  void connect() {
+    HttpClient plain = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build();
+    Browser browser = signedIn();
     client =
-        RestTestClient.bindToServer(new JdkClientHttpRequestFactory(browser))
-            .baseUrl("http://127.0.0.1:" + port)
+        RestTestClient.bindToServer(new JdkClientHttpRequestFactory(plain))
+            .baseUrl(Browser.HOME)
+            .defaultHeader("Cookie", Browser.SESSION + "=" + browser.session())
+            .defaultHeader("Origin", Browser.HOME)
+            .defaultHeader("X-CB-CSRF", browser.csrf())
             .build();
-  }
-
-  @AfterAll
-  static void stopTheStub() {
-    BILLING.stop(0);
   }
 
   @Test
@@ -160,31 +133,5 @@ class RoutingIT {
       })
   void unknownAddressIsNotFound(String path) {
     client.get().uri(path).exchange().expectStatus().isNotFound();
-  }
-
-  private static HttpServer billing() {
-    try {
-      HttpServer server =
-          HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
-      server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
-      server.createContext("/", RoutingIT::echo);
-      server.createContext("/api/billing/v1/system-checks/hangs-up", HttpExchange::close);
-      server.createContext("/api/billing/v1/system-checks/never-answers", exchange -> {});
-      server.start();
-      return server;
-    } catch (IOException noPort) {
-      throw new IllegalStateException(noPort);
-    }
-  }
-
-  private static void echo(HttpExchange exchange) throws IOException {
-    String request = new String(exchange.getRequestBody().readAllBytes(), UTF_8);
-    byte[] answer =
-        (exchange.getRequestMethod() + " " + exchange.getRequestURI() + " " + request)
-            .getBytes(UTF_8);
-    exchange.getResponseHeaders().add("Content-Type", "text/plain");
-    exchange.sendResponseHeaders(201, answer.length);
-    exchange.getResponseBody().write(answer);
-    exchange.close();
   }
 }

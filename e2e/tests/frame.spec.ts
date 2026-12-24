@@ -1,5 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import { seriousFindings } from './axe.ts'
+import { sessionOf } from './people.ts'
+
+test.use({ storageState: sessionOf('ops.kit') })
 
 function sideways(page: Page) {
   return page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)

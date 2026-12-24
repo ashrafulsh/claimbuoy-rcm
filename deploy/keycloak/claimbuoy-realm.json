@@ -1,0 +1,332 @@
+{
+  "realm": "claimbuoy",
+  "displayName": "ClaimBuoy",
+  "loginTheme": "claimbuoy",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "rememberMe": false,
+  "resetPasswordAllowed": false,
+  "loginWithEmailAllowed": false,
+  "duplicateEmailsAllowed": true,
+  "editUsernameAllowed": false,
+  "verifyEmail": false,
+  "defaultSignatureAlgorithm": "RS256",
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 2100,
+  "ssoSessionMaxLifespan": 28800,
+  "accessCodeLifespan": 60,
+  "accessCodeLifespanLogin": 900,
+  "bruteForceProtected": true,
+  "failureFactor": 10,
+  "waitIncrementSeconds": 60,
+  "maxFailureWaitSeconds": 900,
+  "passwordPolicy": "length(12) and notUsername",
+  "otpPolicyType": "totp",
+  "otpPolicyAlgorithm": "HmacSHA1",
+  "otpPolicyDigits": 6,
+  "otpPolicyPeriod": 30,
+  "otpPolicyLookAheadWindow": 1,
+  "eventsEnabled": true,
+  "eventsExpiration": 604800,
+  "adminEventsEnabled": true,
+  "roles": {
+    "realm": [
+      {
+        "name": "second-factor",
+        "description": "Signs in with a password and a time based code"
+      },
+      {
+        "name": "FRONT_DESK"
+      },
+      {
+        "name": "CODER"
+      },
+      {
+        "name": "BILLER"
+      },
+      {
+        "name": "POSTER",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "second-factor"
+          ]
+        }
+      },
+      {
+        "name": "BILLING_MANAGER",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "second-factor"
+          ]
+        }
+      },
+      {
+        "name": "FINANCE_MANAGER",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "second-factor"
+          ]
+        }
+      },
+      {
+        "name": "TENANT_ADMIN",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "second-factor"
+          ]
+        }
+      },
+      {
+        "name": "AUDITOR"
+      },
+      {
+        "name": "PLATFORM_ADMIN",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "second-factor"
+          ]
+        }
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "admin-cli",
+      "enabled": false,
+      "publicClient": true,
+      "directAccessGrantsEnabled": false
+    },
+    {
+      "clientId": "claimbuoy-edge",
+      "fullScopeAllowed": false,
+      "name": "ClaimBuoy",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${EDGE_CLIENT_SECRET}",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "${EDGE_ADDRESS}/auth/callback"
+      ],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "backchannel.logout.url": "${EDGE_INSIDE_ADDRESS}/logout/connect/back-channel/keycloak",
+        "backchannel.logout.session.required": "true"
+      },
+      "defaultClientScopes": [
+        "basic",
+        "profile"
+      ],
+      "optionalClientScopes": [],
+      "protocolMappers": [
+        {
+          "name": "audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "cb-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "introspection.token.claim": "false"
+          }
+        },
+        {
+          "name": "roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "claim.name": "roles",
+            "multivalued": "true",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "introspection.token.claim": "false"
+          }
+        },
+        {
+          "name": "tenant_id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "tenant_id",
+            "claim.name": "tenant_id",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "introspection.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "claimbuoy-billing",
+      "name": "ClaimBuoy accounts",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${BILLING_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "redirectUris": [],
+      "webOrigins": [],
+      "defaultClientScopes": [
+        "basic",
+        "roles",
+        "service_account",
+        "kc-admin-api"
+      ],
+      "optionalClientScopes": []
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-claimbuoy-billing",
+      "enabled": true,
+      "serviceAccountClientId": "claimbuoy-billing",
+      "clientRoles": {
+        "realm-management": [
+          "manage-users",
+          "view-realm"
+        ]
+      }
+    }
+  ],
+  "authenticationFlows": [
+    {
+      "alias": "claimbuoy browser",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "requirement": "ALTERNATIVE",
+          "priority": 10,
+          "authenticatorFlow": false,
+          "userSetupAllowed": false,
+          "authenticator": "auth-cookie"
+        },
+        {
+          "requirement": "ALTERNATIVE",
+          "priority": 20,
+          "authenticatorFlow": true,
+          "userSetupAllowed": false,
+          "flowAlias": "claimbuoy browser forms"
+        }
+      ]
+    },
+    {
+      "alias": "claimbuoy browser forms",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "authenticatorFlow": false,
+          "userSetupAllowed": false,
+          "authenticator": "auth-username-password-form"
+        },
+        {
+          "requirement": "CONDITIONAL",
+          "priority": 20,
+          "authenticatorFlow": true,
+          "userSetupAllowed": false,
+          "flowAlias": "claimbuoy browser code"
+        }
+      ]
+    },
+    {
+      "alias": "claimbuoy browser code",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "authenticatorFlow": false,
+          "userSetupAllowed": false,
+          "authenticator": "conditional-user-role",
+          "authenticatorConfig": "privileged"
+        },
+        {
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "authenticatorFlow": false,
+          "userSetupAllowed": false,
+          "authenticator": "auth-otp-form"
+        }
+      ]
+    }
+  ],
+  "authenticatorConfig": [
+    {
+      "alias": "privileged",
+      "config": {
+        "condUserRole": "second-factor",
+        "negate": "false"
+      }
+    }
+  ],
+  "clientScopeMappings": {
+    "realm-management": [
+      {
+        "client": "claimbuoy-billing",
+        "roles": [
+          "manage-users",
+          "view-realm"
+        ]
+      }
+    ]
+  },
+  "scopeMappings": [
+    {
+      "client": "claimbuoy-edge",
+      "roles": [
+        "FRONT_DESK",
+        "CODER",
+        "BILLER",
+        "POSTER",
+        "BILLING_MANAGER",
+        "FINANCE_MANAGER",
+        "TENANT_ADMIN",
+        "AUDITOR",
+        "PLATFORM_ADMIN"
+      ]
+    }
+  ],
+  "browserFlow": "claimbuoy browser",
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "name": "profile",
+        "providerId": "declarative-user-profile",
+        "subComponents": {},
+        "config": {
+          "kc.user.profile.config": [
+            "{\"attributes\":[{\"name\":\"username\",\"displayName\":\"Username\",\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\"]},\"multivalued\":false,\"validations\":{\"length\":{\"min\":3,\"max\":60},\"username-prohibited-characters\":{}}},{\"name\":\"email\",\"displayName\":\"Email\",\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\"]},\"multivalued\":false,\"validations\":{\"length\":{\"max\":254},\"email\":{}}},{\"name\":\"firstName\",\"displayName\":\"Name\",\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\"]},\"multivalued\":false,\"validations\":{\"length\":{\"max\":120},\"person-name-prohibited-characters\":{}}},{\"name\":\"tenant_id\",\"displayName\":\"Company\",\"permissions\":{\"view\":[\"admin\"],\"edit\":[\"admin\"]},\"multivalued\":false,\"validations\":{\"pattern\":{\"pattern\":\"^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$\",\"error-message\":\"This is not an id.\"}}}]}"
+          ]
+        }
+      }
+    ]
+  }
+}

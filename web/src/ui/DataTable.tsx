@@ -1,10 +1,10 @@
 import { TableOutlined } from '@ant-design/icons'
 import { Button, Checkbox, Drawer, Popover, Table, type TableColumnType } from 'antd'
 import { useRef, useState, type ComponentProps, type Key, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
-import { useLocation } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { PLACE, useAddress } from './address'
 import { Amount, showMoney } from './Amount'
-import { useHiddenColumns } from './columnChoice'
+import { useKept } from './kept'
 import { asFailure } from './failure'
 import { FilterBar, type Filter } from './FilterBar'
 import { IdText } from './IdText'
@@ -25,7 +25,8 @@ interface ColumnBase {
 
 export type Column<Row> = ColumnBase &
   (
-    | { type: 'text' | 'time' | 'id'; value: (row: Row) => string | null | undefined }
+    | { type: 'text'; to?: (row: Row) => string; value: (row: Row) => string | null | undefined }
+    | { type: 'time' | 'id'; value: (row: Row) => string | null | undefined }
     | { type: 'amount'; value: (row: Row) => number | null | undefined }
     | { type: 'number'; unit: string; value: (row: Row) => number | null | undefined }
     | { type: 'state'; value: (row: Row) => string | null | undefined; states: StateMap }
@@ -99,7 +100,7 @@ function cell<Row>(column: Column<Row>, row: Row): ReactNode {
     case 'text':
       return (
         <span className="cb-one-line" title={value} dir="auto">
-          {value}
+          {column.to ? <Link to={column.to(row)}>{value}</Link> : value}
         </span>
       )
   }
@@ -320,7 +321,7 @@ function Answer<Row extends object>(props: DataTableProps<Row> & { hidden: strin
 export function DataTable<Row extends object>(props: DataTableProps<Row>) {
   const { name, columns, filters, answer, prefix } = props
   const { pathname } = useLocation()
-  const [hidden, setHidden] = useHiddenColumns(name)
+  const [hidden, setHidden] = useKept('hidden', name)
   const choice = columns.some((column) => column.optional) && (answer.data?.length ?? 0) > 0
   return (
     <>

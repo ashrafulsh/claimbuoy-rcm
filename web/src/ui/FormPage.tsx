@@ -7,12 +7,18 @@ import { Trace } from './StateView'
 type Values = Record<string, unknown>
 type Check = (value: unknown) => string | undefined
 
+interface Newer<V> {
+  values: Partial<V>
+  version: number
+}
+
 interface FormPageProps<V extends object> {
   submit: string
   saved: string
   initial?: Partial<V>
-  onSave: (values: V) => Promise<unknown>
-  onLoadNewer?: () => Promise<Partial<V>>
+  version?: number
+  onSave: (values: V, version: number) => Promise<unknown>
+  onLoadNewer?: () => Promise<Newer<V>>
   children: ReactNode
 }
 
@@ -45,13 +51,14 @@ export function FormField({ name, label, check, children }: { name: string; labe
 }
 
 export function FormPage<V extends object>(props: FormPageProps<V>) {
-  const { submit, saved, initial, onSave, onLoadNewer, children } = props
+  const { submit, saved, initial, version = 0, onSave, onLoadNewer, children } = props
   const [form] = Form.useForm<Values>()
   const busy = useRef(false)
   const typed = useRef(false)
   const [phase, setPhase] = useState<'open' | 'saving' | 'saved'>('open')
   const [failure, setFailure] = useState<Failure>()
   const known = JSON.stringify(initial)
+  const filled = useRef({ known, version })
 
   function fill(values: Values) {
     const empty = Object.fromEntries(Object.keys(form.getFieldsValue()).map((name) => [name, undefined]))
@@ -60,11 +67,14 @@ export function FormPage<V extends object>(props: FormPageProps<V>) {
   }
 
   const takeOver = useEffectEvent(() => {
-    if (initial && !typed.current && !busy.current) fill(initial as Values)
+    if (busy.current) return
+    if (typed.current && known !== filled.current.known && version !== filled.current.version) return
+    if (initial && !typed.current) fill(initial as Values)
+    filled.current = { known, version }
   })
   useEffect(() => {
     takeOver()
-  }, [known])
+  }, [known, version])
 
   function showFaults(refused: Failure) {
     const byField = Object.groupBy(refused.faults ?? [], ({ pointer }) => pointer)
@@ -89,7 +99,8 @@ export function FormPage<V extends object>(props: FormPageProps<V>) {
     setPhase('saving')
     setFailure(undefined)
     try {
-      await onSave(values as V)
+      const made = await onSave(values as V, filled.current.version)
+      if (typeof made === 'number') filled.current = { known: '', version: made }
       setPhase(typed.current ? 'open' : 'saved')
     } catch (thrown) {
       typed.current = true
@@ -101,11 +112,13 @@ export function FormPage<V extends object>(props: FormPageProps<V>) {
     }
   }
 
-  async function loadNewer(load: () => Promise<Partial<V>>, whole: HTMLFormElement | null) {
+  async function loadNewer(load: () => Promise<Newer<V>>, whole: HTMLFormElement | null) {
     if (busy.current) return
     busy.current = true
     try {
-      fill((await load()) as Values)
+      const newer = await load()
+      fill(newer.values as Values)
+      filled.current = { known: JSON.stringify(newer.values), version: newer.version }
       setFailure(undefined)
       whole?.querySelector<HTMLElement>('.ant-form-item :is(input, textarea)')?.focus()
     } catch (thrown) {

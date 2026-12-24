@@ -23,6 +23,10 @@ spring:
     url: ${spring.datasource.url}?connectTimeout=2&socketTimeout=60
     user: billing_owner
     password: ${postgres_billing_owner}
+  http:
+    clients:
+      connect-timeout: 2s
+      read-timeout: 5s
   data:
     redis:
       host: ${REDIS_HOST:127.0.0.1}
@@ -38,4 +42,7 @@ management:
         readiness:
           include: readinessState,db
 claimbuoy:
+  accounts:
+    address: ${KEYCLOAK_ADDRESS:http://127.0.0.1:21426}
+    secret: ${keycloak_billing_client}
   search: ${CLAIMBUOY_SEARCH:false}

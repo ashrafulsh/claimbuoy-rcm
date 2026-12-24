@@ -23,7 +23,7 @@ class Refused extends Error implements Failure {
 }
 
 const save = vi.fn<(values: Address) => Promise<unknown>>()
-const loadNewer = vi.fn<() => Promise<Partial<Address>>>()
+const loadNewer = vi.fn<() => Promise<{ values: Partial<Address>; version: number }>>()
 
 function form() {
   return (
@@ -126,7 +126,7 @@ test('a second submit past the button does not save again', async () => {
 
 test('a newer version can be loaded, and until then the typed text stays', async () => {
   save.mockRejectedValue(new Refused(412))
-  loadNewer.mockResolvedValue({ street: 'New Lane 6', city: 'Fargo' })
+  loadNewer.mockResolvedValue({ values: { street: 'New Lane 6', city: 'Fargo' }, version: 2 })
   show(form())
   await fillAndSave()
   expect(await screen.findByText('Somebody changed this in the meantime')).toBeTruthy()
@@ -141,7 +141,7 @@ test('a newer version can be loaded, and until then the typed text stays', async
 
 test('a field that the newer version leaves empty is emptied', async () => {
   save.mockRejectedValue(new Refused(412))
-  loadNewer.mockResolvedValue({ city: 'Fargo' })
+  loadNewer.mockResolvedValue({ values: { city: 'Fargo' }, version: 2 })
   show(form())
   await fillAndSave()
   await userEvent.click(await screen.findByRole('button', { name: 'Load the newer version' }))
@@ -176,17 +176,17 @@ test('text typed while the last one is saved stays in the form', async () => {
 })
 
 function Fetched({ first, later }: { first: Partial<Address>; later: Partial<Address> }) {
-  const [known, setKnown] = useState(first)
+  const [{ known, version }, setRead] = useState({ known: first, version: 1 })
   return (
     <>
       <button
         onClick={() => {
-          setKnown(later)
+          setRead({ known: later, version: 2 })
         }}
       >
         Fetch again
       </button>
-      <FormPage<Address> submit="Save address" saved="Address saved." initial={known} onSave={save}>
+      <FormPage<Address> submit="Save address" saved="Address saved." initial={known} version={version} onSave={save} onLoadNewer={loadNewer}>
         <FormField name="street" label="Street">
           <Input />
         </FormField>
@@ -211,6 +211,52 @@ test('a newer answer of the server never replaces typed text', async () => {
   expect([field('Street').value, field('City').value]).toEqual(['Long Lane 5a', 'Duluth'])
 })
 
+test('typed text is saved over the version it was typed into, not over a newer one', async () => {
+  save.mockRejectedValue(new Refused(412))
+  loadNewer.mockResolvedValue({ values: { street: 'Long Lane 5', city: 'Fargo' }, version: 2 })
+  show(<Fetched first={{ street: 'Long Lane 5', city: 'Duluth' }} later={{ street: 'Long Lane 5', city: 'Fargo' }} />)
+  await userEvent.type(field('Street'), 'a')
+  await userEvent.click(screen.getByRole('button', { name: 'Fetch again' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Save address' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Load the newer version' }))
+  await vi.waitFor(() => {
+    expect(field('City').value).toBe('Fargo')
+  })
+  await userEvent.click(screen.getByRole('button', { name: 'Save address' }))
+  await vi.waitFor(() => {
+    expect(save.mock.calls).toEqual([
+      [{ street: 'Long Lane 5a', city: 'Duluth' }, 1],
+      [{ street: 'Long Lane 5', city: 'Fargo' }, 2],
+    ])
+  })
+})
+
+test('a newer version with the same values does not refuse the typed text', async () => {
+  const known = { street: 'Long Lane 5', city: 'Duluth' }
+  show(<Fetched first={known} later={known} />)
+  await userEvent.type(field('Street'), 'a')
+  await userEvent.click(screen.getByRole('button', { name: 'Fetch again' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Save address' }))
+  await vi.waitFor(() => {
+    expect(save).toHaveBeenCalledWith({ street: 'Long Lane 5a', city: 'Duluth' }, 2)
+  })
+})
+
+test('text typed while the last one is saved goes over the version that this save made', async () => {
+  let finish: (version: number) => void = () => undefined
+  save.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)))
+  show(<Fetched first={{ street: 'Long Lane 5', city: 'Duluth' }} later={{ street: 'Long Lane 5a', city: 'Duluth' }} />)
+  await userEvent.type(field('Street'), 'a')
+  await userEvent.click(screen.getByRole('button', { name: 'Save address' }))
+  await userEvent.type(field('Street'), 'b')
+  finish(2)
+  await userEvent.click(screen.getByRole('button', { name: 'Fetch again' }))
+  await userEvent.click(screen.getByRole('button', { name: /Save address$/ }))
+  await vi.waitFor(() => {
+    expect(save).toHaveBeenLastCalledWith({ street: 'Long Lane 5ab', city: 'Duluth' }, 2)
+  })
+})
+
 test('after a refused save a newer answer still does not replace the text', async () => {
   save.mockRejectedValue(new Refused(422))
   show(<Fetched first={{ city: 'Duluth' }} later={{ city: 'Fargo' }} />)
@@ -232,7 +278,7 @@ test('an initial value keeps its type', async () => {
   )
   await userEvent.click(screen.getByRole('button', { name: 'Save' }))
   await vi.waitFor(() => {
-    expect(save).toHaveBeenCalledWith({ born })
+    expect(save).toHaveBeenCalledWith({ born }, 0)
   })
 })
 

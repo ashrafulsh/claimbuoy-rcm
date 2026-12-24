@@ -4,12 +4,10 @@ import io.claimbuoy.billing.application.SystemChecks;
 import io.claimbuoy.billing.domain.Tier;
 import io.claimbuoy.platform.slice.SliceEvent;
 import io.claimbuoy.platform.slice.SliceMessages;
-import org.springframework.context.annotation.Profile;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
 @Component
-@Profile("slice")
 class SliceAnswers {
 
   private final SystemChecks checks;

@@ -2,11 +2,14 @@ package io.claimbuoy.billing.application;
 
 import io.claimbuoy.billing.domain.SystemCheck;
 import io.claimbuoy.billing.domain.Tier;
+import io.claimbuoy.platform.tenancy.TenantContext;
+import io.claimbuoy.platform.tenancy.TenantScope;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.Executor;
+import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -39,7 +42,7 @@ public class SystemChecks {
 
   public UUID start() {
     SystemCheck check = SystemCheck.startedAt(clock.instant(), tiers.expected());
-    UUID id = transaction.execute(status -> store.add(check));
+    UUID id = inTransaction(() -> store.add(check));
     answered(id, Tier.POSTGRES);
     inBackground(id, Tier.KAFKA, () -> announcer.announceOnKafka(id));
     inBackground(id, Tier.RABBIT, () -> announcer.askPartner(id));
@@ -59,16 +62,23 @@ public class SystemChecks {
 
   public void answered(UUID id, Tier tier) {
     Instant now = clock.instant();
-    transaction.executeWithoutResult(
-        status ->
-            store
-                .findForUpdate(id)
-                .ifPresent(check -> store.save(id, check.answered(tier, now), now)));
+    inTransaction(
+        () -> {
+          store
+              .findForUpdate(id)
+              .ifPresent(check -> store.save(id, check.answered(tier, now), now));
+          return id;
+        });
   }
 
   public int failOverdue() {
     Instant now = clock.instant();
     return store.failStartedBefore(now.minus(SystemCheck.LIMIT), now);
+  }
+
+  private <T> T inTransaction(Supplier<T> work) {
+    return TenantContext.<T, RuntimeException>call(
+        TenantScope.system(null), () -> transaction.execute(status -> work.get()));
   }
 
   private void inBackground(UUID id, Tier tier, Runnable step) {

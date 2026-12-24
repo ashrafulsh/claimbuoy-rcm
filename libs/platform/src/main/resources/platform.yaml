@@ -34,9 +34,25 @@ spring:
     listener:
       simple:
         default-requeue-rejected: false
+  jackson:
+    default-property-inclusion: non_null
   mvc:
     problemdetails:
       enabled: true
+  flyway:
+    locations: classpath:db/platform,classpath:db/migration
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          batch_size: 100
+        order_inserts: true
+        order_updates: true
+        query:
+          fail_on_pagination_over_collection_fetch: true
   servlet:
     multipart:
       enabled: false
@@ -59,3 +75,7 @@ management:
     health:
       probes:
         enabled: true
+claimbuoy:
+  sign-in:
+    issuer: ${SIGN_IN_ISSUER:http://localhost:21426/realms/claimbuoy}
+    keys: ${SIGN_IN_KEYS:http://127.0.0.1:21426/realms/claimbuoy/protocol/openid-connect/certs}
