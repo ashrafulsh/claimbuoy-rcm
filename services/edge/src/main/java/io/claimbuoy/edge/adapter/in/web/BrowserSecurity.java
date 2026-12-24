@@ -96,7 +96,7 @@ class BrowserSecurity {
                 : Mono.empty();
     return http.securityMatcher(pathMatchers("/logout/**"))
         .headers(BrowserSecurity::safe)
-        .csrf(CsrfSpec::disable)
+        .csrf(BrowserSecurity::refuseWrites)
         .requestCache(RequestCacheSpec::disable)
         .logout(ServerHttpSecurity.LogoutSpec::disable)
         .authorizeExchange(paths -> paths.anyExchange().denyAll())
@@ -156,11 +156,15 @@ class BrowserSecurity {
   @Order(3)
   SecurityWebFilterChain pagesForEverybody(ServerHttpSecurity http) {
     return http.headers(BrowserSecurity::safe)
-        .csrf(CsrfSpec::disable)
+        .csrf(BrowserSecurity::refuseWrites)
         .requestCache(RequestCacheSpec::disable)
         .logout(ServerHttpSecurity.LogoutSpec::disable)
         .authorizeExchange(paths -> paths.anyExchange().permitAll())
         .build();
+  }
+
+  private static void refuseWrites(CsrfSpec writes) {
+    writes.accessDeniedHandler((exchange, refused) -> Mono.error(foreignRequest()));
   }
 
   private static void safe(HeaderSpec headers) {

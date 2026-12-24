@@ -68,6 +68,15 @@ class CsrfIT extends EdgeTest {
     assertThat(browser.get("/auth/session").status()).isEqualTo(200);
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"/", "/elsewhere", "/logout", "/logout/elsewhere"})
+  void addressesOutsideTheApiAcceptNoWriteEither(String path) {
+    Page answer = signedIn().fillAt(path, "a=b");
+
+    assertThat(answer.status()).isEqualTo(403);
+    assertThat(answer.problem()).isEqualTo("request-not-ours");
+  }
+
   @Test
   void addressOfTheSignInServiceEndsNoSession() {
     Browser browser = signedIn();

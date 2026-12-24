@@ -10,6 +10,8 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -84,6 +86,29 @@ public abstract class EndpointRefusals {
                                     token.getValue(),
                                     401,
                                     "sign-in-required"))));
+  }
+
+  @TestFactory
+  Stream<DynamicTest> whatABrowserSendsByItselfNeverSignsIn() {
+    String token = tokenOf("TENANT_ADMIN");
+    Map<String, String> sentByItself =
+        Map.of(
+            "Cookie",
+            "access_token=" + token + "; SESSION=" + token + "; JSESSIONID=" + token,
+            "Authorization",
+            "Basic "
+                + Base64.getEncoder()
+                    .encodeToString(("admin:" + token).getBytes(StandardCharsets.UTF_8)));
+    return operations.all().stream()
+        .map(
+            operation ->
+                DynamicTest.dynamicTest(
+                    operation.id(),
+                    () -> {
+                      HttpResponse<String> answer = call(operation, null, sentByItself);
+                      assertRefused(answer, 401, "sign-in-required");
+                      assertThat(answer.headers().allValues("Set-Cookie")).isEmpty();
+                    }));
   }
 
   @TestFactory
