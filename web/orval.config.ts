@@ -2,7 +2,7 @@ import { defineConfig } from 'orval'
 
 export default defineConfig({
   billing: {
-    input: '../contracts/openapi/billing.yaml',
+    input: { target: '../contracts/openapi/billing.yaml', filters: { mode: 'exclude', tags: ['Grants'] } },
     output: {
       target: 'target/generated/billing.ts',
       client: 'react-query',
