@@ -46,7 +46,7 @@ services:
       REDIS_PORT: "6379"
     secrets: [redis_edge, keycloak_edge_client]
     profiles: [core, search, full]
-    mem_limit: 384m
+    mem_limit: 320m
     ports: ["127.0.0.1:21400:21400"]
     healthcheck:
       <<: *service-health
