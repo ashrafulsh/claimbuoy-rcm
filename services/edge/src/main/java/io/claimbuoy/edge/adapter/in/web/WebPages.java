@@ -2,35 +2,50 @@ package io.claimbuoy.edge.adapter.in.web;
 
 import static org.springframework.web.reactive.function.server.RequestPredicates.path;
 
-import java.net.URI;
 import java.time.Duration;
+import java.util.stream.Stream;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Profile;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.reactive.function.server.RequestPredicate;
+import org.springframework.web.reactive.function.server.RequestPredicates;
 import org.springframework.web.reactive.function.server.RouterFunction;
 import org.springframework.web.reactive.function.server.RouterFunctions;
 import org.springframework.web.reactive.function.server.ServerResponse;
 import reactor.core.publisher.Mono;
 
 @Configuration(proxyBeanMethods = false)
-@Profile("slice")
 class WebPages {
 
-  private static final URI START = URI.create("/system-check");
   private static final MediaType ICON = MediaType.valueOf("image/svg+xml");
   private static final RequestPredicate FOR_PROGRAMS =
-      path("/api/**").or(path("/assets/**")).or(path("/actuator/**"));
+      path("/api/**")
+          .or(path("/auth/**"))
+          .or(path("/logout/**"))
+          .or(path("/assets/**"))
+          .or(path("/actuator/**"));
+
+  private static final RequestPredicate KNOWN_PAGES =
+      Stream.of(
+              "/",
+              "/signin",
+              "/no-access",
+              "/system-check",
+              "/admin/users",
+              "/admin/users/{id}",
+              "/admin/practices",
+              "/admin/practices/{id}")
+          .map(RequestPredicates::path)
+          .reduce(RequestPredicate::or)
+          .orElseThrow();
 
   @Bean
   RouterFunction<ServerResponse> pages() {
     return RouterFunctions.route()
-        .GET("/", request -> ServerResponse.temporaryRedirect(START).build())
-        .GET("/system-check", request -> page(HttpStatus.OK))
+        .GET(KNOWN_PAGES, request -> page(HttpStatus.OK))
         .GET("/favicon.svg", request -> file(HttpStatus.OK, "static/favicon.svg", ICON))
         .resources(
             "/assets/**",
