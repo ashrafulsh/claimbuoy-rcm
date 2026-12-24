@@ -43,6 +43,20 @@ class RoutingIT extends EdgeTest {
   }
 
   @ParameterizedTest
+  @ValueSource(strings = {"edi", "ledger", "insight"})
+  void everyServiceWithDeadLettersIsReached(String service) {
+    String path = "/api/" + service + "/v1/platform/dead-letters";
+    client
+        .get()
+        .uri(path)
+        .exchange()
+        .expectStatus()
+        .isCreated()
+        .expectBody(String.class)
+        .value(answer -> assertThat(answer).startsWith("GET " + path));
+  }
+
+  @ParameterizedTest
   @ValueSource(
       strings = {
         "/api/billing/v1/system-checks/hangs-up",

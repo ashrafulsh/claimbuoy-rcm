@@ -33,7 +33,9 @@ public class SignInService {
         .thenReturn(true)
         .onErrorResume(
             outage -> {
-              LOG.warn("the sign-in service does not answer: {}", outage.toString());
+              LOG.atWarn()
+                  .addKeyValue("failure", outage.getClass().getSimpleName())
+                  .log("the sign-in service does not answer");
               return Mono.just(false);
             });
   }
@@ -57,7 +59,9 @@ public class SignInService {
         .then()
         .onErrorResume(
             outage -> {
-              LOG.warn("the login stays open in Keycloak until it ends: {}", outage.toString());
+              LOG.atWarn()
+                  .addKeyValue("failure", outage.getClass().getSimpleName())
+                  .log("the login stays open in Keycloak until it ends");
               return Mono.empty();
             });
   }

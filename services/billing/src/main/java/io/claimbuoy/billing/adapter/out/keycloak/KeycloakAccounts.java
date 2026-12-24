@@ -133,7 +133,7 @@ class KeycloakAccounts implements Accounts {
           try {
             account = http.get().uri("/users/{id}", subject).retrieve().requiredBody(ACCOUNT);
           } catch (HttpClientErrorException.NotFound gone) {
-            LOG.warn("the closed account {} is not in Keycloak", subject);
+            LOG.atWarn().addKeyValue("subject", subject).log("a closed account is not in Keycloak");
             return subject;
           }
           account.put("enabled", false);
@@ -153,7 +153,10 @@ class KeycloakAccounts implements Accounts {
     try {
       http.delete().uri("/users/{id}", subject).retrieve().toBodilessEntity();
     } catch (RestClientException failure) {
-      LOG.warn("the unfinished account {} stays in Keycloak: {}", subject, reason(failure));
+      LOG.atWarn()
+          .addKeyValue("subject", subject)
+          .addKeyValue("reason", reason(failure))
+          .log("an unfinished account stays in Keycloak");
     }
   }
 
@@ -280,7 +283,7 @@ class KeycloakAccounts implements Accounts {
     try {
       return call.get();
     } catch (RestClientException failure) {
-      LOG.warn("Keycloak refused or did not answer: {}", reason(failure));
+      LOG.atWarn().addKeyValue("reason", reason(failure)).log("Keycloak refused or did not answer");
       throw Problems.refusal(HttpStatus.SERVICE_UNAVAILABLE, code, detail);
     }
   }

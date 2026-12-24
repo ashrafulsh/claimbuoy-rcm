@@ -1,7 +1,9 @@
 package io.claimbuoy.edi.application;
 
-import io.claimbuoy.platform.slice.SliceEvent;
-import io.claimbuoy.platform.slice.SliceMessages;
+import io.claimbuoy.platform.messaging.Message;
+import io.claimbuoy.platform.messaging.Outbox;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 
@@ -9,15 +11,22 @@ import org.springframework.stereotype.Service;
 public class PartnerCheck {
 
   private final Partner partner;
-  private final SliceMessages messages;
+  private final Outbox outbox;
 
-  PartnerCheck(Partner partner, SliceMessages messages) {
+  PartnerCheck(Partner partner, Outbox outbox) {
     this.partner = partner;
-    this.messages = messages;
+    this.outbox = outbox;
   }
 
   public void run(UUID checkId) {
     partner.ping();
-    messages.publish(new SliceEvent(SliceEvent.Kind.PARTNER_ANSWERED, checkId));
+    outbox.publish(
+        List.of(
+            new Message(
+                "cb.platform.check.v1",
+                "SystemCheckAnswered",
+                checkId,
+                null,
+                Map.of("checkId", checkId, "part", "PARTNER"))));
   }
 }

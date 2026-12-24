@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SystemCheckAnswered",
+  "description": "One part of the system did its share of a system check.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["checkId", "part"],
+  "properties": {
+    "checkId": { "type": "string", "format": "uuid" },
+    "part": { "type": "string", "enum": ["PARTNER", "SEARCH"] }
+  }
+}

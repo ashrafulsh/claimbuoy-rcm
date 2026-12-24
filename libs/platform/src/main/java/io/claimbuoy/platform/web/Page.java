@@ -5,6 +5,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.function.Function;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.ErrorResponseException;
 
 public record Page<T>(List<T> items, String next) {
 
@@ -26,11 +27,15 @@ public record Page<T>(List<T> items, String next) {
           ? ""
           : new String(Base64.getUrlDecoder().decode(cursor), StandardCharsets.UTF_8);
     } catch (IllegalArgumentException wrong) {
-      throw Problems.refusal(
-          HttpStatus.BAD_REQUEST,
-          "cursor-invalid",
-          "This page mark does not belong to this list. Start again from the first page.");
+      throw wrongCursor();
     }
+  }
+
+  public static ErrorResponseException wrongCursor() {
+    return Problems.refusal(
+        HttpStatus.BAD_REQUEST,
+        "cursor-invalid",
+        "This page mark does not belong to this list. Start again from the first page.");
   }
 
   public static <T> Page<T> of(List<T> oneMoreThanAsked, int size, Function<T, String> position) {

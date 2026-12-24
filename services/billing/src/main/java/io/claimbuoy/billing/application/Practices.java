@@ -16,9 +16,11 @@ public class Practices {
   private static final Pattern NPI = Pattern.compile("[0-9]{10}");
 
   private final PracticeStore store;
+  private final ReferenceEvents events;
 
-  public Practices(PracticeStore store) {
+  public Practices(PracticeStore store, ReferenceEvents events) {
     this.store = store;
+    this.events = events;
   }
 
   @Transactional
@@ -26,7 +28,7 @@ public class Practices {
     Faults faults =
         new Faults().matches(code, CODE, "#/code", "Write 2 to 12 capital letters or digits.");
     check(faults, name, npi, timeZone).raise();
-    return store.add(code, name, npi, timeZone);
+    return announced(store.add(code, name, npi, timeZone));
   }
 
   @Transactional
@@ -37,7 +39,13 @@ public class Practices {
     check(new Faults(), name, npi, timeZone)
         .unless(status != null, "#/status", "Choose a state.")
         .raise();
-    return store.save(new Practice(id, known.code(), name, npi, timeZone, status, known.version()));
+    return announced(
+        store.save(new Practice(id, known.code(), name, npi, timeZone, status, known.version())));
+  }
+
+  private Practice announced(Practice practice) {
+    events.changed(practice);
+    return practice;
   }
 
   @Transactional(readOnly = true)

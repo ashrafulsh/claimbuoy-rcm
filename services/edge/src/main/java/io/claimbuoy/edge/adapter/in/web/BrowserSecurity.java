@@ -77,7 +77,9 @@ class BrowserSecurity {
   @Bean
   ServerExchangeRejectedHandler looksLikeNothing(Problems problems) {
     return (exchange, refused) -> {
-      LOG.info("a request was refused: {}", refused.getMessage());
+      LOG.atInfo()
+          .addKeyValue("failure", refused.getClass().getSimpleName())
+          .log("a request was refused");
       return problems.handle(
           exchange,
           Problems.refusal(
@@ -198,7 +200,9 @@ class BrowserSecurity {
                     outage instanceof TimeoutException
                         || outage instanceof WebClientRequestException,
                 outage -> {
-                  LOG.warn("a login could not be finished: {}", outage.toString());
+                  LOG.atWarn()
+                      .addKeyValue("failure", outage.getClass().getSimpleName())
+                      .log("a login could not be finished");
                   return open(exchange, UNAVAILABLE);
                 })
         : answer;
@@ -229,7 +233,9 @@ class BrowserSecurity {
 
   private static ServerAuthenticationFailureHandler refused(MeterRegistry metrics) {
     return (exchange, refusal) -> {
-      LOG.info("a login was refused: {}", refusal.getMessage());
+      LOG.atInfo()
+          .addKeyValue("failure", refusal.getClass().getSimpleName())
+          .log("a login was refused");
       metrics.counter("cb.login", "result", "refused").increment();
       return open(
           exchange.getExchange(),

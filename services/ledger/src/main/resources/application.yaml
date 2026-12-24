@@ -4,14 +4,5 @@ server:
 spring:
   application:
     name: ledger
-  lifecycle:
-    timeout-per-shutdown-phase: 20s
-management:
-  endpoints:
-    web:
-      exposure:
-        include: health
-  endpoint:
-    health:
-      probes:
-        enabled: true
+  config:
+    import: classpath:platform.yaml

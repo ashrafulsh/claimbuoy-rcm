@@ -1,0 +1,15 @@
+rules:
+  - id: log-text-with-data
+    languages: [java]
+    severity: ERROR
+    message: The text of a log line is a constant. Give data as a named field, so that the redaction can judge it.
+    pattern-either:
+      - patterns:
+          - pattern: "(Logger $LOG).$LEVEL($TEXT, ...)"
+          - metavariable-regex:
+              metavariable: $LEVEL
+              regex: ^(trace|debug|info|warn|error)$
+          - pattern-not: '(Logger $LOG).$LEVEL("...", ...)'
+      - patterns:
+          - pattern: "(Logger $LOG).$AT(). ... .log($TEXT, ...)"
+          - pattern-not: '(Logger $LOG).$AT(). ... .log("...", ...)'

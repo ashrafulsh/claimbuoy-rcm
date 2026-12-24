@@ -1,0 +1,8 @@
+spring:
+  application:
+    name: ledger
+  config:
+    import: classpath:platform.yaml
+claimbuoy:
+  messaging:
+    retries: 200ms, 400ms, 800ms

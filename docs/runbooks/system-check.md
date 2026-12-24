@@ -13,10 +13,10 @@ A container that is stopped, restarting or unhealthy is almost always the cause.
 | Red row | Path of the message | Look at |
 |---|---|---|
 | Postgres | `billing` writes the check | `postgres`, then `billing` |
-| Kafka | `billing` sends to the topic `cb.slice.check.v1` and reads it back | `kafka`, then `billing` |
-| RabbitMQ and partner | `billing` puts a message on the queue `cb.slice.ping`, `edi` calls `payersim` and answers on Kafka | `payersim`, `edi`, `rabbitmq` |
-| Redis | `billing` stores the id under `cb:slice:last` | `redis` |
-| Search | `insight` reads the topic, writes to the index `cb-slice` and answers on Kafka | `elasticsearch`, `insight` |
+| Kafka | `billing` sends to the topic `cb.platform.check.v1` and reads it back | `kafka`, then `billing` |
+| RabbitMQ and partner | `billing` puts a message on the queue `cb.platform.ping`, `edi` calls `payersim` and answers on Kafka | `payersim`, `edi`, `rabbitmq` |
+| Redis | `billing` stores the id under `cb:check:last` | `redis` |
+| Search | `insight` reads the topic, writes to the index `cb-check` and answers on Kafka | `elasticsearch`, `insight` |
 
 Kafka carries the answers of two other rows. When Kafka, RabbitMQ and Search are red together, start with Kafka.
 

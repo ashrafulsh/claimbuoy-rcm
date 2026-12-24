@@ -1,0 +1,155 @@
+openapi: 3.0.3
+info:
+  title: ClaimBuoy ledger
+  version: 0.1.0
+  description: >-
+    Postings, balances, deposits and patient payments. For now it holds the messages that could not be handled. Every refusal is a problem
+    of RFC 9457. `x-permission` names the permission of contracts/permissions.yaml that a caller needs.
+  license:
+    name: Apache-2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0
+servers:
+  - url: /
+security:
+  - signIn: []
+tags:
+  - name: DeadLetters
+    description: Messages between the services that could not be handled
+paths:
+  /api/ledger/v1/platform/dead-letters:
+    get:
+      tags: [DeadLetters]
+      operationId: listDeadLetters
+      summary: Messages that could not be handled, the newest first
+      x-permission: platform.queue.read
+      parameters:
+        - name: state
+          in: query
+          description: PARKED without it. Jobs of a queue are only known while they are parked.
+          schema: { $ref: "#/components/schemas/DeadLetterState" }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: One page. The first page of the parked ones also holds every parked job.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeadLetterPage" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/ledger/v1/platform/dead-letters/{id}/replay:
+    parameters:
+      - { $ref: "#/components/parameters/LetterId" }
+    post:
+      tags: [DeadLetters]
+      operationId: replayDeadLetter
+      summary: Handle a message again, for an event with everything that waits behind it
+      x-permission: platform.queue.write
+      x-repeatable: true
+      responses:
+        "202":
+          description: Begun. The entry leaves the list when it worked.
+        default: { $ref: "#/components/responses/Refused" }
+  /api/ledger/v1/platform/dead-letters/{id}/discard:
+    parameters:
+      - { $ref: "#/components/parameters/LetterId" }
+    post:
+      tags: [DeadLetters]
+      operationId: discardDeadLetter
+      summary: Give a message up for good
+      x-permission: platform.queue.write
+      x-repeatable: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DiscardReason" }
+      responses:
+        "204":
+          description: Given up
+        default: { $ref: "#/components/responses/Refused" }
+components:
+  securitySchemes:
+    signIn:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token of a person with the audience cb-api
+  parameters:
+    LetterId:
+      name: id
+      in: path
+      required: true
+      description: The id of an entry of the list
+      schema: { type: string, pattern: "^(event|job|unsent):[A-Za-z0-9.:-]+$", maxLength: 200 }
+    Limit:
+      name: limit
+      in: query
+      description: Entries on a page, 25 without it
+      schema: { type: integer, format: int32, minimum: 1, maximum: 100 }
+    Cursor:
+      name: cursor
+      in: query
+      description: The value `next` of the page before
+      schema: { type: string, maxLength: 400 }
+  responses:
+    Refused:
+      description: The call was refused or could not be done. The type names the reason.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+  schemas:
+    DeadLetterState:
+      type: string
+      enum: [PARKED, REPLAYED, DISCARDED]
+    DeadLetterPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/DeadLetter" }
+        next: { type: string }
+    DeadLetter:
+      type: object
+      description: What is known about a message without showing its content
+      required: [id, kind, source, reader, attempts, state]
+      properties:
+        id: { type: string }
+        kind:
+          type: string
+          enum: [EVENT, JOB, UNSENT]
+          description: An event a reader gave up on, a job a worker gave up on, or a message that never left
+        source: { type: string, description: Topic or queue }
+        reader: { type: string, description: "Who should have handled it, empty for UNSENT" }
+        type: { type: string }
+        messageId: { type: string, format: uuid }
+        tenantId: { type: string, format: uuid }
+        at: { type: string, format: date-time }
+        attempts: { type: integer, minimum: 0, description: "0 for an event that only waits behind another" }
+        error: { type: string }
+        state: { $ref: "#/components/schemas/DeadLetterState" }
+    DiscardReason:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 10, maxLength: 500, pattern: '^[^\x00-\x1f\x7f]+$' }
+    Problem:
+      type: object
+      description: RFC 9457 problem details
+      required: [status]
+      properties:
+        type: { type: string, example: "urn:claimbuoy:problem:check-not-found" }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        errors:
+          type: array
+          description: One entry per fault of the request body, only with status 422
+          items: { $ref: "#/components/schemas/FieldFault" }
+    FieldFault:
+      type: object
+      required: [pointer, detail]
+      properties:
+        pointer: { type: string, description: JSON pointer into the request body, example: "#/memberNumber" }
+        detail: { type: string }

@@ -14,7 +14,7 @@ spring:
   application:
     name: edge
   config:
-    import: optional:configtree:/run/secrets/
+    import: optional:configtree:/run/secrets/,classpath:telemetry.yaml
   main:
     web-application-type: reactive
   lifecycle:
@@ -59,22 +59,18 @@ spring:
               uri: http://${BILLING_ADDRESS:127.0.0.1:21410}
               predicates:
                 - Path=/api/billing/**
-management:
-  otlp:
-    metrics:
-      export:
-        enabled: false
-  tracing:
-    sampling:
-      probability: 1.0
-  endpoints:
-    web:
-      exposure:
-        include: health
-  endpoint:
-    health:
-      probes:
-        enabled: true
+            - id: edi
+              uri: http://${EDI_ADDRESS:127.0.0.1:21411}
+              predicates:
+                - Path=/api/edi/**
+            - id: ledger
+              uri: http://${LEDGER_ADDRESS:127.0.0.1:21412}
+              predicates:
+                - Path=/api/ledger/**
+            - id: insight
+              uri: http://${INSIGHT_ADDRESS:127.0.0.1:21413}
+              predicates:
+                - Path=/api/insight/**
 claimbuoy:
   edge:
     address: ${EDGE_ADDRESS:http://localhost:21400}

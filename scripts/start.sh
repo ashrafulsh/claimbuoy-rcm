@@ -113,7 +113,15 @@ flock --nonblock 9 || refuse "cannot start: another start is running"
 if $build; then "$root/scripts/build.sh"; fi
 
 [ "$profile" = core ] || export CLAIMBUOY_SEARCH=true
+[ "$profile" != full ] || export CLAIMBUOY_TELEMETRY=true
 started=$SECONDS
+compose --profile "$profile" up --detach --wait --wait-timeout 120 kafka 9>&- || refuse "cannot start: kafka is not healthy; look with: docker logs $project-kafka-1"
+KAFKA_ADMIN=$(<"$secrets_dir/kafka_admin")
+export KAFKA_ADMIN
+"$root/scripts/broker-rights.py" kafka |
+  compose --profile "$profile" run --rm --no-deps --no-TTY --env KAFKA_ADMIN --entrypoint java ledger -Xmx64m \
+    -Dslf4j.provider=org.slf4j.helpers.NOP_FallbackServiceProvider -cp 'BOOT-INF/lib/*' \
+    io.claimbuoy.platform.messaging.Rights 2>&1 | grep -v SLF4J
 if ! compose --profile "$profile" up --detach --wait --wait-timeout 300 9>&-; then
   restarted_containers >&2
   compose --profile "$profile" ps --all --format '{{.Name}} {{.Status}}' | grep -v '(healthy)' >&2 || true

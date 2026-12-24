@@ -50,7 +50,10 @@ export const routes: RouteObject[] = [
           { path: '/no-access', element: <NoAccessPage /> },
           {
             element: <OnlyWith permission="platform.queue.read" />,
-            children: [{ path: '/system-check', lazy: async () => ({ Component: (await import('./system-check/SystemCheckPage')).SystemCheckPage }) }],
+            children: [
+              { path: '/system-check', lazy: async () => ({ Component: (await import('./system-check/SystemCheckPage')).SystemCheckPage }) },
+              { path: '/platform/dead-letters', lazy: async () => ({ Component: (await import('./platform/DeadLettersPage')).DeadLettersPage }) },
+            ],
           },
           {
             element: <OnlyWith permission="user.read" />,

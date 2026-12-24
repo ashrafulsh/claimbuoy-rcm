@@ -101,7 +101,9 @@ class Problems implements WebExceptionHandler {
       case ErrorResponse timeout -> serviceUnavailable(failure);
       case IOException outage -> serviceUnavailable(outage);
       case AuthenticationServiceException outage -> {
-        LOG.warn("the sign-in service does not answer: {}", outage.toString());
+        LOG.atWarn()
+            .addKeyValue("failure", outage.getClass().getSimpleName())
+            .log("the sign-in service does not answer");
         yield signInUnavailable();
       }
       case DataAccessException outage -> sessionsUnavailable(outage);
@@ -119,7 +121,9 @@ class Problems implements WebExceptionHandler {
   }
 
   private static ErrorResponse sessionsUnavailable(RuntimeException outage) {
-    LOG.warn("the sessions cannot be read: {}", outage.toString());
+    LOG.atWarn()
+        .addKeyValue("failure", outage.getClass().getSimpleName())
+        .log("the sessions cannot be read");
     return refusal(
         HttpStatus.SERVICE_UNAVAILABLE,
         "sessions-unavailable",
@@ -127,7 +131,9 @@ class Problems implements WebExceptionHandler {
   }
 
   private static ErrorResponse serviceUnavailable(Throwable outage) {
-    LOG.warn("a service behind the edge does not answer: {}", outage.toString());
+    LOG.atWarn()
+        .addKeyValue("failure", outage.getClass().getSimpleName())
+        .log("a service behind the edge does not answer");
     return refusal(
         HttpStatus.SERVICE_UNAVAILABLE,
         "service-unavailable",

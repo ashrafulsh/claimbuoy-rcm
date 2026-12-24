@@ -6,7 +6,5 @@ spring:
     name: edi
   config:
     import: classpath:platform.yaml
-  lifecycle:
-    timeout-per-shutdown-phase: 20s
 claimbuoy:
   partner-address: ${PARTNER_ADDRESS:http://127.0.0.1:21414}

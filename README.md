@@ -2,7 +2,7 @@
 
 ClaimBuoy takes a finished patient visit and turns it into money that reconciles to the cent. It is a revenue cycle system for provider groups in the United States and for billing companies that work for many practices: claims, remittances, denials, patient balances, and a double-entry ledger underneath.
 
-**State**: under construction. People can sign in, and an administrator gives them roles and practices. The system check sends a message through every service, store and broker and shows which of them answered. The billing features come next. Features arrive one pull request at a time, and [CHANGELOG.md](CHANGELOG.md) says what is there.
+**State**: under construction. People can sign in, and an administrator gives them roles and practices. The services tell each other about changes over Kafka and RabbitMQ, and what could not be delivered waits on a page for the operator. The system check sends a message through every service, store and broker and shows which of them answered. The billing features come next. Features arrive one pull request at a time, and [CHANGELOG.md](CHANGELOG.md) says what is there.
 
 ## Quick start
 
@@ -27,7 +27,7 @@ Then open <http://localhost:21400>. `.local/secrets/demo-users.txt` lists the de
 | `audit.hal` | A | auditor | reads everything |
 | `biller.ivo` | B | biller | one practice |
 | `mgr.jun` | B | billing manager, with code | all practices |
-| `ops.kit` | none | platform operator, with code | the system check |
+| `ops.kit` | none | platform operator, with code | the system check and dead letters |
 
 `scripts/secrets.sh code admin.gil` prints the one-time code of this moment.
 
@@ -68,9 +68,11 @@ Browser tests against the running stack:
 cd e2e && npm ci --ignore-scripts && npx playwright install chromium && npm test
 ```
 
-A red row on the system check page: [runbook](docs/runbooks/system-check.md). Nobody can sign in: [runbook](docs/runbooks/sign-in-down.md).
+A red row on the system check page: [runbook](docs/runbooks/system-check.md). Nobody can sign in: [runbook](docs/runbooks/sign-in-down.md). Messages wait or fail: [outbox](docs/runbooks/outbox-stuck.md), [dead letters](docs/runbooks/dead-letters.md), [slow readers](docs/runbooks/consumer-lag.md).
 
-Who may do what: [roles and permissions](docs/security/permissions.md). How tenants are kept apart: [ADR-002](docs/adr/002-sign-in-and-tenants.md).
+In the profile `full`, Grafana on <http://localhost:21430> has the dashboards, alerts and traces.
+
+Who may do what: [roles and permissions](docs/security/permissions.md). How tenants are kept apart: [ADR-002](docs/adr/002-sign-in-and-tenants.md). How a message arrives exactly once in effect: [ADR-007](docs/adr/007-delivery-between-services.md).
 
 ## Limits
 

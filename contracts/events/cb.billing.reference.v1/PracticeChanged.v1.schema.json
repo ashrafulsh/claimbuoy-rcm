@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PracticeChanged",
+  "description": "The whole state of a practice after a change, without its tax id. A reader keeps the highest version.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["practiceId", "code", "name", "npi", "timeZone", "version"],
+  "properties": {
+    "practiceId": { "type": "string", "format": "uuid" },
+    "code": { "type": "string" },
+    "name": { "type": "string" },
+    "npi": { "type": "string" },
+    "timeZone": { "type": "string" },
+    "version": { "type": "integer" }
+  }
+}

@@ -83,7 +83,9 @@ class TokenRelay implements GlobalFilter {
 
   private Mono<OAuth2AuthorizedClient> untilItsEnd(
       Authentication person, ServerWebExchange exchange, Throwable outage) {
-    LOG.warn("a token cannot be renewed: {}", outage.toString());
+    LOG.atWarn()
+        .addKeyValue("failure", outage.getClass().getSimpleName())
+        .log("a token cannot be renewed");
     return kept.<OAuth2AuthorizedClient>loadAuthorizedClient(
             EdgeSettings.PROVIDER, person, exchange)
         .filter(held -> clock.instant().isBefore(held.getAccessToken().getExpiresAt()))

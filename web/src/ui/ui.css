@@ -362,7 +362,7 @@ body {
   display: grid;
   grid-template-columns: max-content 1fr;
   gap: var(--cb-space-2) var(--cb-space-5);
-  margin: 0;
+  margin: 0 0 var(--cb-space-5);
 }
 .cb-facts dt {
   color: var(--cb-muted);

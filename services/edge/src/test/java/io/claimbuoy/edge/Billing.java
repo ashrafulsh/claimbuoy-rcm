@@ -19,7 +19,9 @@ final class Billing {
   static final String ADDRESS = "127.0.0.1:" + start().getAddress().getPort();
 
   private static final Pattern KNOWN =
-      Pattern.compile("/api/billing/v1/system-checks(?:/[0-9a-f-]+)?");
+      Pattern.compile(
+          "/api/billing/v1/system-checks(?:/[0-9a-f-]+)?"
+              + "|/api/(?:edi|ledger|insight)/v1/platform/dead-letters");
 
   private Billing() {}
 

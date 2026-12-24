@@ -98,7 +98,9 @@ class SignInAutoConfiguration {
         };
     AuthenticationEntryPoint keysAway =
         (request, response, outage) -> {
-          LOG.warn("the signing keys cannot be loaded: {}", outage.getMessage());
+          LOG.atWarn()
+              .addKeyValue("failure", outage.getClass().getSimpleName())
+              .log("the signing keys cannot be loaded");
           write(
               response,
               json,
@@ -175,7 +177,9 @@ class SignInAutoConfiguration {
   @Bean
   RequestRejectedHandler unusualRequests(JsonMapper json) {
     return (request, response, refused) -> {
-      LOG.info("a request was refused: {}", refused.getMessage());
+      LOG.atInfo()
+          .addKeyValue("failure", refused.getClass().getSimpleName())
+          .log("a request was refused");
       write(
           response,
           json,

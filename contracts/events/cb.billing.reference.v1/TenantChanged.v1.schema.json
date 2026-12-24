@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TenantChanged",
+  "description": "The state of a tenant after a change. A reader keeps the highest version.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["status", "version"],
+  "properties": {
+    "status": { "type": "string", "enum": ["ACTIVE", "SUSPENDED"] },
+    "version": { "type": "integer" }
+  }
+}

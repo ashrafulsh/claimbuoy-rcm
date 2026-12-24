@@ -34,7 +34,9 @@ abstract class EdgeTest {
   @DynamicPropertySource
   static void addresses(DynamicPropertyRegistry settings) {
     settings.add("server.port", LocalService::edgePort);
-    settings.add("BILLING_ADDRESS", () -> Billing.ADDRESS);
+    for (String service : List.of("BILLING", "EDI", "LEDGER", "INSIGHT")) {
+      settings.add(service + "_ADDRESS", () -> Billing.ADDRESS);
+    }
   }
 
   @BeforeEach

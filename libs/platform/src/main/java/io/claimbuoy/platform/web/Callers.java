@@ -73,7 +73,11 @@ final class Callers {
       }
       return caller(TenantScope.system(subject), token, Set.of(Permissions.PLATFORM_ADMIN));
     }
-    Grants granted = grants.getObject().of(uuid(tenant), subject).orElseThrow(Callers::noAccess);
+    GrantsSource source = grants.getIfAvailable();
+    if (source == null) {
+      return caller(new TenantScope(uuid(tenant), subject, false, Set.of()), token, Set.of());
+    }
+    Grants granted = source.of(uuid(tenant), subject).orElseThrow(Callers::noAccess);
     Set<String> roles = new HashSet<>(granted.roles());
     roles.retainAll(signedInWith);
     roles.remove(Permissions.PLATFORM_ADMIN);
