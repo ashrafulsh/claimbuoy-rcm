@@ -1,0 +1,75 @@
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: claimbuoy
+    folder: ClaimBuoy
+    interval: 1m
+    rules:
+      - uid: outbox-stuck
+        title: Messages are not sent
+        condition: over
+        data:
+          - refId: value
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: value, instant: true, expr: 'max by (service_name, channel) (cb_outbox_oldest_seconds)' }
+          - refId: over
+            datasourceUid: __expr__
+            model: { refId: over, type: threshold, expression: value, conditions: [{ evaluator: { type: gt, params: [60] } }] }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels: { severity: critical, runbook: docs/runbooks/outbox-stuck.md }
+        annotations:
+          summary: '{{ $labels.service_name }} cannot send to {{ $labels.channel }}.'
+      - uid: dead-letters
+        title: Messages were put aside
+        condition: over
+        data:
+          - refId: value
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: value, instant: true, expr: 'max by (service_name, source) (cb_dead_letter_open)' }
+          - refId: over
+            datasourceUid: __expr__
+            model: { refId: over, type: threshold, expression: value, conditions: [{ evaluator: { type: gt, params: [0] } }] }
+        noDataState: OK
+        execErrState: Error
+        for: 5m
+        labels: { severity: warning, runbook: docs/runbooks/dead-letters.md }
+        annotations:
+          summary: '{{ $labels.service_name }} could not handle messages of {{ $labels.source }}.'
+      - uid: consumer-lag
+        title: A reader falls behind
+        condition: over
+        data:
+          - refId: value
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: value, instant: true, expr: 'max by (service_name, topic) (cb_consumer_lag)' }
+          - refId: over
+            datasourceUid: __expr__
+            model: { refId: over, type: threshold, expression: value, conditions: [{ evaluator: { type: gt, params: [1000] } }] }
+        noDataState: OK
+        execErrState: Error
+        for: 5m
+        labels: { severity: warning, runbook: docs/runbooks/consumer-lag.md }
+        annotations:
+          summary: '{{ $labels.service_name }} is behind in {{ $labels.topic }}.'
+      - uid: schedule-failed
+        title: A schedule failed
+        condition: over
+        data:
+          - refId: value
+            relativeTimeRange: { from: 1200, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: value, instant: true, expr: 'sum by (service_name, schedule) (increase(cb_schedule_failed_total[15m]))' }
+          - refId: over
+            datasourceUid: __expr__
+            model: { refId: over, type: threshold, expression: value, conditions: [{ evaluator: { type: gt, params: [0] } }] }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels: { severity: warning, runbook: docs/runbooks/schedule-failed.md }
+        annotations:
+          summary: '{{ $labels.service_name }}, schedule {{ $labels.schedule }}.'
