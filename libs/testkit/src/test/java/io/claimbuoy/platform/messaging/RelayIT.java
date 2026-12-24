@@ -273,9 +273,8 @@ class RelayIT extends MessagingTest {
       var ends = reader.endOffsets(partitions);
       while (partitions.stream().anyMatch(place -> reader.position(place) < ends.get(place))) {
         for (ConsumerRecord<String, String> record : reader.poll(Duration.ofMillis(200))) {
-          Event event = Event.read(record.value());
-          if (wanted.contains(event.eventId())) {
-            found.add(event);
+          if (wanted.stream().anyMatch(id -> record.value().contains(id.toString()))) {
+            found.add(Event.read(record.value()));
           }
         }
       }
