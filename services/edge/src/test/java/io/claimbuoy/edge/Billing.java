@@ -10,8 +10,11 @@ import java.net.InetSocketAddress;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 final class Billing {
@@ -23,6 +26,11 @@ final class Billing {
           "/api/billing/v1/system-checks(?:/[0-9a-f-]+)?"
               + "|/api/(?:edi|ledger|insight)/v1/platform/dead-letters");
 
+  static final List<SessionEvent> SESSION_EVENTS = new CopyOnWriteArrayList<>();
+  static final AtomicInteger SESSION_EVENT_ANSWER = new AtomicInteger(204);
+
+  record SessionEvent(String subject, String kind, String tenant, String address, String token) {}
+
   private Billing() {}
 
   private static HttpServer start() {
@@ -31,6 +39,7 @@ final class Billing {
           HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
       server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
       server.createContext("/", Billing::echo);
+      server.createContext("/internal/v1/session-events", Billing::sessionEvent);
       server.createContext("/api/billing/v1/me", Billing::headers);
       server.createContext("/api/billing/v1/system-checks/hangs-up", HttpExchange::close);
       server.createContext("/api/billing/v1/system-checks/never-answers", exchange -> {});
@@ -49,6 +58,22 @@ final class Billing {
         known ? 201 : 404,
         "text/plain",
         exchange.getRequestMethod() + " " + exchange.getRequestURI() + " " + request);
+  }
+
+  private static void sessionEvent(HttpExchange exchange) throws IOException {
+    JsonNode event = JsonMapper.shared().readTree(exchange.getRequestBody().readAllBytes());
+    int answer = SESSION_EVENT_ANSWER.get();
+    if (answer == 204) {
+      SESSION_EVENTS.add(
+          new SessionEvent(
+              event.path("subject").asString(),
+              event.path("kind").asString(),
+              exchange.getRequestHeaders().getFirst("X-CB-Tenant"),
+              exchange.getRequestHeaders().getFirst("X-CB-Client"),
+              exchange.getRequestHeaders().getFirst("Authorization")));
+    }
+    exchange.sendResponseHeaders(answer, -1);
+    exchange.close();
   }
 
   private static void headers(HttpExchange exchange) throws IOException {

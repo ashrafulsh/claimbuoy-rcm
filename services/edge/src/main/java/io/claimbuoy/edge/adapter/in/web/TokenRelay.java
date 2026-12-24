@@ -1,5 +1,6 @@
 package io.claimbuoy.edge.adapter.in.web;
 
+import io.claimbuoy.edge.adapter.out.billing.SessionEvents;
 import io.claimbuoy.edge.config.EdgeSettings;
 import java.time.Clock;
 import java.time.Duration;
@@ -27,7 +28,7 @@ class TokenRelay implements GlobalFilter {
   private static final Logger LOG = LoggerFactory.getLogger(TokenRelay.class);
   private static final Duration PATIENCE = Duration.ofSeconds(3);
   private static final List<String> STAY_HERE =
-      List.of(HttpHeaders.COOKIE, BrowserSecurity.CSRF_HEADER, "X-CB-Tenant");
+      List.of(HttpHeaders.COOKIE, BrowserSecurity.CSRF_HEADER, SessionEvents.TENANT);
 
   private final ReactiveOAuth2AuthorizedClientManager tokens;
   private final ServerOAuth2AuthorizedClientRepository kept;
@@ -59,6 +60,8 @@ class TokenRelay implements GlobalFilter {
                                 request.headers(
                                     headers -> {
                                       STAY_HERE.forEach(headers::remove);
+                                      headers.set(
+                                          SessionEvents.ADDRESS, Limits.addressOf(exchange));
                                       headers.setBearerAuth(held.getAccessToken().getTokenValue());
                                     }))
                         .build()));
