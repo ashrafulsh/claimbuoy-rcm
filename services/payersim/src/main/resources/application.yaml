@@ -4,14 +4,7 @@ server:
 spring:
   application:
     name: payersim
+  config:
+    import: classpath:telemetry.yaml
   lifecycle:
     timeout-per-shutdown-phase: 20s
-management:
-  endpoints:
-    web:
-      exposure:
-        include: health
-  endpoint:
-    health:
-      probes:
-        enabled: true

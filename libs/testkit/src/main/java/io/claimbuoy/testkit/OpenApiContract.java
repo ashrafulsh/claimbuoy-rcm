@@ -9,7 +9,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import java.util.stream.Stream;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -44,7 +44,9 @@ public abstract class OpenApiContract {
 
   @Autowired private Operations operations;
 
-  protected abstract String tokenOf(String role);
+  protected String tokenOf(String role) {
+    return SignedTokens.LOCAL.person(UUID.randomUUID(), UUID.randomUUID(), role);
+  }
 
   @Test
   void answersToATenantFollowTheContract() {
@@ -60,21 +62,23 @@ public abstract class OpenApiContract {
   void answersToAServiceFollowTheContract() {
     List<Operation> internal = operations.all().stream().filter(Operation::isInternal).toList();
     if (!internal.isEmpty()) {
-      check(
-          SignedTokens.LOCAL.service(internal.getFirst().callers().getFirst()), internal.stream());
+      check(SignedTokens.LOCAL.service(internal.getFirst().callers().getFirst()), internal);
     }
   }
 
-  private Stream<Operation> allowed(String role) {
+  private List<Operation> allowed(String role) {
     Set<String> permissions = Permissions.load().of(List.of(role));
     return operations.all().stream()
         .filter(operation -> !operation.isInternal())
         .filter(
-            operation ->
-                operation.isForEverybody() || permissions.contains(operation.permission()));
+            operation -> operation.isForEverybody() || permissions.contains(operation.permission()))
+        .toList();
   }
 
-  private void check(String token, Stream<Operation> chosen) {
+  private void check(String token, List<Operation> chosen) {
+    if (chosen.isEmpty()) {
+      return;
+    }
     List<String> command = new ArrayList<>(COMMAND);
     command.add("--url=http://" + HOST + ":" + port);
     command.add("--header=Authorization: Bearer " + token);

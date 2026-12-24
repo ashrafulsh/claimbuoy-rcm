@@ -1,5 +1,8 @@
 package io.claimbuoy.testkit;
 
+import com.github.dockerjava.api.command.InspectContainerResponse;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -121,9 +124,41 @@ public enum LocalService {
         "PLAINTEXT");
   }
 
+  private static final String EXCHANGES =
+      """
+      {"exchanges": [
+        {"name": "cb.work", "vhost": "/", "type": "topic", "durable": true,
+         "auto_delete": false, "internal": false, "arguments": {}},
+        {"name": "cb.dead", "vhost": "/", "type": "topic", "durable": true,
+         "auto_delete": false, "internal": false, "arguments": {}}]}
+      """;
+
+  private static final class Rabbit extends GenericContainer<Rabbit> {
+
+    Rabbit() {
+      super(PinnedImages.named("RABBITMQ", "rabbitmq"));
+    }
+
+    @Override
+    protected void containerIsStarted(InspectContainerResponse started) {
+      try {
+        ExecResult made =
+            execInContainer("rabbitmqctl", "import_definitions", "/tmp/exchanges.json");
+        if (made.getExitCode() != 0) {
+          throw new IllegalStateException(made.getStderr());
+        }
+      } catch (IOException failure) {
+        throw new UncheckedIOException(failure);
+      } catch (InterruptedException stopped) {
+        Thread.currentThread().interrupt();
+      }
+    }
+  }
+
   private static GenericContainer<?> rabbit() {
     GenericContainer<?> container =
-        new GenericContainer<>(PinnedImages.named("RABBITMQ", "rabbitmq"))
+        new Rabbit()
+            .withCopyToContainer(Transferable.of(EXCHANGES), "/tmp/exchanges.json")
             .withCopyToContainer(
                 Transferable.of(
                     "default_user = tests\ndefault_pass = %s\nloopback_users = none\n"

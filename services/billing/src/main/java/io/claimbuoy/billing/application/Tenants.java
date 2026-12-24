@@ -19,11 +19,13 @@ public class Tenants {
   private final TenantStore store;
   private final People people;
   private final TenantSwitch tenants;
+  private final ReferenceEvents events;
 
-  public Tenants(TenantStore store, People people, TenantSwitch tenants) {
+  public Tenants(TenantStore store, People people, TenantSwitch tenants, ReferenceEvents events) {
     this.store = store;
     this.people = people;
     this.tenants = tenants;
+    this.events = events;
   }
 
   @Transactional
@@ -43,7 +45,12 @@ public class Tenants {
             true,
             List.of());
     try {
-      tenants.call(first, () -> people.add(person));
+      tenants.call(
+          first,
+          () -> {
+            events.changed(added);
+            return people.add(person);
+          });
     } catch (ErrorResponseException refused) {
       throw Problems.below(refused, "administrator");
     }

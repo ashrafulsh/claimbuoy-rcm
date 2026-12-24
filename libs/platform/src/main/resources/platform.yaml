@@ -1,6 +1,21 @@
 spring:
   config:
-    import: optional:configtree:/run/secrets/
+    import: optional:configtree:/run/secrets/,classpath:telemetry.yaml
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_ADDRESS:127.0.0.1:21420}/${spring.application.name}
+    username: ${spring.application.name}_app
+    password: ${postgres_${spring.application.name}_app}
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 2000
+      validation-timeout: 1000
+      data-source-properties:
+        connectTimeout: 2
+        socketTimeout: 5
+        reWriteBatchedInserts: true
+        logServerErrorDetail: false
   http:
     clients:
       connect-timeout: 2s
@@ -21,9 +36,13 @@ spring:
         max.block.ms: 2000
         request.timeout.ms: 2000
         delivery.timeout.ms: 5000
+        enable.idempotence: true
+        max.request.size: 2097152
     consumer:
       group-id: ${spring.application.name}
       auto-offset-reset: earliest
+      enable-auto-commit: false
+      max-poll-records: 500
       properties:
         session.timeout.ms: 10000
   rabbitmq:
@@ -31,6 +50,11 @@ spring:
     username: ${spring.application.name}
     password: ${rabbitmq_${spring.application.name}}
     connection-timeout: 2s
+    requested-heartbeat: 10s
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
     listener:
       simple:
         default-requeue-rejected: false
@@ -40,6 +64,9 @@ spring:
     problemdetails:
       enabled: true
   flyway:
+    url: ${spring.datasource.url}?connectTimeout=2&socketTimeout=60&logServerErrorDetail=false
+    user: ${spring.application.name}_owner
+    password: ${postgres_${spring.application.name}_owner}
     locations: classpath:db/platform,classpath:db/migration
   jpa:
     open-in-view: false
@@ -48,7 +75,8 @@ spring:
     properties:
       hibernate:
         jdbc:
-          batch_size: 100
+          batch_size: 50
+        default_batch_fetch_size: 100
         order_inserts: true
         order_updates: true
         query:
@@ -60,22 +88,14 @@ logging:
   level:
     org.apache.kafka.clients.ClientUtils: error
 management:
-  otlp:
-    metrics:
-      export:
-        enabled: false
-  tracing:
-    sampling:
-      probability: 1.0
-  endpoints:
-    web:
-      exposure:
-        include: health
   endpoint:
     health:
-      probes:
-        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
 claimbuoy:
+  messaging:
+    relay-password: ${postgres_${spring.application.name}_relay}
   sign-in:
     issuer: ${SIGN_IN_ISSUER:http://localhost:21426/realms/claimbuoy}
     keys: ${SIGN_IN_KEYS:http://127.0.0.1:21426/realms/claimbuoy/protocol/openid-connect/certs}

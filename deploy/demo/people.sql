@@ -46,6 +46,21 @@ begin
         from added join person using (username)
         join practice on practice.code = any (string_to_array(person.practices, ' '))
        where practice.tenant_id = here;
+    insert into outbox (id, tenant_id, channel, destination, msg_key, type, payload, created_at)
+      select id, here, 'KAFKA', 'cb.billing.reference.v1', here || ':' || entity, type,
+             jsonb_strip_nulls(jsonb_build_object(
+               'eventId', id, 'eventType', type, 'schemaVersion', 1, 'tenantId', here, 'practiceId', practice,
+               'occurredAt', to_char(now() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'payload', state)),
+             now()
+        from (
+          select gen_random_uuid(), here, 'TenantChanged', null::uuid, jsonb_build_object('status', status, 'version', 0)
+            from tenant_registry where tenant_registry.id = here
+          union all
+          select gen_random_uuid(), practice.id, 'PracticeChanged', practice.id,
+                 jsonb_build_object('practiceId', practice.id, 'code', code, 'name', name, 'npi', npi,
+                                    'timeZone', time_zone, 'version', version)
+            from practice where tenant_id = here
+        ) event (id, entity, type, practice, state);
   end loop;
 end
 $$;

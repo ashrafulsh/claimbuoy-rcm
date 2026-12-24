@@ -34,6 +34,7 @@ public abstract class EndpointRefusals {
 
   protected static final SignedTokens TOKENS = SignedTokens.LOCAL;
 
+  private static final UUID ANY_TENANT = UUID.randomUUID();
   private static final Permissions PERMISSIONS = Permissions.load();
   private static final HttpClient HTTP = HttpClient.newHttpClient();
   private static final List<Integer> REFUSED = List.of(401, 403);
@@ -43,9 +44,13 @@ public abstract class EndpointRefusals {
   @Autowired private RequestMappingHandlerMapping requestMappingHandlerMapping;
   @Autowired private FilterChainProxy filters;
 
-  protected abstract UUID tenant();
+  protected UUID tenant() {
+    return ANY_TENANT;
+  }
 
-  protected abstract String tokenOf(String role);
+  protected String tokenOf(String role) {
+    return TOKENS.person(ANY_TENANT, UUID.randomUUID(), role);
+  }
 
   @Test
   void everyAddressOfTheServiceIsInTheContract() {

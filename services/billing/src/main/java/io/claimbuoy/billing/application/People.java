@@ -116,7 +116,10 @@ public class People {
           UUID id = store.add(subject, wanted.username(), wanted.name(), wanted.email());
           store.setRoles(id, roles);
           store.setPractices(id, wanted.allPractices(), seen);
-          LOG.info("person {} added with roles {} by {}", id, roles, scope.actor());
+          LOG.atInfo()
+              .addKeyValue("roles", roles)
+              .addKeyValue("actor", scope.actor())
+              .log("the person {} was added", id);
           return get(id);
         });
   }
@@ -138,12 +141,11 @@ public class People {
             keepAnAdministrator(person);
           }
           store.setRoles(id, roles);
-          LOG.info(
-              "roles of person {} changed from {} to {} by {}",
-              id,
-              person.roles(),
-              roles,
-              TenantContext.require().actor());
+          LOG.atInfo()
+              .addKeyValue("roles_before", person.roles())
+              .addKeyValue("roles", roles)
+              .addKeyValue("actor", TenantContext.require().actor())
+              .log("the roles of the person {} changed", id);
           forgetGrants(person);
           return person;
         });
@@ -161,11 +163,10 @@ public class People {
           EntityTags.require(ifMatch, person.version());
           requireKnown(seen);
           store.setPractices(id, all, seen);
-          LOG.info(
-              "practices of person {} changed to {} by {}",
-              id,
-              all ? "all" : seen,
-              TenantContext.require().actor());
+          LOG.atInfo()
+              .addKeyValue("practices", all ? "all" : seen)
+              .addKeyValue("actor", TenantContext.require().actor())
+              .log("the practices of the person {} changed", id);
           forgetGrants(person);
           return get(id);
         });
@@ -179,7 +180,9 @@ public class People {
           if (person.status() == Person.Status.ACTIVE) {
             keepAnAdministrator(person);
             store.deactivate(id);
-            LOG.info("person {} deactivated by {}", id, TenantContext.require().actor());
+            LOG.atInfo()
+                .addKeyValue("actor", TenantContext.require().actor())
+                .log("the person {} was deactivated", id);
             forgetGrants(person);
           }
           return person;

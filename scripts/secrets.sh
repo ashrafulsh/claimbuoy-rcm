@@ -52,13 +52,7 @@ rabbitmq_definitions() {
       "$separator" "$user" "$(rabbitmq_hash "rabbitmq_$user")" "$tags"
     separator=,
   done
-  printf '],"permissions":['
-  separator=
-  for user in "${broker_users[@]}"; do
-    printf '%s{"user":"%s","vhost":"/","configure":".*","write":".*","read":".*"}' "$separator" "$user"
-    separator=,
-  done
-  printf ']}\n'
+  printf '],%s}\n' "$("$root/scripts/broker-rights.py" rabbitmq)"
 }
 
 redis_user() {

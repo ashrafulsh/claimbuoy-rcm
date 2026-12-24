@@ -6,7 +6,10 @@ import io.claimbuoy.platform.tenancy.TenantContext;
 import io.claimbuoy.platform.tenancy.TenantScope;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Executor;
 import java.util.function.Supplier;
@@ -42,17 +45,15 @@ public class SystemChecks {
 
   public UUID start() {
     SystemCheck check = SystemCheck.startedAt(clock.instant(), tiers.expected());
-    UUID id = inTransaction(() -> store.add(check));
-    answered(id, Tier.POSTGRES);
-    inBackground(id, Tier.KAFKA, () -> announcer.announceOnKafka(id));
-    inBackground(id, Tier.RABBIT, () -> announcer.askPartner(id));
-    inBackground(
-        id,
-        Tier.REDIS,
-        () -> {
-          announcer.rememberLast(id);
-          answered(id, Tier.REDIS);
-        });
+    UUID id =
+        inTransaction(
+            () -> {
+              UUID added = store.add(check);
+              announcer.announce(added);
+              return added;
+            });
+    answered(Map.of(id, Set.of(Tier.POSTGRES)));
+    background.execute(() -> askRedis(id));
     return id;
   }
 
@@ -60,14 +61,21 @@ public class SystemChecks {
     return store.find(id);
   }
 
-  public void answered(UUID id, Tier tier) {
+  public void answered(Map<UUID, Set<Tier>> answers) {
     Instant now = clock.instant();
     inTransaction(
         () -> {
-          store
-              .findForUpdate(id)
-              .ifPresent(check -> store.save(id, check.answered(tier, now), now));
-          return id;
+          Map<UUID, SystemCheck> checks = new HashMap<>(store.findForUpdate(answers.keySet()));
+          checks.replaceAll(
+              (id, check) -> {
+                SystemCheck changed = check;
+                for (Tier tier : answers.get(id)) {
+                  changed = changed.answered(tier, now);
+                }
+                return changed;
+              });
+          store.save(checks, now);
+          return checks;
         });
   }
 
@@ -81,14 +89,12 @@ public class SystemChecks {
         TenantScope.system(null), () -> transaction.execute(status -> work.get()));
   }
 
-  private void inBackground(UUID id, Tier tier, Runnable step) {
-    background.execute(
-        () -> {
-          try {
-            step.run();
-          } catch (RuntimeException outage) {
-            LOG.warn("system check {}: {} does not work", id, tier, outage);
-          }
-        });
+  private void askRedis(UUID id) {
+    try {
+      announcer.rememberLast(id);
+      answered(Map.of(id, Set.of(Tier.REDIS)));
+    } catch (RuntimeException outage) {
+      LOG.warn("system check {}: Redis does not work", id, outage);
+    }
   }
 }

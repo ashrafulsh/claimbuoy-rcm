@@ -12,10 +12,15 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.namedparam.SqlParameterSource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -24,16 +29,18 @@ class JdbcSystemCheckStore implements SystemCheckStore {
 
   private static final String SELECT =
       """
-      select started_at, postgres_ms, kafka_ms, rabbit_ms, redis_ms, search_ms
+      select id, started_at, postgres_ms, kafka_ms, rabbit_ms, redis_ms, search_ms
         from system_check
-       where id = :id
       """;
 
   private final JdbcClient database;
+  private final NamedParameterJdbcTemplate batches;
   private final CheckedTiers tiers;
 
-  JdbcSystemCheckStore(JdbcClient database, CheckedTiers tiers) {
+  JdbcSystemCheckStore(
+      JdbcClient database, NamedParameterJdbcTemplate batches, CheckedTiers tiers) {
     this.database = database;
+    this.batches = batches;
     this.tiers = tiers;
   }
 
@@ -53,42 +60,54 @@ class JdbcSystemCheckStore implements SystemCheckStore {
 
   @Override
   public Optional<SystemCheck> find(UUID id) {
-    return database.sql(SELECT).param("id", id).query(this::check).optional();
+    return database.sql(SELECT + " where id = :id").param("id", id).query(this::check).optional();
   }
 
   @Override
-  public Optional<SystemCheck> findForUpdate(UUID id) {
-    return database.sql(SELECT + " for update").param("id", id).query(this::check).optional();
-  }
-
-  @Override
-  public void save(UUID id, SystemCheck check, Instant now) {
-    CheckStatus status = check.statusAt(now);
+  public Map<UUID, SystemCheck> findForUpdate(Set<UUID> ids) {
+    Map<UUID, SystemCheck> found = new HashMap<>();
     database
-        .sql(
-            """
-            update system_check
-               set status = :status,
-                   postgres_ms = :postgres,
-                   kafka_ms = :kafka,
-                   rabbit_ms = :rabbit,
-                   redis_ms = :redis,
-                   search_ms = :search,
-                   finished_at = coalesce(finished_at, :finishedAt)
-             where id = :id and status = 'RUNNING'
-            """)
-        .param("status", status.name())
-        .param("postgres", check.answers().get(Tier.POSTGRES))
-        .param("kafka", check.answers().get(Tier.KAFKA))
-        .param("rabbit", check.answers().get(Tier.RABBIT))
-        .param("redis", check.answers().get(Tier.REDIS))
-        .param("search", check.answers().get(Tier.SEARCH))
-        .param(
-            "finishedAt",
-            status == CheckStatus.RUNNING ? null : utc(now),
-            Types.TIMESTAMP_WITH_TIMEZONE)
-        .param("id", id)
-        .update();
+        .sql(SELECT + " where id = any(:ids) order by id for update")
+        .param("ids", ids.toArray(UUID[]::new))
+        .query(
+            row -> {
+              found.put(row.getObject("id", UUID.class), check(row, 0));
+            });
+    return found;
+  }
+
+  @Override
+  public void save(Map<UUID, SystemCheck> checks, Instant now) {
+    batches.batchUpdate(
+        """
+        update system_check
+           set status = :status,
+               postgres_ms = :postgres,
+               kafka_ms = :kafka,
+               rabbit_ms = :rabbit,
+               redis_ms = :redis,
+               search_ms = :search,
+               finished_at = coalesce(finished_at, :finishedAt)
+         where id = :id and status = 'RUNNING'
+        """,
+        checks.entrySet().stream()
+            .map(entry -> row(entry.getKey(), entry.getValue(), now))
+            .toArray(SqlParameterSource[]::new));
+  }
+
+  private static SqlParameterSource row(UUID id, SystemCheck check, Instant now) {
+    CheckStatus status = check.statusAt(now);
+    MapSqlParameterSource row =
+        new MapSqlParameterSource("id", id)
+            .addValue("status", status.name())
+            .addValue(
+                "finishedAt",
+                status == CheckStatus.RUNNING ? null : utc(now),
+                Types.TIMESTAMP_WITH_TIMEZONE);
+    for (Tier tier : Tier.values()) {
+      row.addValue(tier.name().toLowerCase(Locale.ROOT), check.answers().get(tier), Types.INTEGER);
+    }
+    return row;
   }
 
   @Override

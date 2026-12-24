@@ -24,9 +24,62 @@ public abstract class TenantIsolation {
   @Autowired private PlatformTransactionManager transactions;
   @Autowired private TenantTables tables;
 
-  protected abstract UUID tenantWithARowInEveryTable();
+  protected UUID tenantWithARowInEveryTable() {
+    return withMessages(UUID.randomUUID());
+  }
 
-  protected abstract UUID anotherTenant();
+  protected UUID anotherTenant() {
+    return UUID.randomUUID();
+  }
+
+  protected final UUID withMessages(UUID tenant) {
+    return as(
+        tenant,
+        client -> {
+          client
+              .sql(
+                  """
+                  insert into outbox
+                    (id, tenant_id, channel, destination, msg_key, type, payload, created_at, sent_at)
+                  values (gen_random_uuid(), ?, 'KAFKA', 'nowhere', 'nothing', 'Nothing', '{}',
+                          now(), now())
+                  """)
+              .param(tenant)
+              .update();
+          client
+              .sql(
+                  """
+                  insert into inbox (consumer, event_id, tenant_id, source, received_at)
+                  values ('nobody', gen_random_uuid(), ?, 'nowhere', now())
+                  """)
+              .param(tenant)
+              .update();
+          client
+              .sql(
+                  """
+                  insert into idempotency_key
+                    (tenant_id, user_id, key, request_hash, response_code, response_headers,
+                     response_body, expires_at)
+                  values (?, gen_random_uuid(), gen_random_uuid()::text, '\\x00', 201, '{}', '{}',
+                          now() + interval '1 day')
+                  """)
+              .param(tenant)
+              .update();
+          if (tables.ofTenants().contains("practice_ref")) {
+            client
+                .sql(
+                    """
+                    insert into practice_ref
+                      (practice_id, tenant_id, code, name, npi, time_zone, version)
+                    values (gen_random_uuid(), ?, 'QFP', 'Quill Family Practice', '9000000015',
+                            'America/Chicago', 0)
+                    """)
+                .param(tenant)
+                .update();
+          }
+          return tenant;
+        });
+  }
 
   @Test
   void everyTableBelongsToATenantOrIsListed() {

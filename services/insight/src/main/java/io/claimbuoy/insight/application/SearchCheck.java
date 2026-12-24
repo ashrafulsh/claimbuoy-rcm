@@ -1,7 +1,9 @@
 package io.claimbuoy.insight.application;
 
-import io.claimbuoy.platform.slice.SliceEvent;
-import io.claimbuoy.platform.slice.SliceMessages;
+import io.claimbuoy.platform.messaging.Message;
+import io.claimbuoy.platform.messaging.Outbox;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 
@@ -9,15 +11,25 @@ import org.springframework.stereotype.Service;
 public class SearchCheck {
 
   private final CheckIndex index;
-  private final SliceMessages messages;
+  private final Outbox outbox;
 
-  SearchCheck(CheckIndex index, SliceMessages messages) {
+  SearchCheck(CheckIndex index, Outbox outbox) {
     this.index = index;
-    this.messages = messages;
+    this.outbox = outbox;
   }
 
-  public void run(UUID checkId) {
-    index.add(checkId);
-    messages.publish(new SliceEvent(SliceEvent.Kind.SEARCH_ANSWERED, checkId));
+  public void run(List<UUID> checkIds) {
+    index.add(checkIds);
+    outbox.publish(
+        checkIds.stream()
+            .map(
+                id ->
+                    new Message(
+                        "cb.platform.check.v1",
+                        "SystemCheckAnswered",
+                        id,
+                        null,
+                        Map.of("checkId", id, "part", "SEARCH")))
+            .toList());
   }
 }

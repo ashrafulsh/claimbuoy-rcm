@@ -36,23 +36,11 @@ class TenantIsolationIT extends TenantIsolation {
     owner = new Office(database, transactions);
     stranger = new Office(database, transactions);
     owner.worker(List.of("BILLER"), false, owner.practice("QFP"));
-    owner.inside(
-        () ->
-            database
-                .sql(
-                    """
-                    insert into idempotency_key
-                      (tenant_id, user_id, key, request_hash, response_code, response_headers,
-                       response_body, expires_at)
-                    values (?, ?, 'one', '\\x00', 201, '{}', '{}', now() + interval '1 day')
-                    """)
-                .params(owner.tenant, UUID.randomUUID())
-                .update());
   }
 
   @Override
   protected UUID tenantWithARowInEveryTable() {
-    return owner.tenant;
+    return withMessages(owner.tenant);
   }
 
   @Override

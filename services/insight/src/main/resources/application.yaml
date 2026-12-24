@@ -6,8 +6,6 @@ spring:
     name: insight
   config:
     import: classpath:platform.yaml
-  lifecycle:
-    timeout-per-shutdown-phase: 20s
   elasticsearch:
     uris: ${SEARCH_ADDRESS:http://127.0.0.1:21425}
     username: insight

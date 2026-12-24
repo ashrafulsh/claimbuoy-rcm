@@ -61,7 +61,7 @@ class StoredGrants implements GrantsSource, GrantsCache {
       if (known.tenant().equals(tenant) && known.subject().equals(subject)) {
         return Optional.of(known.grants());
       }
-      LOG.error("the grants under {} belong to somebody else", key);
+      LOG.error("the stored grants belong to somebody else");
     }
     return once(key, () -> read(tenant, subject, key));
   }
@@ -143,7 +143,9 @@ class StoredGrants implements GrantsSource, GrantsCache {
     try {
       return call.get();
     } catch (DataAccessException outage) {
-      LOG.warn("the grants cache does not answer: {}", outage.getMessage());
+      LOG.atWarn()
+          .addKeyValue("failure", outage.getClass().getSimpleName())
+          .log("the grants cache does not answer");
       return null;
     }
   }

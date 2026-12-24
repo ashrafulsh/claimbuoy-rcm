@@ -16,6 +16,8 @@ x-service: &service
   tmpfs: ["/tmp:size=64m,mode=1777"]
   networks: [inside]
   environment: &service-environment
+    TELEMETRY_ENABLED: ${CLAIMBUOY_TELEMETRY:-false}
+    TELEMETRY_ADDRESS: http://otel-lgtm:4318
     SIGN_IN_KEYS: http://keycloak:8080/realms/claimbuoy/protocol/openid-connect/certs
 
 x-service-health: &service-health
@@ -24,6 +26,11 @@ x-service-health: &service-health
   retries: 30
   start_period: 10s
 
+x-brokers-and-database: &brokers-and-database
+  postgres: { condition: service_healthy }
+  kafka: { condition: service_healthy }
+  rabbitmq: { condition: service_healthy }
+
 services:
   edge:
     <<: *service
@@ -31,12 +38,15 @@ services:
     environment:
       <<: *service-environment
       BILLING_ADDRESS: billing:21410
+      EDI_ADDRESS: edi:21411
+      LEDGER_ADDRESS: ledger:21412
+      INSIGHT_ADDRESS: insight:21413
       KEYCLOAK_ADDRESS: http://keycloak:8080
       REDIS_HOST: redis
       REDIS_PORT: "6379"
     secrets: [redis_edge, keycloak_edge_client]
     profiles: [core, search, full]
-    mem_limit: 320m
+    mem_limit: 384m
     ports: ["127.0.0.1:21400:21400"]
     healthcheck:
       <<: *service-health
@@ -54,10 +64,8 @@ services:
       REDIS_PORT: "6379"
       KEYCLOAK_ADDRESS: http://keycloak:8080
       CLAIMBUOY_SEARCH: ${CLAIMBUOY_SEARCH:-false}
-    secrets: [postgres_billing_owner, postgres_billing_app, kafka_billing, rabbitmq_billing, redis_billing, keycloak_billing_client]
-    depends_on:
-      postgres: { condition: service_healthy }
-      kafka: { condition: service_healthy }
+    secrets: [postgres_billing_owner, postgres_billing_app, postgres_billing_relay, kafka_billing, rabbitmq_billing, redis_billing, keycloak_billing_client]
+    depends_on: *brokers-and-database
     profiles: [core, search, full]
     mem_limit: 512m
     ports: ["127.0.0.1:21410:21410"]
@@ -70,10 +78,12 @@ services:
     image: claimbuoy/edi:local
     environment:
       <<: *service-environment
+      POSTGRES_ADDRESS: postgres:5432
       KAFKA_ADDRESS: kafka:9092
       RABBITMQ_ADDRESS: rabbitmq:5672
       PARTNER_ADDRESS: http://payersim:21414
-    secrets: [kafka_edi, rabbitmq_edi]
+    secrets: [postgres_edi_owner, postgres_edi_app, postgres_edi_relay, kafka_edi, rabbitmq_edi]
+    depends_on: *brokers-and-database
     profiles: [core, search, full]
     mem_limit: 448m
     ports: ["127.0.0.1:21411:21411"]
@@ -85,6 +95,13 @@ services:
   ledger:
     <<: *service
     image: claimbuoy/ledger:local
+    environment:
+      <<: *service-environment
+      POSTGRES_ADDRESS: postgres:5432
+      KAFKA_ADDRESS: kafka:9092
+      RABBITMQ_ADDRESS: rabbitmq:5672
+    secrets: [postgres_ledger_owner, postgres_ledger_app, postgres_ledger_relay, kafka_ledger, rabbitmq_ledger]
+    depends_on: *brokers-and-database
     profiles: [core, search, full]
     mem_limit: 448m
     ports: ["127.0.0.1:21412:21412"]
@@ -97,10 +114,12 @@ services:
     image: claimbuoy/insight:local
     environment:
       <<: *service-environment
+      POSTGRES_ADDRESS: postgres:5432
       KAFKA_ADDRESS: kafka:9092
       RABBITMQ_ADDRESS: rabbitmq:5672
       SEARCH_ADDRESS: http://elasticsearch:9200
-    secrets: [kafka_insight, rabbitmq_insight, elasticsearch_insight]
+    secrets: [postgres_insight_owner, postgres_insight_app, postgres_insight_relay, kafka_insight, rabbitmq_insight, elasticsearch_insight]
+    depends_on: *brokers-and-database
     profiles: [search, full]
     mem_limit: 448m
     ports: ["127.0.0.1:21413:21413"]
@@ -183,6 +202,8 @@ services:
       KAFKA_INTER_BROKER_LISTENER_NAME: INSIDE
       KAFKA_SASL_ENABLED_MECHANISMS: PLAIN
       KAFKA_SASL_MECHANISM_INTER_BROKER_PROTOCOL: PLAIN
+      KAFKA_AUTHORIZER_CLASS_NAME: org.apache.kafka.metadata.authorizer.StandardAuthorizer
+      KAFKA_SUPER_USERS: User:admin;User:ANONYMOUS
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
       KAFKA_NUM_PARTITIONS: "12"
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
@@ -283,7 +304,7 @@ services:
       - keycloak-build:/opt/keycloak/lib/quarkus
     healthcheck:
       test: ["CMD", "java", "-Xmx48m", "-XX:TieredStopAtLevel=1", "/probe/HealthProbe.java", "http://127.0.0.1:9000/health/ready", "http://127.0.0.1:8080/realms/claimbuoy"]
-      start_period: 120s
+      start_period: 240s
       start_interval: 5s
       interval: 30s
       timeout: 10s
@@ -330,7 +351,7 @@ services:
       - ../elasticsearch/roles.yml:/roles.yml:ro
       - ../elasticsearch/start.sh:/start.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "curl -sf -u insight:$$(cat /run/secrets/elasticsearch_insight) http://127.0.0.1:9200/_cluster/health"]
+      test: ["CMD-SHELL", "printf 'user = \"insight:%s\"' \"$$(cat /run/secrets/elasticsearch_insight)\" | curl -sf --config - http://127.0.0.1:9200/_cluster/health"]
       interval: 5s
       timeout: 5s
       retries: 40
@@ -346,10 +367,20 @@ services:
     environment:
       GF_SECURITY_ADMIN_PASSWORD: $$__file{/run/secrets/grafana_admin}
       GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      PROMETHEUS_EXTRA_ARGS: --storage.tsdb.retention.size=64MB
+      TEMPO_EXTRA_ARGS: --backend-scheduler.provider.work.compaction.block-retention=24h --backend-worker.compaction.block-retention=24h
     secrets: [grafana_admin]
+    volumes:
+      - ../grafana/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/grafana-dashboards.yaml:ro
+      - ../grafana/dashboards:/otel-lgtm/claimbuoy-dashboards:ro
+      - ../grafana/alerts.yaml:/otel-lgtm/grafana/conf/provisioning/alerting/alerts.yaml:ro
     tmpfs: ["/tmp:size=64m,mode=1777", "/data:size=256m,uid=1000,gid=0", "/var/tempo:size=128m,uid=1000,gid=0"]
     healthcheck:
-      test: ["CMD-SHELL", "curl -sf -u admin:$$(cat /run/secrets/grafana_admin) http://127.0.0.1:3000/api/user"]
+      test: ["CMD-SHELL", "printf 'user = \"admin:%s\"' \"$$(cat /run/secrets/grafana_admin)\" | curl -sf --config - http://127.0.0.1:3000/api/user"]
       interval: 5s
       timeout: 5s
       retries: 40
@@ -420,9 +451,11 @@ secrets:
   grafana_admin: { file: ../../.local/secrets/grafana_admin }
   kafka_billing: { file: ../../.local/secrets/kafka_billing }
   kafka_edi: { file: ../../.local/secrets/kafka_edi }
+  kafka_ledger: { file: ../../.local/secrets/kafka_ledger }
   kafka_insight: { file: ../../.local/secrets/kafka_insight }
   rabbitmq_billing: { file: ../../.local/secrets/rabbitmq_billing }
   rabbitmq_edi: { file: ../../.local/secrets/rabbitmq_edi }
+  rabbitmq_ledger: { file: ../../.local/secrets/rabbitmq_ledger }
   rabbitmq_insight: { file: ../../.local/secrets/rabbitmq_insight }
   redis_billing: { file: ../../.local/secrets/redis_billing }
   redis_edge: { file: ../../.local/secrets/redis_edge }

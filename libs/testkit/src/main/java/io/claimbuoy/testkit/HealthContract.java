@@ -7,17 +7,21 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.UseMainMethod;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.ApplicationContext;
 
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, useMainMethod = UseMainMethod.ALWAYS)
 public abstract class HealthContract {
 
   @LocalServerPort private int port;
+  @Autowired private ApplicationContext service;
 
   @ParameterizedTest
   @ValueSource(strings = {"liveness", "readiness"})
@@ -33,6 +37,11 @@ public abstract class HealthContract {
   void sensitiveActuatorEndpointIsNotExposed(String endpoint)
       throws IOException, InterruptedException {
     assertThat(get("/actuator/" + endpoint).statusCode()).isEqualTo(404);
+  }
+
+  @Test
+  protected void tracesLeaveWithoutPersonalData() {
+    assertThat(service.containsBean("spansWithoutPersonalData")).isTrue();
   }
 
   private HttpResponse<String> get(String path) throws IOException, InterruptedException {

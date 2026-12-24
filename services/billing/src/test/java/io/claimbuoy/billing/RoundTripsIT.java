@@ -4,12 +4,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.claimbuoy.billing.Api.Answer;
 import io.claimbuoy.billing.Office.Worker;
+import io.claimbuoy.billing.application.SystemChecks;
+import io.claimbuoy.billing.domain.Tier;
 import io.claimbuoy.testkit.RoundTrips;
 import io.claimbuoy.testkit.SignedTokens;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -34,6 +38,7 @@ class RoundTripsIT {
   @Autowired private JdbcClient database;
   @Autowired private PlatformTransactionManager transactions;
   @Autowired private RoundTrips trips;
+  @Autowired private SystemChecks checks;
 
   private record Filled(Office office, Worker clerk, UUID[] practices, Api admin) {}
 
@@ -72,6 +77,29 @@ class RoundTripsIT {
     int many = trips.during(() -> platform.get(ROOT + "tenants?limit=50"));
 
     assertThat(many).as("%s", trips.seen()).isEqualTo(one).isLessThanOrEqualTo(2);
+  }
+
+  @Test
+  void manyAnswersToSystemChecksAreStoredAsOneIs() {
+    int one = storing(1);
+    int many = storing(50);
+
+    assertThat(many).as("%s", trips.seen()).isEqualTo(one).isLessThanOrEqualTo(3);
+  }
+
+  private int storing(int rows) {
+    Map<UUID, Set<Tier>> answers =
+        database
+            .sql(
+                """
+                insert into system_check (status, started_at)
+                select 'RUNNING', now() from generate_series(1, ?) returning id
+                """)
+            .param(rows)
+            .query(UUID.class)
+            .stream()
+            .collect(Collectors.toMap(Function.identity(), id -> Set.of(Tier.KAFKA, Tier.RABBIT)));
+    return trips.during(() -> checks.answered(answers));
   }
 
   private void assertSameCount(int most, Function<Filled, Answer> call) {
