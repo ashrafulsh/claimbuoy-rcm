@@ -31,6 +31,8 @@ DOMAIN = re.compile(r"^(?!.*/src/test/).*(?:^|/)domain/.*\.java$")
 FLOATING_POINT = re.compile(r"\b(?:double|float|Double|Float)\b|\b\d[\d_]*(?:\.\d|[eE][+-]?\d|[dDfF]\b)|(?<![\w.])\.\d")
 PUBLISHED_PORT = re.compile(r"\"((?:[\d.]+:)?)(\d+):\d+\"")
 PINNED_IMAGE = re.compile(r"[A-Z_]+_IMAGE=[a-z0-9./-]+:[\w.-]+@sha256:[0-9a-f]{64}")
+DEPENDENCY = re.compile(r"<dependency>.*?</dependency>", re.S)
+TEST_ONLY = "<groupId>com.imsweb</groupId>"
 DOCUMENT = re.compile(r"^(?:(?:docs|site)/.*|[^/]+)\.(?:md|mdx|png|svg)$")
 MADE_BY_TOOLS = re.compile(r"(?:^|/)(?:node_modules|dist|\.astro)/")
 
@@ -147,8 +149,16 @@ def check_ports():
                         yield f"{path}:{number}: port outside 21400 to 21450 or open to the network: {address}{port}"
 
 
+def check_test_libraries():
+    for path in our_files():
+        if path.endswith("pom.xml"):
+            for dependency in DEPENDENCY.findall(read(path)):
+                if TEST_ONLY in dependency and "<scope>test</scope>" not in dependency:
+                    yield f"{path}: a library for tests only, without the scope test: {TEST_ONLY}"
+
+
 def main():
-    problems = [problem for check in (check_comments, check_documents, check_domain, check_pins, check_ports) for problem in check()]
+    problems = [problem for check in (check_comments, check_documents, check_domain, check_pins, check_ports, check_test_libraries) for problem in check()]
     for problem in problems:
         print(problem)
     print(f"guards: {len(problems)} problems")

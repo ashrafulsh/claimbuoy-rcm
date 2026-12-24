@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.lang.ArchRule;
+import io.claimbuoy.edi.ExchangeUsingTheCodec;
 import io.claimbuoy.fixture.adapter.in.web.ControllerReturningEntities;
 import io.claimbuoy.fixture.adapter.in.web.ControllerReturningRecords;
 import io.claimbuoy.fixture.adapter.in.web.ControllerWrappingAnEntity;
@@ -26,10 +27,12 @@ import io.claimbuoy.fixture.domain.DomainUsingSpring;
 import io.claimbuoy.fixture.domain.DomainWithDoubleField;
 import io.claimbuoy.fixture.domain.DomainWithFloatParameter;
 import io.claimbuoy.fixture.other.UsesAnotherService;
+import io.claimbuoy.fixture.other.UsesTheCodec;
 import io.claimbuoy.fixture.other.UsesThePlatform;
 import io.claimbuoy.neighbour.NeighbourType;
 import io.claimbuoy.payersim.SimulatorUsingThePlatform;
 import io.claimbuoy.platform.PlatformType;
+import io.claimbuoy.x12.CodecType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -76,6 +79,18 @@ class ArchitectureRulesTest {
         ArchitectureRules.simulatorSharesNoLibrary(),
         SimulatorUsingThePlatform.class,
         PlatformType.class);
+  }
+
+  @Test
+  void onlyThePartnerExchangeUsesTheCodec() {
+    assertViolated(
+        ArchitectureRules.onlyThePartnerExchangeUsesTheCodec(),
+        UsesTheCodec.class,
+        CodecType.class);
+    assertHeld(
+        ArchitectureRules.onlyThePartnerExchangeUsesTheCodec(),
+        ExchangeUsingTheCodec.class,
+        CodecType.class);
   }
 
   @ParameterizedTest
