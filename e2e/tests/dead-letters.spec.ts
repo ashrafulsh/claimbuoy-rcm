@@ -13,7 +13,7 @@ test.describe('the operator of the platform', () => {
     const id = execFileSync(POISON, ['publish-poison', QUEUE], { encoding: 'utf8' }).trim()
     await page.goto('/platform/dead-letters?service=edi')
     const letter = page.getByRole('row').filter({ hasText: QUEUE }).first()
-    await expect(letter).toContainText('The worker failed each time.', { timeout: 15_000 })
+    await expect(letter).toContainText(`This type does not belong to ${QUEUE}.`, { timeout: 15_000 })
     await expect(letter).not.toContainText('Poison')
     expect(await seriousFindings(page)).toEqual([])
 
