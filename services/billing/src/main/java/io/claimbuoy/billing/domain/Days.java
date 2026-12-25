@@ -14,6 +14,10 @@ public record Days(LocalDate first, LocalDate last) {
     return first != null && (last == null || !last.isBefore(first));
   }
 
+  public String text() {
+    return first + " to " + (last == null ? "open" : last);
+  }
+
   public boolean contains(LocalDate day) {
     return !day.isBefore(first) && (last == null || !day.isAfter(last));
   }
