@@ -28,7 +28,8 @@ public interface InquiryStore {
       UUID request,
       UUID response,
       State state,
-      boolean isBeingAsked) {}
+      boolean isBeingAsked,
+      boolean isRepeated) {}
 
   Optional<Inquiry> byTrace(Kind kind, String trace, int round);
 

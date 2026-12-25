@@ -17,7 +17,7 @@ class JdbcInquiryStore implements InquiryStore {
 
   private static final String SELECT =
       """
-      select id, correlation_id, practice_id, partner_id, trace_no, request_file_id,
+      select id, attempts, correlation_id, practice_id, partner_id, trace_no, request_file_id,
              response_file_id, state, coalesce(asked_until > now(), false) as is_being_asked
         from inquiry where kind = ? and\s\
       """;
@@ -60,7 +60,7 @@ class JdbcInquiryStore implements InquiryStore {
     return database
         .sql(
             """
-            select distinct on (trace_no) id, correlation_id, practice_id, partner_id, trace_no,
+            select distinct on (trace_no) id, attempts, correlation_id, practice_id, partner_id, trace_no,
                    request_file_id, response_file_id, state, false as is_being_asked
               from inquiry
              where kind = ? and partner_id = ? and trace_no = any(?)
@@ -175,6 +175,7 @@ class JdbcInquiryStore implements InquiryStore {
         row.getObject("request_file_id", UUID.class),
         row.getObject("response_file_id", UUID.class),
         State.valueOf(row.getString("state")),
-        row.getBoolean("is_being_asked"));
+        row.getBoolean("is_being_asked"),
+        row.getInt("attempts") > 0);
   }
 }

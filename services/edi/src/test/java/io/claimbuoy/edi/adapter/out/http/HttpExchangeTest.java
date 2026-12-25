@@ -33,6 +33,7 @@ class HttpExchangeTest {
   private final CountDownLatch arrived = new CountDownLatch(20);
   private final CountDownLatch held = new CountDownLatch(1);
   private HttpServer server;
+  private HttpExchange exchange;
 
   @BeforeEach
   void openAPartnerThatHoldsItsAnswers() throws IOException {
@@ -52,6 +53,18 @@ class HttpExchangeTest {
           }
         });
     server.start();
+    exchange =
+        new HttpExchange(
+            RestClient.builder(),
+            Set.of(origin()),
+            Duration.ofMinutes(1),
+            Duration.ofMinutes(1),
+            JsonMapper.shared(),
+            Clock.systemUTC());
+  }
+
+  private String origin() {
+    return "http://127.0.0.1:" + server.getAddress().getPort();
   }
 
   @AfterEach
@@ -61,27 +74,54 @@ class HttpExchangeTest {
   }
 
   @Test
+  void oneQuestionThatNobodyAnswersDoesNotStopTheOthers() {
+    server.createContext("/silent/realtime", call -> call.close());
+    held.countDown();
+    UUID partner = UUID.randomUUID();
+    Exchange.Line silent = new Exchange.Line(partner, origin() + "/silent", "00");
+    Exchange.Line other = new Exchange.Line(partner, origin(), "00");
+
+    for (int times = 0; times < 20; times++) {
+      assertThatThrownBy(() -> exchange.ask(silent, QUESTION, true))
+          .isInstanceOf(PartnerAway.class);
+    }
+
+    assertThat(exchange.ask(other, QUESTION, false)).isEqualTo(ANSWER);
+  }
+
+  @Test
+  void aPartnerThatAnswersNobodyIsLeftAloneForAWhile() {
+    server.createContext("/silent/realtime", call -> call.close());
+    held.countDown();
+    UUID partner = UUID.randomUUID();
+    Exchange.Line silent = new Exchange.Line(partner, origin() + "/silent", "00");
+    Exchange.Line other = new Exchange.Line(partner, origin(), "00");
+
+    for (int times = 0; times < 10; times++) {
+      assertThatThrownBy(() -> exchange.ask(silent, QUESTION, false))
+          .isInstanceOf(PartnerAway.class);
+    }
+
+    for (boolean isRepeated : new boolean[] {false, true}) {
+      assertThatThrownBy(() -> exchange.ask(other, QUESTION, isRepeated))
+          .hasMessageContaining("too often");
+    }
+  }
+
+  @Test
   void theTwentyFirstQuestionIsRefusedWhileTwentyStillWait() throws InterruptedException {
-    String origin = "http://127.0.0.1:" + server.getAddress().getPort();
-    HttpExchange exchange =
-        new HttpExchange(
-            RestClient.builder(),
-            Set.of(origin),
-            Duration.ofMinutes(1),
-            Duration.ofMinutes(1),
-            JsonMapper.shared(),
-            Clock.systemUTC());
-    Exchange.Line line = new Exchange.Line(UUID.randomUUID(), origin, "00");
+    Exchange.Line line = new Exchange.Line(UUID.randomUUID(), origin(), "00");
     List<CompletableFuture<byte[]>> waiting =
         IntStream.range(0, 20)
             .mapToObj(
                 number ->
                     CompletableFuture.supplyAsync(
-                        () -> exchange.ask(line, QUESTION), task -> Thread.ofVirtual().start(task)))
+                        () -> exchange.ask(line, QUESTION, false),
+                        task -> Thread.ofVirtual().start(task)))
             .toList();
     assertThat(arrived.await(30, TimeUnit.SECONDS)).isTrue();
 
-    assertThatThrownBy(() -> exchange.ask(line, QUESTION)).isInstanceOf(PartnerAway.class);
+    assertThatThrownBy(() -> exchange.ask(line, QUESTION, false)).isInstanceOf(PartnerAway.class);
 
     assertThat(waiting).noneMatch(CompletableFuture::isDone);
     held.countDown();

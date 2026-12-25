@@ -219,7 +219,7 @@ public class Inquiries {
             .orElseThrow(() -> new NotAskable(Trouble.NO_PARTNER));
     String secret = transaction.execute(status -> partners.secret(partner.id())).orElseThrow();
     byte[] question = content(inquiry.request());
-    byte[] answer = exchange.ask(Exchange.line(partner, secret), question);
+    byte[] answer = exchange.ask(Exchange.line(partner, secret), question, inquiry.isRepeated());
     EligibilityReading read = read(partner, question, answer);
     transaction.executeWithoutResult(status -> keep(inquiry, partner, answer, read));
     return read.findings();
