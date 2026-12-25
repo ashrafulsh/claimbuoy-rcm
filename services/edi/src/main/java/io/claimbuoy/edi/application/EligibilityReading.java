@@ -37,6 +37,8 @@ record EligibilityReading(Reading reading, Optional<RawFile.Reason> trouble, Fin
   private static final String ONE_PERSON = "IND";
   private static final String OUT_OF_NETWORK = "N";
   private static final String COVERED_DAYS = "307";
+  private static final String LAST_DAY = "357";
+  private static final Set<String> WHOLE = Set.of("23", "26");
   private static final Set<String> UNKNOWN_PERSON = Set.of("67", "75");
   private static final Set<String> ABOVE_THE_PERSON = Set.of("20", "21");
   private static final int MOST_BENEFITS = 200;
@@ -109,7 +111,6 @@ record EligibilityReading(Reading reading, Optional<RawFile.Reason> trouble, Fin
                 answers.stream().flatMap(answer -> answer.periods().stream()),
                 asked.stream().flatMap(one -> one.periods().stream()))
             .filter(period -> period.kind().equals(COVERED_DAYS))
-            .filter(period -> period.from().isBefore(period.to()))
             .toList();
     State state = state(refusals, asked, days, day);
     String known =
@@ -129,7 +130,7 @@ record EligibilityReading(Reading reading, Optional<RawFile.Reason> trouble, Fin
                 .map(Benefit::share)
                 .filter(Objects::nonNull)
                 .map(BigDecimal::stripTrailingZeros)),
-        cents(amounts, one -> one.kind().equals(DEDUCTIBLE) && !one.period().equals(LEFT)),
+        cents(amounts, one -> one.kind().equals(DEDUCTIBLE) && WHOLE.contains(one.period())),
         cents(amounts, one -> one.kind().equals(DEDUCTIBLE) && one.period().equals(LEFT)),
         state == State.INACTIVE ? endBefore(days, day) : null,
         !known.isEmpty() && !known.equals(memberId),
@@ -153,13 +154,32 @@ record EligibilityReading(Reading reading, Optional<RawFile.Reason> trouble, Fin
     if (inactive) {
       return State.INACTIVE;
     }
-    boolean isCovered =
-        days.stream().allMatch(one -> !day.isBefore(one.from()) && !day.isAfter(one.to()));
-    return isCovered ? State.ACTIVE : State.UNCLEAR;
+    Stream<Period> ofTheWord =
+        asked.stream()
+            .filter(one -> one.kind().equals(ACTIVE))
+            .flatMap(one -> one.periods().stream());
+    return Stream.concat(days.stream(), ofTheWord).allMatch(one -> includes(one, day))
+        ? State.ACTIVE
+        : State.UNCLEAR;
+  }
+
+  private static boolean includes(Period period, LocalDate day) {
+    if (period.kind().equals(LAST_DAY)) {
+      return !day.isAfter(period.to());
+    }
+    return !day.isBefore(period.from()) && (isOneDate(period) || !day.isAfter(period.to()));
+  }
+
+  private static boolean isOneDate(Period period) {
+    return period.from().equals(period.to());
   }
 
   private static LocalDate endBefore(List<Period> days, LocalDate day) {
-    return only(days.stream().map(Period::to).filter(end -> end.isBefore(day)));
+    return only(
+        days.stream()
+            .filter(Predicate.not(EligibilityReading::isOneDate))
+            .map(Period::to)
+            .filter(end -> end.isBefore(day)));
   }
 
   private static boolean isForThePerson(Benefit one) {

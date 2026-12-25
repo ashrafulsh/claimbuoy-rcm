@@ -1,5 +1,6 @@
 package io.claimbuoy.billing.adapter.out.jdbc;
 
+import io.claimbuoy.billing.application.EligibilityChecks;
 import io.claimbuoy.billing.application.PlannedVisitStore;
 import io.claimbuoy.billing.domain.BadRow;
 import io.claimbuoy.billing.domain.Coverage;
@@ -14,7 +15,6 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.dao.DuplicateKeyException;
@@ -24,6 +24,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 @Repository
 class JdbcPlannedVisitStore implements PlannedVisitStore {
+
+  private static final Place FIRST = new Place(-1, "", new UUID(0, 0));
 
   private final JdbcClient database;
   private final PersonalData personal;
@@ -127,7 +129,8 @@ class JdbcPlannedVisitStore implements PlannedVisitStore {
   }
 
   @Override
-  public List<PlannedVisit> on(UUID practice, LocalDate day, UUID after, int most) {
+  public List<PlannedVisit> on(UUID practice, LocalDate day, Place after, int most) {
+    Place from = after == null ? FIRST : after;
     return database
         .sql(
             """
@@ -145,23 +148,26 @@ class JdbcPlannedVisitStore implements PlannedVisitStore {
                 left join lateral (
                   select * from eligibility_check
                    where coverage_id = coverage.id and coverage_version = coverage.version
+                     and service_type = :type
+                     and on_date between visit.visit_date - 5 and visit.visit_date
                    order by id desc limit 1) known on true
                where visit.practice_id = :practice and visit.visit_date = :day)
             select visit_id, visit_date, patient_id, number, first_name_enc, last_name_enc,
-                   visit_coverage_id, payer_name,
+                   visit_coverage_id, payer_name, place,
             """
                 + JdbcEligibilityStore.COLUMNS
                 + """
                     from visits known
-                   where cast(:after as uuid) is null
-                      or (place, number, visit_id)
-                         > (select place, number, visit_id from visits
-                             where visit_id = cast(:after as uuid))
+                   where (place, number, visit_id)
+                         > (:place, cast(:number as text), cast(:after as uuid))
                    order by place, number, visit_id limit :most
                   """)
         .param("practice", practice)
         .param("day", day)
-        .param("after", Objects.toString(after, null))
+        .param("type", EligibilityChecks.GENERAL)
+        .param("place", from.place())
+        .param("number", from.number())
+        .param("after", from.visit())
         .param("most", most)
         .query((row, number) -> visit(row))
         .list();
@@ -189,6 +195,7 @@ class JdbcPlannedVisitStore implements PlannedVisitStore {
         row.getObject("visit_coverage_id", UUID.class),
         row.getString("payer_name"),
         row.getObject("visit_date", LocalDate.class),
+        row.getInt("place"),
         row.getObject("id") == null ? null : JdbcEligibilityStore.check(row, json));
   }
 }

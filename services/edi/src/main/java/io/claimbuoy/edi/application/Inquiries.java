@@ -24,12 +24,14 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.Supplier;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -46,6 +48,8 @@ public class Inquiries {
   }
 
   private static final int MOST_TRIES = 4;
+  private static final Duration LONGEST_CALL = Duration.ofSeconds(25);
+  private static final Duration BETWEEN_LOOKS = Duration.ofMillis(200);
   private static final String SET = "270";
   private static final String VERSION = "005010X279A1";
   private static final String ONLY_SET = "0001";
@@ -114,7 +118,7 @@ public class Inquiries {
       if (!inquiry.check().equals(check)) {
         throw Problems.notFound();
       }
-      return inquiry.state() == State.ANSWERED ? reread(inquiry) : sent(inquiry);
+      return inquiry.state() == State.ANSWERED ? reread(inquiry) : asked(inquiry);
     } catch (NotAskable refused) {
       Findings failed = Findings.failed(refused.trouble);
       transaction.executeWithoutResult(status -> events.answered(check, null, failed));
@@ -170,6 +174,30 @@ public class Inquiries {
                     now,
                     List.of(new Reading.Set(number, SET, ONLY_SET, VERSION, true, List.of())))))
         .getFirst();
+  }
+
+  private Findings asked(Inquiry inquiry) {
+    if (Boolean.FALSE.equals(
+        transaction.execute(status -> store.claim(inquiry.id(), LONGEST_CALL)))) {
+      return answerOfTheOtherCall(inquiry);
+    }
+    try {
+      return sent(inquiry);
+    } finally {
+      transaction.executeWithoutResult(status -> store.release(inquiry.id()));
+    }
+  }
+
+  private Findings answerOfTheOtherCall(Inquiry inquiry) {
+    Inquiry now = inquiry;
+    do {
+      LockSupport.parkNanos(BETWEEN_LOOKS.toNanos());
+      now = transaction.execute(status -> store.byCheck(inquiry.check())).orElseThrow();
+    } while (now.isBeingAsked() && now.state() != State.ANSWERED);
+    if (now.state() == State.ANSWERED) {
+      return reread(now);
+    }
+    throw new PartnerAway("the call before got no answer", null);
   }
 
   private Findings sent(Inquiry inquiry) {

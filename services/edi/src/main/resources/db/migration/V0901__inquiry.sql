@@ -9,6 +9,7 @@ create table inquiry (
   state text not null default 'OPEN' check (state in ('OPEN', 'ANSWERED', 'FAILED')),
   request_file_id uuid,
   response_file_id uuid,
+  asked_until timestamptz,
   attempts integer not null default 0,
   last_error text check (length(last_error) <= 200),
   created_at timestamptz not null default now(),

@@ -71,7 +71,7 @@ class ExchangeDesk implements PayerDesk {
       @Value("${claimbuoy.exchange}") String address,
       @Value("${claimbuoy.accounts.address}") String accounts,
       @Value("${claimbuoy.accounts.secret}") String secret,
-      @Value("${claimbuoy.live-patience:PT22S}") Duration patience,
+      @Value("${claimbuoy.live-patience}") Duration patience,
       Outbox outbox,
       MeterRegistry metrics,
       Clock clock) {

@@ -1,6 +1,7 @@
 package io.claimbuoy.billing.application;
 
 import io.claimbuoy.billing.application.EligibilityStore.Night;
+import io.claimbuoy.billing.application.PlannedVisitStore.Place;
 import io.claimbuoy.billing.domain.BadRow;
 import io.claimbuoy.billing.domain.Coverage;
 import io.claimbuoy.billing.domain.EligibilityCheck;
@@ -103,12 +104,26 @@ public class PlannedVisits {
   @Transactional(readOnly = true)
   public Page<PlannedVisit> on(UUID practice, LocalDate day, Integer limit, String cursor) {
     int size = Page.size(limit);
-    List<PlannedVisit> found = store.on(practice, day, Page.afterId(cursor), size + 1);
+    List<PlannedVisit> found = store.on(practice, day, place(cursor), size + 1);
     audit
         .note(AuditSubject.PRACTICE, practice, practice)
         .with(AuditField.SERVICE_DATE, day.toString())
         .with(AuditField.COUNT, Math.min(found.size(), size));
-    return Page.of(found, size, visit -> visit.id().toString());
+    return Page.of(
+        found, size, visit -> visit.place() + " " + visit.patientNumber() + " " + visit.id());
+  }
+
+  private static Place place(String cursor) {
+    String after = Page.after(cursor);
+    if (after.isEmpty()) {
+      return null;
+    }
+    String[] parts = after.split(" ", 3);
+    try {
+      return new Place(Integer.parseInt(parts[0]), parts[1], UUID.fromString(parts[2]));
+    } catch (IllegalArgumentException | ArrayIndexOutOfBoundsException wrong) {
+      throw Page.wrongCursor();
+    }
   }
 
   @Audited(AuditAction.VISITS_LOADED)
@@ -160,9 +175,7 @@ public class PlannedVisits {
             .map(
                 practice -> {
                   ZonedDateTime local = now.atZone(ZoneId.of(practice.timeZone()));
-                  return local.getHour() == NIGHT
-                      ? new Night(practice.id(), local.toLocalDate())
-                      : null;
+                  return isTheHour(local) ? new Night(practice.id(), local.toLocalDate()) : null;
                 })
             .filter(Objects::nonNull)
             .toList();
@@ -174,6 +187,11 @@ public class PlannedVisits {
         checks.beginNight(due, EligibilityChecks.GENERAL, mostOfOnePayer, now);
     desk.askLater(begun);
     return begun.size();
+  }
+
+  private static boolean isTheHour(ZonedDateTime local) {
+    ZonedDateTime night = local.toLocalDate().atTime(NIGHT, 0).atZone(local.getZone());
+    return !local.isBefore(night) && local.isBefore(night.plusHours(1));
   }
 
   private void read(long line, List<String> row, List<Row> right, List<BadRow> bad) {

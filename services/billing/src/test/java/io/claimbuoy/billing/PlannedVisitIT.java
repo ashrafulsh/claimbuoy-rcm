@@ -30,6 +30,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.transaction.PlatformTransactionManager;
+import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @ContextConfiguration(initializers = BillingServices.class)
@@ -81,8 +82,10 @@ class PlannedVisitIT {
             "QFP,%1$s,%2$s\nQFP,%1$s,%3$s\nQFP,%1$s,%3$s\n",
             person, TOMORROW, TOMORROW.plusDays(1));
 
-    assertThat(loaded.body().toString())
-        .isEqualTo("{\"badRows\":[],\"known\":2,\"planned\":1,\"refused\":0,\"rows\":3}");
+    assertThat(loaded.body())
+        .isEqualTo(
+            JsonMapper.shared()
+                .readTree("{\"badRows\":[],\"known\":2,\"planned\":1,\"refused\":0,\"rows\":3}"));
   }
 
   @Test
@@ -156,6 +159,51 @@ class PlannedVisitIT {
     assertThat(desk.send("DELETE", VISITS + "/" + visit, "").status()).isEqualTo(204);
     assertThat(desk.send("DELETE", VISITS + "/" + visit, "").status()).isEqualTo(404);
     assertThat(numbers(desk.get(list))).hasSize(3);
+  }
+
+  @Test
+  void anAnswerThatComesWhileSomebodyPagesHidesNoProblem() {
+    List<Person> all = IntStream.range(0, 4).mapToObj(unused -> person("2026-01-01")).toList();
+    all.forEach(one -> plan(one, TOMORROW));
+    String list = VISITS + "?practiceId=" + practice + "&date=" + TOMORROW + "&limit=1";
+    Answer first = desk.get(list);
+    checked(all.getFirst(), "ACTIVE");
+
+    Answer second = desk.get(list + "&cursor=" + first.body().path("next").asString());
+
+    assertThat(numbers(first)).containsExactly(all.getFirst().number());
+    assertThat(numbers(second)).containsExactly(all.get(1).number());
+    assertThat(desk.get(list + "&cursor=MCBYIHk").problem()).isEqualTo("cursor-invalid");
+  }
+
+  @Test
+  void anAnswerAboutAnotherDayOrServiceIsNotTheOneOfTheVisit() {
+    Person person = person("2026-01-01");
+    plan(person, TOMORROW);
+    checked(person, "ACTIVE");
+    office.inside(
+        () -> database.sql("update eligibility_check set on_date = on_date - 300").update());
+    checked(person, "ACTIVE");
+    office.inside(
+        () ->
+            database
+                .sql(
+                    "update eligibility_check set service_type = '30' where on_date > current_date - 9")
+                .update());
+
+    Answer seen = desk.get(VISITS + "?practiceId=" + practice + "&date=" + TOMORROW);
+
+    assertThat(seen.body().path("items").get(0).has("check")).isFalse();
+    assertThat(begin(TOMORROW.atTime(6, 0).toInstant(ZoneOffset.UTC), 500)).isEqualTo(1);
+  }
+
+  @Test
+  void aNightWithoutTheHourOfTheRunIsTakenAnHourLater() {
+    office.inside(() -> database.sql("update practice set time_zone = 'Europe/London'").update());
+    planAt(person("2026-01-01"), LocalDate.parse("2027-03-28"));
+
+    assertThat(begin(Instant.parse("2027-03-28T00:00:00Z"), 500)).isZero();
+    assertThat(begin(Instant.parse("2027-03-28T01:00:00Z"), 500)).isEqualTo(1);
   }
 
   @Test

@@ -81,7 +81,7 @@ class HttpExchange implements Exchange {
       RestClient.Builder builder,
       @Value("${claimbuoy.partner-origins}") Set<String> origins,
       @Value("${claimbuoy.partner-patience:PT30S}") Duration patience,
-      @Value("${claimbuoy.live-patience:PT20S}") Duration whileAPersonWaits,
+      @Value("${claimbuoy.live-patience}") Duration whileAPersonWaits,
       JsonMapper json,
       Clock clock) {
     this.client = builder.build();

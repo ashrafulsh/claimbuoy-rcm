@@ -20,6 +20,7 @@ create table eligibility_check (
   source text not null check (source in ('PERSON', 'BATCH')),
   requested_by uuid,
   requested_at timestamptz not null,
+  queued_at timestamptz,
   answered_at timestamptz,
   foreign key (tenant_id, practice_id, coverage_id) references coverage (tenant_id, practice_id, id),
   constraint eligibility_check_answered

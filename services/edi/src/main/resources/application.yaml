@@ -11,5 +11,6 @@ claimbuoy:
     billing: http://${BILLING_ADDRESS:127.0.0.1:21410}
     realm: ${KEYCLOAK_ADDRESS:http://127.0.0.1:21426}/realms/claimbuoy
     secret: ${keycloak_edi_client}
+  live-patience: PT20S
   partner-address: ${PARTNER_ADDRESS:http://127.0.0.1:21414}
   partner-origins: ${PARTNER_ORIGINS:http://127.0.0.1:21414}

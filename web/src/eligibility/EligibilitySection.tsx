@@ -95,7 +95,7 @@ function Words({ check }: { check: EligibilityCheck }) {
 function Suggestion({ check, coverage, changed }: { check: EligibilityCheck; coverage: Coverage; changed: () => void }) {
   const { may } = useSession()
   const end = suggestedEnd(check, coverage)
-  if (check.coverageVersion !== coverage.head.version || (!end && !check.otherMember)) return null
+  if (isOpen(check) || (!end && !check.otherMember)) return null
   return (
     <div>
       <p>
@@ -190,10 +190,19 @@ export function EligibilitySection({ coverage, changed }: { coverage: Coverage; 
   const { read } = useAddress('checks')
   const cursor = read('cursor') ?? undefined
   const { id } = coverage.head
-  const list = useListEligibilityChecks<EligibilityCheckPage, Error>(id, { limit: 10, ...(cursor ? { cursor } : {}) })
+  const list = useListEligibilityChecks<EligibilityCheckPage, Error>(
+    id,
+    { limit: 10, ...(cursor ? { cursor } : {}) },
+    {
+      query: {
+        refetchInterval: ({ state }) => (!state.error && state.dataUpdateCount < MOST_READS && state.data?.items.some(isOpen) ? BETWEEN_READS : false),
+      },
+    },
+  )
   const [asked, setAsked] = useState<EligibilityCheck>()
   const [asking, setAsking] = useState(false)
   const newest = asked ?? (cursor ? undefined : list.data?.items[0])
+  const isCurrent = newest?.coverageVersion === coverage.head.version
   const asks = may('eligibility.write') && coverage.status === 'ACTIVE'
 
   const [refresh] = useState(() => () => void client.invalidateQueries({ queryKey: getListEligibilityChecksQueryKey(id) }))
@@ -202,7 +211,8 @@ export function EligibilitySection({ coverage, changed }: { coverage: Coverage; 
     <>
       <section>
         <h2>Eligibility</h2>
-        {newest && !asking ? <Answer key={newest.id} first={newest} coverage={coverage} changed={changed} onAnswer={refresh} /> : null}
+        {newest && !isCurrent ? <p>This coverage was changed after the last check. Check it again, the earlier answer is about the record as it was.</p> : null}
+        {newest && isCurrent && !asking ? <Answer key={newest.id} first={newest} coverage={coverage} changed={changed} onAnswer={refresh} /> : null}
         {!newest && !list.isPending && !list.error ? <p>The payer was not asked about this coverage yet.</p> : null}
         {asks ? (
           <ActionButton

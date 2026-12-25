@@ -30,7 +30,9 @@ export function EligibilityPage() {
   const practice = inView ?? me.practices.find(({ id }) => id === other) ?? me.practices[0]
   const date = read('date') ?? dayAfter(dayIn(Intl.DateTimeFormat().resolvedOptions().timeZone))
   const cursor = read('cursor') ?? undefined
-  const list = useListPlannedVisits<PlannedVisitPage, Error>({ practiceId: practice?.id ?? '', date, ...(cursor ? { cursor } : {}) }, { query: { enabled: Boolean(practice) } })
+  const [mark, setMark] = useState({ cursor, of: practice?.id })
+  if (mark.cursor !== cursor) setMark({ cursor, of: practice?.id })
+  const list = useListPlannedVisits<PlannedVisitPage, Error>({ practiceId: practice?.id ?? '', date, ...(cursor && mark.of === practice?.id ? { cursor } : {}) }, { query: { enabled: Boolean(practice) } })
   const writes = may('eligibility.write')
 
   return (

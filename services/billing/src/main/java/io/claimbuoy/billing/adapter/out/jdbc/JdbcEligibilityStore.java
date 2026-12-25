@@ -86,6 +86,22 @@ class JdbcEligibilityStore implements EligibilityStore {
   }
 
   @Override
+  public Optional<EligibilityCheck> newest(UUID coverage, String serviceType, LocalDate onDate) {
+    return database
+        .sql(
+            SELECT
+                + """
+                  coverage_id = :coverage and service_type = :type and on_date = :day
+                  order by id desc limit 1
+                  """)
+        .param("coverage", coverage)
+        .param("type", serviceType)
+        .param("day", onDate)
+        .query((row, number) -> check(row, json))
+        .optional();
+  }
+
+  @Override
   public Optional<EligibilityCheck> find(UUID id) {
     return database
         .sql(SELECT + "id = :id")
@@ -116,7 +132,7 @@ class JdbcEligibilityStore implements EligibilityStore {
     return database
         .sql(
             """
-            update eligibility_check known set state = 'PENDING'
+            update eligibility_check known set state = 'PENDING', queued_at = now()
              where id = :id and state = 'REQUESTED' returning
             """
                 + COLUMNS)
@@ -126,15 +142,20 @@ class JdbcEligibilityStore implements EligibilityStore {
   }
 
   @Override
-  public List<EligibilityCheck> waitForSilentOnes(Instant askedBefore) {
+  public List<EligibilityCheck> queueSilentOnes(
+      Instant askedBefore, Instant queuedBefore, Instant now) {
     return database
         .sql(
             """
-            update eligibility_check known set state = 'PENDING'
-             where state = 'REQUESTED' and requested_at < :before returning
+            update eligibility_check known set state = 'PENDING', queued_at = :now
+             where state = 'REQUESTED' and requested_at < :asked
+                or state = 'PENDING' and queued_at < :queued
+            returning
             """
                 + COLUMNS)
-        .param("before", Timestamp.from(askedBefore))
+        .param("asked", Timestamp.from(askedBefore))
+        .param("queued", Timestamp.from(queuedBefore))
+        .param("now", Timestamp.from(now))
         .query((row, number) -> check(row, json))
         .list();
   }
@@ -196,6 +217,7 @@ class JdbcEligibilityStore implements EligibilityStore {
                where not exists (
                  select 1 from eligibility_check earlier
                   where earlier.coverage_id = coverage.id and earlier.service_type = :type
+                    and earlier.on_date between visit.visit_date - 5 and visit.visit_date
                     and (earlier.state in ('REQUESTED', 'PENDING')
                          or earlier.source = 'BATCH' and earlier.requested_at > :tonight
                          or earlier.state <> 'FAILED' and earlier.answered_at > :young
@@ -206,8 +228,8 @@ class JdbcEligibilityStore implements EligibilityStore {
                 from wanted)
             insert into eligibility_check as known
               (tenant_id, practice_id, coverage_id, coverage_version, service_type, on_date, state,
-               source, requested_at)
-            select tenant_id, practice_id, id, version, :type, visit_date, 'PENDING', 'BATCH', :now
+               source, requested_at, queued_at)
+            select tenant_id, practice_id, id, version, :type, visit_date, 'PENDING', 'BATCH', :now, :now
               from ranked where turn <= :most
             on conflict (coverage_id, service_type, on_date)
               where state in ('REQUESTED', 'PENDING') do nothing

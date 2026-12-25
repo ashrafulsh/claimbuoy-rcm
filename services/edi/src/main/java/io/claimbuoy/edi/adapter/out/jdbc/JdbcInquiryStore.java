@@ -4,6 +4,7 @@ import io.claimbuoy.edi.application.InquiryStore;
 import io.claimbuoy.platform.tenancy.TenantContext;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -14,7 +15,8 @@ class JdbcInquiryStore implements InquiryStore {
 
   private static final String SELECT =
       """
-      select id, correlation_id, practice_id, partner_id, request_file_id, response_file_id, state
+      select id, correlation_id, practice_id, partner_id, request_file_id, response_file_id, state,
+             coalesce(asked_until > now(), false) as is_being_asked
         from inquiry where kind = 'ELIGIBILITY' and\s\
       """;
 
@@ -69,6 +71,25 @@ class JdbcInquiryStore implements InquiryStore {
   }
 
   @Override
+  public boolean claim(UUID id, Duration time) {
+    return database
+            .sql(
+                """
+                update inquiry set asked_until = now() + make_interval(secs => ?)
+                 where id = ? and state <> 'ANSWERED'
+                   and (asked_until is null or asked_until <= now())
+                """)
+            .params(time.toSeconds(), id)
+            .update()
+        == 1;
+  }
+
+  @Override
+  public void release(UUID id) {
+    database.sql("update inquiry set asked_until = null where id = ?").param(id).update();
+  }
+
+  @Override
   public boolean answered(UUID id, UUID response) {
     return database
             .sql(
@@ -108,6 +129,7 @@ class JdbcInquiryStore implements InquiryStore {
         row.getObject("partner_id", UUID.class),
         row.getObject("request_file_id", UUID.class),
         row.getObject("response_file_id", UUID.class),
-        State.valueOf(row.getString("state")));
+        State.valueOf(row.getString("state")),
+        row.getBoolean("is_being_asked"));
   }
 }

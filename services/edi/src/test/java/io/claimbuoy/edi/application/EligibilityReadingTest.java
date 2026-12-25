@@ -54,6 +54,13 @@ class EligibilityReadingTest {
     "DTP*307*RD8*20260101-20261130~EB*1**ZA, UNCLEAR",
     "DTP*307*RD8*20260101-20261231~EB*1**ZA, ACTIVE",
     "EB*1**ZA~DTP*307*RD8*20270101-20271231, UNCLEAR",
+    "DTP*307*D8*20260101~EB*1**ZA, ACTIVE",
+    "DTP*307*D8*20270101~EB*1**ZA, UNCLEAR",
+    "EB*1**ZA~DTP*356*D8*20260101, ACTIVE",
+    "EB*1**ZA~DTP*356*D8*20270101, UNCLEAR",
+    "EB*1**ZA~DTP*357*D8*20261231, ACTIVE",
+    "EB*1**ZA~DTP*357*D8*20261130, UNCLEAR",
+    "EB*1**ZA~EB*C*IND*ZA***23*500~DTP*357*D8*20261130, ACTIVE",
     "AAA*N**75*C, NOT_FOUND",
     "AAA*N**67*C, NOT_FOUND",
     "AAA*N**42*R, REJECTED",
@@ -89,6 +96,16 @@ class EligibilityReadingTest {
     assertThat(found.deductibleLeftCents()).isNull();
     assertThat(found.coinsurance()).isNull();
     assertThat(found.benefits()).hasSize(7);
+  }
+
+  @Test
+  void anAmountOfAnotherPeriodIsNotTheWholeDeductible() {
+    Findings found =
+        found("EB*1**ZA", "EB*C*IND*ZA***24*400", "EB*C*IND*ZA***29*100", "EB*C*IND*ZA****500");
+
+    assertThat(found.deductibleTotalCents()).isNull();
+    assertThat(found.deductibleLeftCents()).isEqualTo(10000);
+    assertThat(found.benefits()).hasSize(4);
   }
 
   @Test

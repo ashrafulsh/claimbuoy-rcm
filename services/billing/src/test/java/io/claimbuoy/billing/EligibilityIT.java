@@ -146,6 +146,18 @@ class EligibilityIT {
   }
 
   @Test
+  void aNewerAnswerWinsOverTheKeptOne() {
+    tell(ask(Map.of()).id(), line.says);
+    line.status = 503;
+    UUID newer = ask(Map.of("again", true)).id();
+    tell(newer, StubExchange.findings("INACTIVE", Map.of()));
+    line.status = 200;
+
+    assertThat(ask(Map.of()).id()).isNotEqualTo(newer);
+    assertThat(line.asked).hasSize(3);
+  }
+
+  @Test
   void aSilentPayerIsAskedLater() {
     line.status = 503;
 
@@ -242,15 +254,45 @@ class EligibilityIT {
                 .param(old)
                 .update());
 
+    followUp();
+
+    assertThat(stateOf(old)).isEqualTo("FAILED");
+    assertThat(stateOf(lost)).isEqualTo("PENDING");
+    assertThat(jobs()).contains("CheckEligibility " + lost + " 5");
+  }
+
+  @Test
+  void aQuestionThatGotLostInTheQueueIsQueuedAgainOnceAnHour() {
+    line.status = 503;
+    UUID check = ask(Map.of()).id();
+    followUp();
+    assertThat(jobs()).hasSize(1);
+    office.inside(
+        () ->
+            database
+                .sql("update eligibility_check set queued_at = now() - interval '61 minutes'")
+                .update());
+
+    followUp();
+    followUp();
+
+    assertThat(jobs()).hasSize(2).containsOnly("CheckEligibility " + check + " 5");
+  }
+
+  private void followUp() {
     office.inside(
         () -> {
           checks.followUp();
           return null;
         });
+  }
 
-    assertThat(stateOf(old)).isEqualTo("FAILED");
-    assertThat(stateOf(lost)).isEqualTo("PENDING");
-    assertThat(jobs()).contains("CheckEligibility " + lost + " 5");
+  @Test
+  void anAnswerThatIsNotWrittenYetCannotBeApplied() {
+    UUID check = ask(Map.of()).id();
+
+    assertThat(desk.send("POST", ROOT + "eligibility-checks/" + check + "/apply", "").problem())
+        .isEqualTo("answer-on-its-way");
   }
 
   @Test
@@ -347,9 +389,9 @@ class EligibilityIT {
             1,
             Instant.now(),
             office.tenant,
-            null,
-            null,
-            null,
+            UUID.randomUUID(),
+            UUID.randomUUID(),
+            "00-" + "1".repeat(32) + "-" + "2".repeat(16) + "-01",
             JsonMapper.shared().valueToTree(payload));
     assertThat(
             EventContract.faults("cb.edi.answer.v1", JsonMapper.shared().writeValueAsString(event)))

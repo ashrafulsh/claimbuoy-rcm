@@ -53,7 +53,12 @@ class InquiryController implements InquiriesApi {
         .unless(wish.getCheckId() != null, "#/checkId", "Name the check.")
         .unless(wish.getPracticeId() != null, "#/practiceId", "Name the practice.")
         .unless(wish.getPayerId() != null, "#/payerId", "Name the payer.")
-        .unless(wish.getSubscriber() != null, "#/subscriber", "Name the person.")
+        .unless(isWhole(wish.getSubscriber()), "#/subscriber", "Name the person with a birth date.")
+        .unless(
+            wish.getPatient() == null || isWhole(wish.getPatient()),
+            "#/patient",
+            "Name the person with a birth date.")
+        .unless(wish.getOnDate() != null, "#/onDate", "Name the day.")
         .matches(wish.getTrace(), TRACE, "#/trace", "Send 20 capital letters or digits.")
         .raise();
     return new Wish(
@@ -71,6 +76,10 @@ class InquiryController implements InquiriesApi {
             person(wish.getPatient()),
             wish.getServiceType(),
             wish.getOnDate()));
+  }
+
+  private static boolean isWhole(AskedPerson person) {
+    return person != null && person.getBirthDate() != null;
   }
 
   private static Claim.Person person(AskedPerson person) {

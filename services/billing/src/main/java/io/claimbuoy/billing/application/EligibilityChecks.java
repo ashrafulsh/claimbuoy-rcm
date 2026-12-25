@@ -38,9 +38,10 @@ public class EligibilityChecks {
 
   private record Begun(EligibilityCheck check, Question question, Duration restOfTheDay) {}
 
-  static final String GENERAL = "ZA";
+  public static final String GENERAL = "ZA";
   static final Duration LONGEST_WAIT = Duration.ofHours(6);
 
+  private static final Duration LONGEST_QUEUE = Duration.ofHours(1);
   private static final Pattern SERVICE_TYPE = Pattern.compile("[A-Z0-9]{1,2}");
   private static final Duration LONGEST_CALL = Duration.ofMinutes(1);
 
@@ -153,12 +154,14 @@ public class EligibilityChecks {
   private EligibilityCheck knownToday(Coverage coverage, String serviceType, LocalDate onDate) {
     return cache
         .of(coverage.id(), serviceType, onDate)
-        .flatMap(store::find)
+        .flatMap(
+            id ->
+                store
+                    .newest(coverage.id(), serviceType, onDate)
+                    .filter(newest -> newest.id().equals(id)))
         .filter(
             check ->
-                check.coverageId().equals(coverage.id())
-                    && check.coverageVersion() == coverage.version()
-                    && check.state().isKeptForTheDay())
+                check.coverageVersion() == coverage.version() && check.state().isKeptForTheDay())
         .orElse(null);
   }
 
@@ -215,6 +218,12 @@ public class EligibilityChecks {
   @Audited(AuditAction.ELIGIBILITY_APPLIED)
   public Coverage apply(UUID id) {
     EligibilityCheck check = transaction.execute(status -> found(id));
+    if (check.state().isOpen()) {
+      throw Problems.refusal(
+          HttpStatus.CONFLICT,
+          "answer-on-its-way",
+          "The answer is still on its way into this record. Try again in a moment.");
+    }
     Coverage coverage =
         transaction.execute(status -> patients.coverage(check.coverageId())).orElseThrow();
     EntityTags.require(EntityTags.of(check.coverageVersion()), coverage.version());
@@ -262,10 +271,10 @@ public class EligibilityChecks {
   @Transactional
   public void followUp() {
     Instant now = clock.instant();
-    desk.askLater(store.waitForSilentOnes(now.minus(LONGEST_CALL)));
     for (int left = store.giveUp(now.minus(LONGEST_WAIT), now); left > 0; left--) {
       settled.accept(State.FAILED);
     }
+    desk.askLater(store.queueSilentOnes(now.minus(LONGEST_CALL), now.minus(LONGEST_QUEUE), now));
   }
 
   private EligibilityCheck found(UUID id) {

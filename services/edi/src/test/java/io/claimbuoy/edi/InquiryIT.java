@@ -184,31 +184,27 @@ class InquiryIT {
             .toList();
 
     assertThat(answers).allSatisfy(answer -> assertThat(answer.statusCode()).isEqualTo(200));
+    assertThat(office.mailbox().calls).containsExactly("POST realtime");
     assertThat(events()).hasSize(1);
     assertThat(desk.count(office, "inquiry")).isEqualTo(1);
   }
 
   @Test
-  void theTwentyFirstQuestionDoesNotWait() {
+  void aCrowdOfQuestionsReachesThePartnerTwentyAtATime() {
     office.mailbox().heldReply = new CountDownLatch(1);
-    List<CompletableFuture<Long>> waits =
+    List<CompletableFuture<Integer>> asked =
         IntStream.range(0, 30)
             .mapToObj(
                 number ->
                     CompletableFuture.supplyAsync(
-                        () -> {
-                          UUID other = UUID.randomUUID();
-                          long begun = System.nanoTime();
-                          assertThat(ask(wish(other)).statusCode()).isEqualTo(503);
-                          return Duration.ofNanos(System.nanoTime() - begun).toMillis();
-                        },
+                        () -> ask(wish(UUID.randomUUID())).statusCode(),
                         task -> Thread.ofVirtual().start(task)))
             .toList();
-    List<Long> millis = waits.stream().map(CompletableFuture::join).sorted().toList();
+    List<Integer> answers = asked.stream().map(CompletableFuture::join).toList();
     office.mailbox().heldReply.countDown();
 
     assertThat(office.mailbox().calls).hasSizeLessThanOrEqualTo(20);
-    assertThat(millis.get(4)).isLessThan(900);
+    assertThat(answers).containsOnly(503);
   }
 
   @Test

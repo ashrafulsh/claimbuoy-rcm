@@ -12,6 +12,7 @@ public record PlannedVisit(
     UUID coverageId,
     String payerName,
     LocalDate visitDate,
+    int place,
     EligibilityCheck check) {
 
   public enum Source {

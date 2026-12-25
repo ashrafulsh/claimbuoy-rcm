@@ -20,13 +20,15 @@ public interface EligibilityStore {
 
   Optional<EligibilityCheck> alreadyOpen(UUID coverage, String serviceType, LocalDate onDate);
 
+  Optional<EligibilityCheck> newest(UUID coverage, String serviceType, LocalDate onDate);
+
   Optional<EligibilityCheck> find(UUID id);
 
   List<EligibilityCheck> ofCoverage(UUID coverage, UUID before, int most);
 
   List<EligibilityCheck> queue(UUID id);
 
-  List<EligibilityCheck> waitForSilentOnes(Instant askedBefore);
+  List<EligibilityCheck> queueSilentOnes(Instant askedBefore, Instant queuedBefore, Instant now);
 
   int giveUp(Instant askedBefore, Instant now);
 

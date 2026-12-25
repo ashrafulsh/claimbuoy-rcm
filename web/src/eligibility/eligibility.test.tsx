@@ -111,6 +111,31 @@ test('a slow payer is read again until it answers', async () => {
   }
 })
 
+test('the list of checks is read again until the answer is written', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  try {
+    let answered = false
+    let lists = 0
+    serve({
+      ...BASE,
+      [`POST ${API}/coverages/c-1/eligibility-checks`]: () => {
+        answered = true
+        return [200, CHECK]
+      },
+      [`GET ${API}/coverages/c-1/eligibility-checks?limit=10`]: () => [200, { items: answered ? [++lists < 2 ? { ...CHECK, state: 'REQUESTED' } : CHECK] : [] }],
+    })
+    openApp(PAGE)
+    ;(await screen.findByRole('button', { name: 'Check' })).click()
+    expect(await screen.findByRole('cell', { name: 'waiting' })).toBeTruthy()
+    await vi.advanceTimersByTimeAsync(5_500)
+    expect(await screen.findByRole('cell', { name: 'active' })).toBeTruthy()
+    await vi.advanceTimersByTimeAsync(11_000)
+    expect(lists).toBe(2)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 test('another member id is shown and applied', async () => {
   const other: EligibilityCheck = { ...CHECK, otherMember: true, texts: true }
   const calls = serve({
@@ -128,10 +153,11 @@ test('another member id is shown and applied', async () => {
   })
 })
 
-test('an answer about an older version of the coverage suggests nothing', async () => {
+test('an answer about an older version of the coverage is not shown as its state', async () => {
   serve({ ...BASE, [`GET ${API}/coverages/c-1/eligibility-checks?limit=10`]: [200, { items: [{ ...CHECK, coverageVersion: 4, endedOn: '2026-11-30' }] }] })
   openApp(PAGE)
-  expect(await screen.findByText('The payer says that the coverage is active on this day.')).toBeTruthy()
+  expect(await screen.findByText(/This coverage was changed after the last check/)).toBeTruthy()
+  expect(screen.queryByText('The payer says that the coverage is active on this day.')).toBeNull()
   expect(screen.queryByRole('button', { name: 'Apply to the coverage' })).toBeNull()
 })
 

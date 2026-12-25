@@ -81,10 +81,12 @@ All other codes in the repository, such as reasons of adjustments, claim status,
 | TRN01 | `1`, `2` | our number in a question, the same number in its answer | DC-271 | 17, 24 |
 | DTP01 | `291` | day asked about | DC-271 | 18 |
 | DTP01 | `307` | days on which the coverage is valid | DC-271 | 21 |
+| DTP01 | `356`, `357` | first day, last day of an entry | GHP-271 | 22 |
 | DTP02 | `RD8` | two dates with a hyphen | DC-271 | 26 |
 | EB01 | `1`, `6` | active, inactive | HETS | 37, 38 |
 | EB01 | `A`, `B`, `C` | share of the patient, amount for each visit, deductible | HETS | 42, 45 |
 | EB01 | `G` | most that the patient pays | OH-271 | 29 |
+| EB06 | `23`, `26` | the whole amount | HETS | 42, 45 |
 | EB06 | `29` | what is left of an amount | HETS | 42 |
 | EB02 | `IND` | for one person, not for a family | OH-271 | 29 |
 | EB12 | `N` | outside of the network of the payer | OH-271 | 30 |
@@ -92,4 +94,4 @@ All other codes in the repository, such as reasons of adjustments, claim status,
 | AAA03 | `75` | the insured person is not known | OH-271 | 28 |
 | AAA03 | `67` | the patient is not known | IN-271 | 40 |
 
-`HI-271` is the eligibility guide of Hawaii Medicaid (https://medquest.hawaii.gov/content/dam/formsanddocuments/resources/Provider-Resources/HI_270_271_v01_20110914.pdf, copy of web.archive.org), `IN-271` the one of the Indiana health department (https://www.in.gov/health/cshcs/files/ISDH_Companion_Guide_270-271V1_2.pdf), `OH-271` the one of Ohio Medicaid, version 1.11 (https://dam.assets.ohio.gov/image/upload/medicaid.ohio.gov/Providers/MITS/HIPAA%205010%20Implementation/CompanionGuide/Ohio270-271.pdf).
+`GHP-271` is the eligibility guide of Medicare for group health plans, version 5.3 (https://www.cms.gov/Medicare/Coordination-of-Benefits-and-Recovery/Mandatory-Insurer-Reporting-For-Group-Health-Plans/Downloads/New-Downloads/MMSEA-111-270-271-Health-Care-Eligibility-Benefit-Inquiry.pdf), `HI-271` is the eligibility guide of Hawaii Medicaid (https://medquest.hawaii.gov/content/dam/formsanddocuments/resources/Provider-Resources/HI_270_271_v01_20110914.pdf, copy of web.archive.org), `IN-271` the one of the Indiana health department (https://www.in.gov/health/cshcs/files/ISDH_Companion_Guide_270-271V1_2.pdf), `OH-271` the one of Ohio Medicaid, version 1.11 (https://dam.assets.ohio.gov/image/upload/medicaid.ohio.gov/Providers/MITS/HIPAA%205010%20Implementation/CompanionGuide/Ohio270-271.pdf).
