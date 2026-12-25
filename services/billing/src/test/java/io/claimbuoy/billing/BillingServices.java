@@ -20,7 +20,9 @@ public final class BillingServices extends LocalServices {
   public void initialize(ConfigurableApplicationContext context) {
     super.initialize(context);
     TestPropertyValues.of(
-            "claimbuoy.exchange=" + StubExchange.LOCAL.address(), "claimbuoy.live-patience=PT1S")
+            "claimbuoy.exchange=" + StubExchange.LOCAL.address(),
+            "claimbuoy.live-patience=PT1S",
+            "claimbuoy.follow-up.first=PT24H")
         .applyTo(context);
   }
 }
