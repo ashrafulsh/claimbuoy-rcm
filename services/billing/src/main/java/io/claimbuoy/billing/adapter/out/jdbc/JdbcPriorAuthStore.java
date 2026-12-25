@@ -526,11 +526,11 @@ class JdbcPriorAuthStore implements PriorAuthStore {
             """
             update prior_auth known
                set version = version + 1,
-                   state = case when exists (
-                     select 1 from prior_auth_line line
-                      where line.prior_auth_id = known.id
-                        and coalesce(approved_units, 0) < requested_units)
-                     then 'PARTIAL' else 'APPROVED' end
+                   state = (
+                     select said.state from prior_auth_answer said
+                      where said.prior_auth_id = known.id and said.counted
+                        and said.state in ('APPROVED', 'PARTIAL')
+                      order by said.id desc limit 1)
              where id = :id and state = 'USED_UP'
             """)
         .param("id", id)

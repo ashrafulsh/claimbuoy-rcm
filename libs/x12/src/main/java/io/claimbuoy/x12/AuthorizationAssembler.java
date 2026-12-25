@@ -8,7 +8,9 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.NavigableMap;
+import java.util.Objects;
 import java.util.TreeMap;
+import java.util.stream.Stream;
 
 final class AuthorizationAssembler implements Assembler {
   private static final String EVENT = "EV";
@@ -176,14 +178,18 @@ final class AuthorizationAssembler implements Assembler {
           new ServiceAnswer(
               service == null ? "" : service.text(1, 2),
               service == null || service.text(4).isEmpty() ? null : service.number(4),
-              certified.from == null ? days.from : certified.from,
-              certified.to == null ? days.to : certified.to,
+              firstKnown(certified.from, wholeCertified.from, days.from),
+              firstKnown(certified.to, wholeCertified.to, days.to),
               ofTheService));
     }
     service = null;
     ofTheService = null;
     days = new Period();
     certified = new Period();
+  }
+
+  private static LocalDate firstKnown(LocalDate... days) {
+    return Stream.of(days).filter(Objects::nonNull).findFirst().orElse(null);
   }
 
   private void close() {

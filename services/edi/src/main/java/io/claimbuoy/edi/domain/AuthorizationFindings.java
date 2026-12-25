@@ -41,7 +41,8 @@ public record AuthorizationFindings(
     boolean isRight() {
       return CODE.matcher(code).matches()
           && (units == null || units >= 0 && units <= MOST_UNITS)
-          && (first == null && last == null || new Period(first, last).isRight());
+          && (first == null && last == null
+              || first != null && last != null && new Period(first, last).isRight());
     }
   }
 
@@ -51,11 +52,10 @@ public record AuthorizationFindings(
     }
 
     boolean isRight() {
-      return first != null
-          && last != null
-          && first.getYear() >= FIRST_YEAR
-          && last.getYear() <= LAST_YEAR
-          && !last.isBefore(first);
+      return Stream.of(Optional.ofNullable(first), Optional.ofNullable(last))
+              .flatMap(Optional::stream)
+              .allMatch(day -> day.getYear() >= FIRST_YEAR && day.getYear() <= LAST_YEAR)
+          && (first == null || last == null || !last.isBefore(first));
     }
   }
 
@@ -165,7 +165,7 @@ public record AuthorizationFindings(
         && said.services().stream()
             .allMatch(
                 one ->
-                    one.line().isRight()
+                    given(one).isRight()
                         && codes.add(one.line().code())
                         && (one.line().units() != null || !isPart(said, one)));
   }

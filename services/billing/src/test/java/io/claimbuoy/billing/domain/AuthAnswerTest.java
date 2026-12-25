@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.claimbuoy.billing.domain.PriorAuth.Answer;
 import io.claimbuoy.billing.domain.PriorAuth.Asked;
+import io.claimbuoy.billing.domain.PriorAuth.Ends;
 import io.claimbuoy.billing.domain.PriorAuth.Granted;
 import io.claimbuoy.billing.domain.PriorAuth.Line;
 import io.claimbuoy.billing.domain.PriorAuth.Route;
@@ -90,12 +91,49 @@ class AuthAnswerTest {
             null,
             false,
             List.of(new Granted("ZZ301", 2, WANTED)),
-            GIVEN);
+            new Ends(GIVEN.first(), GIVEN.last()));
 
     assertThat(auth().settled(said))
         .isEqualTo(
             answer(
                 State.APPROVED, new Granted("ZZ301", 2, WANTED), new Granted("ZZ302", 1, GIVEN)));
+  }
+
+  @Test
+  void anEndThatThePayerDidNotNameIsTheOneThatWasAsked() {
+    LocalDate later = WANTED.first().plusDays(14);
+
+    assertThat(within(new Ends(later, null)).lines().getFirst().valid())
+        .isEqualTo(new Days(later, WANTED.last()));
+    assertThat(within(new Ends(null, GIVEN.last())).lines().getFirst().valid())
+        .isEqualTo(new Days(WANTED.first(), GIVEN.last()));
+  }
+
+  @Test
+  void aPeriodThatStartsAfterTheDaysThatWereAskedIsUnclear() {
+    Answer late = within(new Ends(WANTED.last().plusDays(1), null));
+
+    assertThat(late.state()).isEqualTo(State.FAILED);
+    assertThat(late.trouble()).isEqualTo(Trouble.UNCLEAR);
+  }
+
+  @Test
+  void aPeriodThatMissesADeniedLineStillHoldsForTheOthers() {
+    Answer said =
+        new Answer(
+            State.APPROVED,
+            "ZZA1",
+            null,
+            null,
+            false,
+            List.of(new Granted("ZZ301", 2, WANTED), new Granted("ZZ302", 0, null)),
+            new Ends(WANTED.last().plusDays(1), null));
+
+    assertThat(auth().settled(said).state()).isEqualTo(State.PARTIAL);
+  }
+
+  private static Answer within(Ends whole) {
+    return auth().settled(new Answer(State.APPROVED, "ZZA1", null, null, false, List.of(), whole));
   }
 
   @Test
