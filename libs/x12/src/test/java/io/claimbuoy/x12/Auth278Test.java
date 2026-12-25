@@ -13,6 +13,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -251,6 +252,29 @@ class Auth278Test {
     assertThat(answer.services().getFirst().from()).isEqualTo(FIRST);
     assertThat(answer.services().getFirst().to()).isEqualTo(LocalDate.of(2027, 1, 31));
     assertThat(answer.to()).isNull();
+  }
+
+  @Test
+  void theCertifiedDaysOfTheWholeAnswerWinOverTheDaysThatWereAsked() {
+    ServiceAnswer whole = serviceWithin("DTP*007*RD8*20270201-20270228");
+    ServiceAnswer start = serviceWithin("DTP*007*D8*20270201");
+    ServiceAnswer end = serviceWithin("DTP*036*D8*20270228");
+    ServiceAnswer own = serviceWithin("DTP*007*RD8*20270201-20270228", "DTP*036*D8*20270215");
+
+    assertThat(List.of(whole.from(), whole.to()))
+        .containsExactly(LocalDate.of(2027, 2, 1), LocalDate.of(2027, 2, 28));
+    assertThat(List.of(start.from(), start.to())).containsExactly(LocalDate.of(2027, 2, 1), LAST);
+    assertThat(List.of(end.from(), end.to())).containsExactly(FIRST, LocalDate.of(2027, 2, 28));
+    assertThat(List.of(own.from(), own.to()))
+        .containsExactly(LocalDate.of(2027, 2, 1), LocalDate.of(2027, 2, 15));
+  }
+
+  private static ServiceAnswer serviceWithin(String daysOfTheWhole, String... ownDays) {
+    List<String> segments = new ArrayList<>(List.of("HCR*A1*ZZAUTH77", daysOfTheWhole));
+    segments.addAll(List.of("HL*5*4*SS*0", "DTP*472*RD8*20270104-20270331"));
+    segments.addAll(List.of(ownDays));
+    segments.add("SV1*HC:ZZ301**UN*1");
+    return only(answer(segments.toArray(String[]::new))).services().getFirst();
   }
 
   @Test

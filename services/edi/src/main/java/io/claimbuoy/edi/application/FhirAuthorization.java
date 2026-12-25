@@ -374,7 +374,12 @@ final class FhirAuthorization {
   private static AuthorizationFindings.Period period(JsonNode period) {
     LocalDate first = day(period, "start");
     LocalDate last = day(period, "end");
-    return AuthorizationFindings.Period.of(first, last);
+    if (first == null && last == null) {
+      return null;
+    }
+    return new AuthorizationFindings.Period(
+        Objects.requireNonNullElse(first, LocalDate.MIN),
+        Objects.requireNonNullElse(last, LocalDate.MIN));
   }
 
   private static LocalDate day(JsonNode period, String part) {

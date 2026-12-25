@@ -2,6 +2,7 @@ package io.claimbuoy.billing.domain;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -91,6 +92,14 @@ public record PriorAuth(
 
   public record Granted(String code, Integer units, Days valid) {}
 
+  public record Ends(LocalDate first, LocalDate last) {
+    Days within(Days asked) {
+      LocalDate from = first == null ? asked.first() : first;
+      LocalDate to = last == null ? asked.last() : last;
+      return Days.areInOrder(from, to) ? new Days(from, to) : null;
+    }
+  }
+
   public record Answer(
       State state,
       String number,
@@ -98,7 +107,7 @@ public record PriorAuth(
       Trouble trouble,
       boolean texts,
       List<Granted> lines,
-      Days valid) {
+      Ends valid) {
 
     public Answer {
       lines = List.copyOf(lines);
@@ -123,7 +132,8 @@ public record PriorAuth(
     if (said.state() == State.DENIED) {
       return with(State.DENIED, said, all);
     }
-    if (all.stream().allMatch(one -> one.units() == 0)) {
+    if (all.stream().allMatch(one -> one.units() == 0)
+        || all.stream().anyMatch(one -> one.units() > 0 && one.valid() == null)) {
       return unclear(said);
     }
     boolean hasAllUnits =
@@ -157,7 +167,7 @@ public record PriorAuth(
     if (!isGiven || units == 0) {
       return new Granted(asked.code(), 0, null);
     }
-    Days ofTheAnswer = said.valid() == null ? asked.days() : said.valid();
+    Days ofTheAnswer = said.valid() == null ? asked.days() : said.valid().within(asked.days());
     return new Granted(
         asked.code(), units, known == null || known.valid() == null ? ofTheAnswer : known.valid());
   }

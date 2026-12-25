@@ -3,6 +3,7 @@ package io.claimbuoy.billing.adapter.in.messaging;
 import io.claimbuoy.billing.application.PriorAuths;
 import io.claimbuoy.billing.domain.Days;
 import io.claimbuoy.billing.domain.PriorAuth.Answer;
+import io.claimbuoy.billing.domain.PriorAuth.Ends;
 import io.claimbuoy.billing.domain.PriorAuth.Granted;
 import io.claimbuoy.billing.domain.PriorAuth.State;
 import io.claimbuoy.billing.domain.PriorAuth.Trouble;
@@ -46,7 +47,7 @@ class AuthorizationAnswers implements EventReader {
           trouble,
           texts,
           lines.stream().map(Line::granted).toList(),
-          firstDay == null ? null : new Days(firstDay, lastDay));
+          new Ends(firstDay, lastDay));
     }
   }
 

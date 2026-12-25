@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.claimbuoy.billing.application.PriorAuths;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
@@ -64,6 +65,22 @@ class AuthUnitsIT {
 
     assertThat(clinic.row(request)).isEqualTo("APPROVED ZZA1 1 0");
     assertThat(reserve(request, 1)).isTrue();
+  }
+
+  @Test
+  void aPartForFewerDaysIsStillAPartWhenItsUnitsComeBack() {
+    UUID request = clinic.written(2);
+    var part = clinic.decision("PARTIAL", "ZZA1", 2);
+    var line = clinic.line("ZZ301", 2);
+    line.put("lastDay", clinic.today.plusDays(27).toString());
+    part.put("lines", List.of(line));
+    assertThat(clinic.record(request, part).status()).isEqualTo(200);
+    assertThat(clinic.row(request)).isEqualTo("PARTIAL ZZA1 2 0");
+    reserve(request, 2);
+
+    assertThat(giveBack(request, 1)).isTrue();
+
+    assertThat(clinic.row(request)).isEqualTo("PARTIAL ZZA1 2 1");
   }
 
   @Test
