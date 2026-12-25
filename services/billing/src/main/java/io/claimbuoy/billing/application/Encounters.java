@@ -114,7 +114,7 @@ public class Encounters {
     Encounter encounter = found(added);
     note(encounter)
         .with(AuditField.PATIENT, encounter.patientId())
-        .with(AuditField.SERVICE_DATE, charges.serviceDate())
+        .with(AuditField.SERVICE_DATE, charges.serviceDate().toString())
         .with(AuditField.COUNT, charges.lines().size());
     return encounter;
   }
@@ -129,7 +129,7 @@ public class Encounters {
     }
     Encounter saved = found(id);
     note(saved)
-        .changed(AuditField.SERVICE_DATE, known.charges().serviceDate(), charges.serviceDate())
+        .changed(AuditField.SERVICE_DATE, known.charges().serviceDate().toString(), charges.serviceDate().toString())
         .changed(AuditField.CODE, codesOf(known), codesOf(saved))
         .changed(AuditField.CHARGE, known.charges().cents(), charges.cents())
         .with(
