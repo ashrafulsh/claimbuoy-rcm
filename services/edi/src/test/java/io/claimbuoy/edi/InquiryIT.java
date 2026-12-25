@@ -11,18 +11,10 @@ import io.claimbuoy.edi.application.FileStore;
 import io.claimbuoy.edi.application.Inquiries;
 import io.claimbuoy.testkit.EventContract;
 import io.claimbuoy.testkit.SignedTokens;
-import java.io.IOException;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
-import java.net.http.HttpResponse.BodyHandlers;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -39,15 +31,13 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ContextConfiguration;
-import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @ContextConfiguration(initializers = EdiServices.class)
 @Import(Desk.class)
 class InquiryIT {
 
-  private static final HttpClient HTTP = HttpClient.newHttpClient();
-  private static final String MEMBER = "ZZM0000001";
+  private static final String MEMBER = InquiryLine.MEMBER;
 
   @LocalServerPort private int port;
   @Autowired private Desk desk;
@@ -57,7 +47,7 @@ class InquiryIT {
 
   private final UUID payer = UUID.randomUUID();
   private final UUID check = UUID.randomUUID();
-  private final String trace = traceOf(check);
+  private final String trace = InquiryLine.traceOf(check);
   private Office office;
 
   @BeforeEach
@@ -204,24 +194,6 @@ class InquiryIT {
   }
 
   @Test
-  void aCrowdOfQuestionsReachesThePartnerTwentyAtATime() {
-    office.mailbox().heldReply = new CountDownLatch(1);
-    List<CompletableFuture<Integer>> asked =
-        IntStream.range(0, 30)
-            .mapToObj(
-                number ->
-                    CompletableFuture.supplyAsync(
-                        () -> ask(wish(UUID.randomUUID())).statusCode(),
-                        task -> Thread.ofVirtual().start(task)))
-            .toList();
-    List<Integer> answers = asked.stream().map(CompletableFuture::join).toList();
-    office.mailbox().heldReply.countDown();
-
-    assertThat(office.mailbox().calls).hasSizeLessThanOrEqualTo(20);
-    assertThat(answers).containsOnly(503);
-  }
-
-  @Test
   void aPartnerThatFailsAgainAndAgainIsLeftAlone() {
     office.mailbox().refuseWith = 503;
     for (int number = 0; number < 12; number++) {
@@ -277,7 +249,7 @@ class InquiryIT {
     Desk.inside(
         office.tenant(),
         () -> {
-          inquiries.askAgain(id, traceOf(id));
+          inquiries.askAgain(id, InquiryLine.traceOf(id));
           return null;
         });
   }
@@ -298,59 +270,19 @@ class InquiryIT {
                 .list());
   }
 
-  private static String traceOf(UUID id) {
-    return "CB" + id.toString().replace("-", "").substring(0, 18).toUpperCase(Locale.ROOT);
-  }
-
   private Map<String, Object> wish(UUID id) {
-    Map<String, Object> wish = new HashMap<>();
-    wish.put("checkId", id);
-    wish.put("practiceId", UUID.randomUUID());
-    wish.put("trace", traceOf(id));
-    wish.put("payerId", payer);
-    wish.put("payerName", "Zorblatt Mutual (DEMO)");
-    wish.put("payerCode", "ZZPAY01");
-    wish.put("providerName", "Quillfeather Family Practice");
-    wish.put("npi", "9000000015");
-    wish.put("memberId", MEMBER);
-    wish.put(
-        "subscriber",
-        Map.of(
-            "firstName", "Wobble", "lastName", "Testerson", "birthDate", "1980-02-29", "sex", "U"));
-    wish.put("serviceType", "ZA");
-    wish.put("onDate", "2026-12-26");
-    return wish;
+    return line().wish(id);
   }
 
   private HttpResponse<String> ask(Map<String, Object> wish) {
-    return send(
-        office.tenant(),
-        request("/internal/v1/eligibility")
-            .header("Content-Type", "application/json")
-            .POST(BodyPublishers.ofString(JsonMapper.shared().writeValueAsString(wish))));
+    return line().ask(office.tenant(), wish);
   }
 
   private HttpResponse<String> words(UUID tenant) {
-    return send(tenant, request("/internal/v1/eligibility/" + check + "/words").GET());
+    return line().words(tenant, check);
   }
 
-  private HttpRequest.Builder request(String path) {
-    return HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path));
-  }
-
-  private static HttpResponse<String> send(UUID tenant, HttpRequest.Builder request) {
-    try {
-      return HTTP.send(
-          request
-              .header("Authorization", "Bearer " + SignedTokens.LOCAL.service("billing"))
-              .header("X-CB-Tenant", tenant.toString())
-              .build(),
-          BodyHandlers.ofString());
-    } catch (IOException broken) {
-      throw new IllegalStateException(broken);
-    } catch (InterruptedException stopped) {
-      Thread.currentThread().interrupt();
-      throw new IllegalStateException(stopped);
-    }
+  private InquiryLine line() {
+    return new InquiryLine(port, payer);
   }
 }
