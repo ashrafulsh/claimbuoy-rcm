@@ -97,7 +97,7 @@ function Suggestion({ check, coverage, changed }: { check: EligibilityCheck; cov
   const end = suggestedEnd(check, coverage)
   if (isOpen(check) || (!end && !check.otherMember)) return null
   return (
-    <div>
+    <>
       <p>
         The answer differs from this record.
         {end ? (
@@ -118,7 +118,7 @@ function Suggestion({ check, coverage, changed }: { check: EligibilityCheck; cov
           }}
         />
       ) : null}
-    </div>
+    </>
   )
 }
 
