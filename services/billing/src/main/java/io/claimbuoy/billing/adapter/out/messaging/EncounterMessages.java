@@ -17,11 +17,11 @@ class EncounterMessages implements EncounterEvents {
 
   private static final String TOPIC = "cb.billing.encounter.v1";
 
-  private record Payer(int order, UUID coverageId, UUID payerId) {}
+  record Payer(int order, UUID coverageId, UUID payerId) {}
 
-  private record Line(UUID id, String code, List<String> modifiers, int units, long chargeCents) {}
+  record Line(UUID id, String code, List<String> modifiers, int units, long chargeCents) {}
 
-  private record EncounterFinalized(
+  record EncounterFinalized(
       UUID encounterId,
       UUID practiceId,
       UUID patientId,
@@ -41,21 +41,7 @@ class EncounterMessages implements EncounterEvents {
 
   @Override
   public void finalized(Encounter encounter, List<Coverage> coverages, Long estimateCents) {
-    publish(
-        "EncounterFinalized",
-        encounter,
-        new EncounterFinalized(
-            encounter.id(),
-            encounter.practiceId(),
-            encounter.patientId(),
-            encounter.charges().serviceDate(),
-            coverages.stream()
-                .map(one -> new Payer(one.terms().order(), one.id(), one.terms().payerId()))
-                .toList(),
-            estimateCents,
-            IntStream.range(0, encounter.lines().size())
-                .mapToObj(at -> line(encounter, at))
-                .toList()));
+    publish("EncounterFinalized", encounter, payload(encounter, coverages, estimateCents));
   }
 
   @Override
@@ -69,6 +55,20 @@ class EncounterMessages implements EncounterEvents {
             encounter.patientId(),
             encounter.charges().serviceDate(),
             encounter.lines().stream().map(Encounter.KeptLine::id).toList()));
+  }
+
+  static EncounterFinalized payload(
+      Encounter encounter, List<Coverage> coverages, Long estimateCents) {
+    return new EncounterFinalized(
+        encounter.id(),
+        encounter.practiceId(),
+        encounter.patientId(),
+        encounter.charges().serviceDate(),
+        coverages.stream()
+            .map(one -> new Payer(one.terms().order(), one.id(), one.terms().payerId()))
+            .toList(),
+        estimateCents,
+        IntStream.range(0, encounter.lines().size()).mapToObj(at -> line(encounter, at)).toList());
   }
 
   private void publish(String type, Encounter encounter, Object payload) {
