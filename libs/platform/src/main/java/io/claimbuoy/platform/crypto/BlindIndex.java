@@ -6,11 +6,14 @@ import java.security.GeneralSecurityException;
 import java.text.Normalizer;
 import java.util.Locale;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 import javax.crypto.Mac;
 
 public final class BlindIndex {
 
   private static final String ALGORITHM = "HmacSHA256";
+
+  private static final Pattern APOSTROPHES = Pattern.compile("[\\u2018\\u2019\\u02BC\\u00B4`]");
 
   private final Supplier<DataKey> key;
 
@@ -34,7 +37,7 @@ public final class BlindIndex {
   }
 
   private static String normal(String value) {
-    return Normalizer.normalize(value, Normalizer.Form.NFKC)
+    return Normalizer.normalize(APOSTROPHES.matcher(value).replaceAll("'"), Normalizer.Form.NFKC)
         .replaceAll("[\\p{Z}\\p{Cntrl}]+", " ")
         .strip()
         .toUpperCase(Locale.ROOT);

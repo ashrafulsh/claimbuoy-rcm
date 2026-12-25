@@ -1,6 +1,7 @@
 package io.claimbuoy.platform.web;
 
 import io.claimbuoy.platform.audit.Audit;
+import io.claimbuoy.platform.crypto.BlindIndex;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -87,8 +88,11 @@ class WebAutoConfiguration {
     @Bean
     @Lazy
     IdempotentCalls idempotentCalls(
-        JdbcClient database, PlatformTransactionManager transactions, Clock clock) {
-      return new IdempotentCalls(database, transactions, clock);
+        JdbcClient database,
+        PlatformTransactionManager transactions,
+        Clock clock,
+        ObjectProvider<BlindIndex> index) {
+      return new IdempotentCalls(database, transactions, clock, index::getObject);
     }
   }
 }

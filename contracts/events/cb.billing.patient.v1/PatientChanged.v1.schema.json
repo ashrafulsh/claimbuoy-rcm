@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PatientChanged",
+  "description": "The state of a patient after a change. A reader keeps the highest version.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "patientId",
+    "number",
+    "birthYear",
+    "status",
+    "version",
+    "sealed"
+  ],
+  "properties": {
+    "patientId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "number": {
+      "type": "string",
+      "pattern": "^P[0-9]{8}$"
+    },
+    "birthYear": {
+      "type": "integer"
+    },
+    "status": {
+      "enum": [
+        "ACTIVE",
+        "INACTIVE"
+      ]
+    },
+    "version": {
+      "type": "integer"
+    },
+    "sealed": {
+      "type": "string",
+      "contentEncoding": "base64",
+      "description": "First name, last name and birth date, sealed for this patient with the transit key of the tenant"
+    }
+  }
+}

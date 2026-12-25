@@ -41,8 +41,12 @@ class PayerReader implements EventReader {
   @Override
   public void apply(List<Event> events) {
     List<PayerState> newest =
-        ReferenceReader.newest(
-            events, "PayerChanged", PayerState.class, PayerState::payerId, PayerState::version);
+        EventReader.newest(
+            events,
+            "PayerChanged",
+            event -> event.payload(PayerState.class),
+            PayerState::payerId,
+            PayerState::version);
     if (newest.isEmpty()) {
       return;
     }

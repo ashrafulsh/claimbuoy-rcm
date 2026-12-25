@@ -11,10 +11,15 @@ import io.claimbuoy.billing.application.CodeSets;
 import io.claimbuoy.billing.application.Codes;
 import io.claimbuoy.billing.application.ContractStore;
 import io.claimbuoy.billing.application.Contracts;
+import io.claimbuoy.billing.application.CoverageRules;
 import io.claimbuoy.billing.application.FeeScheduleStore;
 import io.claimbuoy.billing.application.FeeSchedules;
 import io.claimbuoy.billing.application.FileLoad;
 import io.claimbuoy.billing.application.GrantsCache;
+import io.claimbuoy.billing.application.PatientCoverages;
+import io.claimbuoy.billing.application.PatientEvents;
+import io.claimbuoy.billing.application.PatientStore;
+import io.claimbuoy.billing.application.Patients;
 import io.claimbuoy.billing.application.PayerStore;
 import io.claimbuoy.billing.application.Payers;
 import io.claimbuoy.billing.application.People;
@@ -132,6 +137,39 @@ class BillingConfiguration {
       PayerStore payers,
       Audit audit) {
     return new Contracts(store, schedules, practices, payers, audit);
+  }
+
+  @Bean
+  CoverageRules coverageRules(PayerStore payers, Clock clock) {
+    return new CoverageRules(payers, clock);
+  }
+
+  @Bean
+  Patients patients(
+      PatientStore store,
+      PracticeStore practices,
+      CoverageRules rules,
+      PatientEvents events,
+      Audit audit,
+      MeterRegistry metrics) {
+    return new Patients(
+        store,
+        practices,
+        rules,
+        events,
+        audit,
+        metrics.counter("cb.patient.duplicate.warned")::increment);
+  }
+
+  @Bean
+  PatientCoverages patientCoverages(
+      PatientStore store,
+      PayerStore payers,
+      CoverageRules rules,
+      PatientEvents events,
+      Audit audit,
+      Clock clock) {
+    return new PatientCoverages(store, payers, rules, events, audit, clock);
   }
 
   @Bean

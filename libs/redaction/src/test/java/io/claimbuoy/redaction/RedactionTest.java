@@ -144,6 +144,7 @@ class RedactionTest {
     log(OWN)
         .atInfo()
         .addKeyValue("topic", "cb.billing.reference.v1")
+        .addKeyValue("patients", List.of(List.of(id, id)))
         .log("{} of {} rows wait for {} since {}", 3, 500, id, Instant.EPOCH);
 
     assertThat(line())
@@ -155,6 +156,7 @@ class RedactionTest {
             "\"message\":\"3 of 500 rows wait for " + id + " since 1970-01-01T00:00:00Z\"",
             "\"trace_id\":\"aa3cffd38a83b0a7a7be72926d95bd23\"",
             "\"tenant_id\":\"" + tenant + "\"",
+            "\"patients\":\"[[" + id + ", " + id + "]]\"",
             "\"topic\":\"cb.billing.reference.v1\"");
   }
 

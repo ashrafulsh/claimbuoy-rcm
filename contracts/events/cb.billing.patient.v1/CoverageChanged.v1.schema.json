@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CoverageChanged",
+  "description": "The state of a coverage after a change. A reader keeps the highest version. The key is the coverage, so that the last event of the patient stays.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "coverageId",
+    "patientId",
+    "payerId",
+    "order",
+    "firstDay",
+    "status",
+    "version",
+    "sealed"
+  ],
+  "properties": {
+    "coverageId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "patientId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "payerId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "order": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3
+    },
+    "firstDay": {
+      "type": "string",
+      "format": "date"
+    },
+    "lastDay": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date",
+      "description": "Last valid day, null while there is no end"
+    },
+    "status": {
+      "enum": [
+        "ACTIVE",
+        "INACTIVE"
+      ]
+    },
+    "version": {
+      "type": "integer"
+    },
+    "sealed": {
+      "type": "string",
+      "contentEncoding": "base64",
+      "description": "The member id, sealed for this coverage with the transit key of the tenant"
+    }
+  }
+}

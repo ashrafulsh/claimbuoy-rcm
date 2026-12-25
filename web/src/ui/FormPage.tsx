@@ -15,6 +15,7 @@ interface Newer<V> {
 interface FormPageProps<V extends object> {
   submit: string
   saved: string
+  refused?: string
   initial?: Partial<V>
   version?: number
   onSave: (values: V, version: number) => Promise<unknown>
@@ -99,7 +100,7 @@ export function FormField({ name, label, check, children }: { name: FieldPath; l
 }
 
 export function FormPage<V extends object>(props: FormPageProps<V>) {
-  const { submit, saved, initial, version = 0, onSave, onLoadNewer, children } = props
+  const { submit, saved, refused = 'Not saved', initial, version = 0, onSave, onLoadNewer, children } = props
   const [form] = Form.useForm<Values>()
   const busy = useRef(false)
   const typed = useRef(false)
@@ -194,7 +195,7 @@ export function FormPage<V extends object>(props: FormPageProps<V>) {
       {failure ? (
         <div role="alert" className="cb-form-failure">
           <p className="cb-state-title cb-danger">
-            <WarningOutlined aria-hidden /> {failure.status === NEWER_EXISTS ? 'Somebody changed this in the meantime' : 'Not saved'}
+            <WarningOutlined aria-hidden /> {failure.status === NEWER_EXISTS ? 'Somebody changed this in the meantime' : refused}
           </p>
           <p>{failure.message}</p>
           {failure.status === NEWER_EXISTS && onLoadNewer ? (

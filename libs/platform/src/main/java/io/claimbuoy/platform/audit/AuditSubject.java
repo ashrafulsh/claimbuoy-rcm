@@ -9,6 +9,8 @@ public enum AuditSubject {
   ADJUSTMENT_ROLE("adjustment-roles"),
   CONTRACT("contracts"),
   FEE_SCHEDULE("fee-schedules"),
+  PATIENT("patients"),
+  COVERAGE("coverages"),
   PERSON("users"),
   SYSTEM_CHECK("system-checks"),
   DEAD_LETTER("dead-letters"),

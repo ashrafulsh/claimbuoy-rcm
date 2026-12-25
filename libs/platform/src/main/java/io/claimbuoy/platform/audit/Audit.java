@@ -40,14 +40,21 @@ public final class Audit {
   }
 
   public AuditNote note(AuditSubject subject, UUID id, UUID practice) {
+    if (!isWriting()) {
+      return shown(subject, id, practice);
+    }
     Running running = running();
     running.answered = true;
     AuditNote note = new AuditNote(running.action, subject, id, practice);
-    if (isWriting()) {
-      collected().notes.add(note);
-    } else {
-      running.read.add(note);
-    }
+    collected().notes.add(note);
+    return note;
+  }
+
+  public AuditNote shown(AuditSubject subject, UUID id, UUID practice) {
+    Running running = running();
+    running.answered = true;
+    AuditNote note = new AuditNote(running.action, subject, id, practice);
+    running.read.add(note);
     return note;
   }
 

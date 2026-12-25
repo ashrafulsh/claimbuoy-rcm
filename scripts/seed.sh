@@ -12,8 +12,9 @@ with_code=' POSTER BILLING_MANAGER FINANCE_MANAGER TENANT_ADMIN PLATFORM_ADMIN '
 
 make_logins() {
   local username roles code
-  printf '%-12s %-26s %s\n' 'user name' password 'secret for one-time codes'
+  [ -s "$logins" ] || printf '%-12s %-26s %s\n' 'user name' password 'secret for one-time codes'
   while IFS=, read -r username _ _ _ roles _; do
+    ! grep -qs "^$username " "$logins" || continue
     code=-
     [[ $with_code != *" $roles "* ]] || code=$(openssl rand -hex 10 | tr -d '\n' | base32)
     printf '%-12s %-26s %s\n' "$username" "$(openssl rand -hex 12)" "$code"
@@ -44,7 +45,8 @@ token() {
 }
 
 known=SKIP
-[ -s "$logins" ] || { (umask 077; make_logins >"$logins"); known=OVERWRITE; }
+[ -s "$logins" ] || known=OVERWRITE
+(umask 077; make_logins >>"$logins")
 accounts "$known" | curl -sSf -o /dev/null --header 'Content-Type: application/json' --data @- \
   --config <(printf 'header = "Authorization: Bearer %s"\n' "$(token)") \
   "$keycloak/admin/realms/claimbuoy/partialImport"
@@ -60,4 +62,5 @@ echo "demo people are ready, their passwords are in ${logins#"$root/"}"
   in_billing <"$demo/reference.sql"
   in_billing <"$demo/contracts.sql"
   echo "demo providers, payers, codes and contracts are ready"
+  "$root/scripts/seed-patients.py" "$logins"
 }

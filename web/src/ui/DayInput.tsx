@@ -7,5 +7,5 @@ interface DayInputProps extends Omit<ComponentProps<typeof Input>, 'value' | 'on
 }
 
 export function DayInput({ value, onChange, ...rest }: DayInputProps) {
-  return <Input {...rest} className="cb-day" type="date" min="1990-01-01" max="2199-12-31" value={value ?? ''} onChange={({ target }) => onChange?.(target.value || undefined)} />
+  return <Input min="1990-01-01" max="2199-12-31" {...rest} className="cb-day" type="date" value={value ?? ''} onChange={({ target }) => onChange?.(target.value || undefined)} />
 }

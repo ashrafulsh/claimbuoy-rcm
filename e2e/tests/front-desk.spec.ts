@@ -1,0 +1,85 @@
+import { expect, test, type Page } from '@playwright/test'
+import { seriousFindings } from './axe.ts'
+import { sessionOf } from './people.ts'
+import { pick } from './pick.ts'
+
+const own = Date.now().toString()
+const member = `ZZM${own.slice(-7)}`
+const lastName = `Testerson ${Array.from(own.slice(-6), (digit) => 'abcdefghij'[Number(digit)]).join('')}`
+
+async function fillPerson(page: Page) {
+  await page.getByLabel('First name', { exact: true }).fill('Zoë-Ann')
+  await page.getByLabel('Last name', { exact: true }).fill(lastName)
+  await page.getByLabel('Birth date', { exact: true }).fill('1980-02-29')
+  await pick(page, 'Sex as a claim says it', 'Unknown')
+}
+
+async function fillCoverage(page: Page, name: string, payer: string, id: string) {
+  const group = page.getByRole('group', { name })
+  await pick(page, 'Payer', payer, group)
+  await group.getByLabel('Member id').fill(id)
+  await group.getByLabel('Valid from').fill('2026-01-01')
+}
+
+test.use({ storageState: sessionOf('fd.ada') })
+test.describe.configure({ mode: 'serial' })
+
+test('registers a patient with two coverages', async ({ page }) => {
+  await page.goto('/patients/new')
+  await fillPerson(page)
+  await fillCoverage(page, 'Coverage 1', 'Zorblatt Mutual', member)
+  await page.getByRole('button', { name: 'Add coverage' }).click()
+  await fillCoverage(page, 'Coverage 2', 'State Aid Programme', member)
+  expect(await seriousFindings(page)).toEqual([])
+  await page.getByRole('button', { name: 'Register patient' }).click()
+
+  await expect(page.getByRole('heading', { level: 1, name: `Zoë-Ann ${lastName}` })).toBeVisible()
+  const coverages = page.getByLabel('Coverages')
+  await expect(coverages.getByRole('row', { name: /First.*Zorblatt Mutual/ })).toContainText('valid today')
+  await expect(coverages.getByRole('row', { name: /Second.*State Aid Programme/ })).toContainText(member)
+  await expect(page.getByRole('heading', { name: 'Good faith estimate' })).toHaveCount(0)
+  expect(page.url()).not.toContain('Testerson')
+  await expect(page).not.toHaveTitle(/Testerson/)
+  expect(await seriousFindings(page)).toEqual([])
+})
+
+test('finds the patient by member id and warns about a second record', async ({ page }) => {
+  await page.goto('/patients')
+  await pick(page, 'Look up by', 'Member id')
+  await page.getByRole('textbox', { name: 'Member id' }).fill(member)
+  await page.getByRole('button', { name: 'Look up' }).click()
+  await expect(page.getByRole('link', { name: `${lastName}, Zoë-Ann` })).toBeVisible()
+  await expect(page).toHaveURL('/patients')
+  expect(await seriousFindings(page)).toEqual([])
+
+  await page.goto('/patients/new')
+  await fillPerson(page)
+  await page.getByRole('button', { name: 'Remove' }).click()
+  await page.getByRole('button', { name: 'Register patient' }).click()
+  await expect(page.getByRole('alert')).toContainText('Z. T. born 1980')
+  await page.getByLabel(/Why this is another person/).fill('Twins share the name and the day')
+  await page.getByRole('button', { name: 'Create anyway' }).click()
+  await expect(page.getByRole('heading', { name: 'Good faith estimate' })).toBeVisible()
+
+  await page.getByLabel('Estimate, empty for none').fill('185.00')
+  await page.getByLabel('Given to the patient on').fill('2026-12-01')
+  await page.getByRole('button', { name: 'Save estimate' }).click()
+  await expect(page.getByText('Estimate saved')).toBeVisible()
+})
+
+test('a new member id ends the old coverage the day before', async ({ page }) => {
+  await page.goto('/patients')
+  await pick(page, 'Look up by', 'Member id')
+  await page.getByRole('textbox', { name: 'Member id' }).fill(member)
+  await page.getByRole('button', { name: 'Look up' }).click()
+  await page.getByRole('link', { name: `${lastName}, Zoë-Ann` }).click()
+  await page.getByLabel('Coverages').getByRole('link', { name: /Zorblatt Mutual/ }).click()
+  await page.getByRole('link', { name: 'New member id' }).click()
+  await expect(page.getByRole('heading', { name: 'New member id with Zorblatt Mutual (DEMO)' })).toBeVisible()
+  await page.getByLabel('Member id').fill(`${member}-B`)
+  await page.getByLabel('Valid from').fill('2026-07-01')
+  await page.getByRole('button', { name: 'Add coverage' }).click()
+  const coverages = page.getByLabel('Coverages')
+  await expect(coverages.getByRole('row', { name: new RegExp(`${member}-B`) })).toContainText('valid today')
+  await expect(coverages.getByRole('row', { name: /Jun 30, 2026/ })).toContainText('ended')
+})

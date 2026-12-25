@@ -86,7 +86,22 @@ class TenantIsolationIT extends TenantIsolation {
                       insert into contract_term
                         (tenant_id, practice_id, contract_id, priority, code_match, method,
                          flat_cents, lesser_of_charge)
-                      select :tenant, practice_id, id, 10, '["*"]', 'FLAT', 100, false from ten)
+                      select :tenant, practice_id, id, 10, '["*"]', 'FLAT', 100, false from ten),
+                    twelve as (
+                      insert into patient_counter (practice_id, tenant_id, last)
+                      select id, tenant_id, 1 from practice),
+                    thirteen as (
+                      insert into patient
+                        (id, tenant_id, practice_id, number, first_name_enc, last_name_enc,
+                         birth_date_enc, birth_year, sex_code, name_dob_bidx)
+                      select gen_random_uuid(), tenant_id, id, 'P00000001', '', '', '', 1980, 'U',
+                             sha256('') from practice returning id, practice_id),
+                    fourteen as (
+                      insert into coverage
+                        (id, tenant_id, practice_id, patient_id, payer_id, order_no, relationship,
+                         member_id_enc, member_id_bidx, effective)
+                      select gen_random_uuid(), :tenant, practice_id, thirteen.id, two.id, 1, 'SELF',
+                             '', sha256(''), '[2026-01-01,)' from thirteen, two)
                     insert into adjustment_role_map (tenant_id, group_code, reason_code, role)
                     values (:tenant, 'PROVIDER', 'ZZ001', 'CONTRACTUAL')
                     """)

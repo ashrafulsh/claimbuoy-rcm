@@ -29,6 +29,7 @@ public final class SafeLogFormat implements StructuredLogFormatter<ILoggingEvent
           "failure",
           "letter",
           "measure",
+          "patients",
           "place",
           "practices",
           "queue",

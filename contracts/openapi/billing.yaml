@@ -25,6 +25,8 @@ tags:
     description: Code lists that the customer brings under its own licence
   - name: Contracts
     description: What each payer agreed to pay, and the price that follows from it
+  - name: Patients
+    description: Who was treated, and which insurance pays first on which day
   - name: Users
     description: People of a tenant, their roles and their practices
   - name: Tenants
@@ -778,6 +780,194 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/PriceQuote" }
         default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/patients:
+    post:
+      tags: [Patients]
+      operationId: addPatient
+      summary: Register a patient, with up to three coverages
+      x-permission: patient.write
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewPatient" }
+      responses:
+        "201":
+          description: Registered. The answer holds no name.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PatientHead" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/patients/lookup:
+    post:
+      tags: [Patients]
+      operationId: lookUpPatients
+      summary: Find patients by an exact number, member id, or last name and birth date
+      x-permission: patient.read
+      x-repeatable: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PatientQuestion" }
+      responses:
+        "200":
+          description: Up to 50 patients, the newest first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PatientsFound" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/patients/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Patients]
+      operationId: getPatient
+      summary: One patient. Every look is recorded.
+      x-permission: patient.read
+      responses:
+        "200":
+          description: The patient
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Patient" }
+        default: { $ref: "#/components/responses/Refused" }
+    put:
+      tags: [Patients]
+      operationId: changePatient
+      summary: Change a patient
+      x-permission: patient.write
+      parameters:
+        - { $ref: "#/components/parameters/IfMatch" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PatientChange" }
+      responses:
+        "200":
+          description: Changed
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Patient" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/patients/{id}/estimate:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    put:
+      tags: [Patients]
+      operationId: changeEstimate
+      summary: Good faith estimate for a patient who pays alone. Two empty fields remove it.
+      x-permission: patient.write
+      parameters:
+        - { $ref: "#/components/parameters/IfMatch" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EstimateChange" }
+      responses:
+        "200":
+          description: Changed
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Patient" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/patients/{id}/coverages:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Patients]
+      operationId: listCoverages
+      summary: Coverages of a patient, the newest first. Every look is recorded.
+      x-permission: coverage.read
+      responses:
+        "200":
+          description: The coverages and what to look at
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PatientCoverages" }
+        default: { $ref: "#/components/responses/Refused" }
+    post:
+      tags: [Patients]
+      operationId: addCoverage
+      summary: Add a coverage
+      x-permission: coverage.write
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CoverageContent" }
+      responses:
+        "201":
+          description: Added. The answer holds no member id.
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CoverageHead" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/coverages/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    put:
+      tags: [Patients]
+      operationId: changeCoverage
+      summary: Change a coverage
+      x-permission: coverage.write
+      parameters:
+        - { $ref: "#/components/parameters/IfMatch" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CoverageChange" }
+      responses:
+        "200":
+          description: Changed
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CoverageHead" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/coverages/{id}/successor:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Patients]
+      operationId: addNextCoverage
+      summary: Begin a new coverage at the same place of the order and end this one the day before
+      x-permission: coverage.write
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+        - { $ref: "#/components/parameters/IfMatch" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CoverageContent" }
+      responses:
+        "201":
+          description: The new coverage
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CoverageHead" }
+        default: { $ref: "#/components/responses/Refused" }
   /api/billing/v1/roles:
     get:
       tags: [Users]
@@ -1000,6 +1190,29 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/WrappedKey" }
+        default: { $ref: "#/components/responses/Refused" }
+  /internal/v1/patients/{id}/statement-address:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Patients]
+      operationId: getStatementAddress
+      summary: Who gets the statement of a patient, and where
+      x-callers: [ledger]
+      security:
+        - serviceSignIn: []
+      parameters:
+        - name: X-CB-Tenant
+          in: header
+          required: true
+          description: Tenant of the caller's own work
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: The name of the guarantor, or of the patient when there is none
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StatementAddress" }
         default: { $ref: "#/components/responses/Refused" }
   /internal/v1/session-events:
     post:
@@ -1479,6 +1692,161 @@ components:
         source: { type: string, minLength: 1, maxLength: 200, pattern: '^[^\x00]+$' }
         licenceAttested: { type: boolean, description: "My organisation holds the licence for this list" }
         attestedBy: { type: string, minLength: 1, maxLength: 120, pattern: '^[^\x00]+$', description: "Name of the person who confirms the licence" }
+    EntryState:
+      type: string
+      enum: [ACTIVE, INACTIVE]
+    SexCode:
+      type: string
+      description: What a claim says, F, M or U for unknown
+      enum: [F, M, U]
+    Address:
+      type: object
+      required: [line1, city, state, postalCode]
+      properties:
+        line1: { type: string, minLength: 1, maxLength: 55, pattern: '^[^\x00]+$' }
+        line2: { type: string, minLength: 1, maxLength: 55, pattern: '^[^\x00]+$' }
+        city: { type: string, minLength: 1, maxLength: 30, pattern: '^[^\x00]+$' }
+        state: { type: string, pattern: "^[A-Z]{2}$" }
+        postalCode: { type: string, pattern: "^[0-9]{5}([0-9]{4})?$" }
+    PersonName:
+      type: object
+      required: [firstName, lastName]
+      properties:
+        firstName: { type: string, minLength: 1, maxLength: 60, pattern: '^[^\x00]+$' }
+        lastName: { type: string, minLength: 1, maxLength: 60, pattern: '^[^\x00]+$' }
+    PatientDetails:
+      type: object
+      description: The guarantor pays for the patient and is missing when the patient does
+      required: [firstName, lastName, birthDate, sex]
+      properties:
+        firstName: { type: string, minLength: 1, maxLength: 60, pattern: '^[^\x00]+$' }
+        lastName: { type: string, minLength: 1, maxLength: 60, pattern: '^[^\x00]+$' }
+        birthDate: { type: string, format: date }
+        sex: { $ref: "#/components/schemas/SexCode" }
+        address: { $ref: "#/components/schemas/Address" }
+        phone: { type: string, pattern: "^[0-9]{10}$" }
+        email: { type: string, minLength: 3, maxLength: 165, pattern: '^[^\x00]+$' }
+        guarantor: { $ref: "#/components/schemas/PersonName" }
+    PatientHead:
+      type: object
+      required: [id, number, version]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, example: P00000012 }
+        version: { type: integer, format: int32 }
+    Patient:
+      type: object
+      required: [head, practiceId, practiceCode, details, status]
+      properties:
+        head: { $ref: "#/components/schemas/PatientHead" }
+        practiceId: { type: string, format: uuid }
+        practiceCode: { type: string }
+        details: { $ref: "#/components/schemas/PatientDetails" }
+        estimateCents: { type: integer, format: int64, description: "Good faith estimate, missing when there is none" }
+        estimateDate: { type: string, format: date }
+        registeredBecause: { type: string, description: "Why the person was registered although somebody like this was known" }
+        status: { $ref: "#/components/schemas/EntryState" }
+    NewPatient:
+      type: object
+      required: [practiceId, details, coverages]
+      properties:
+        practiceId: { type: string, format: uuid }
+        details: { $ref: "#/components/schemas/PatientDetails" }
+        coverages: { type: array, maxItems: 3, items: { $ref: "#/components/schemas/CoverageContent" } }
+        anywayBecause: { type: string, minLength: 3, maxLength: 200, pattern: '^[^\x00]+$', description: "Why the person is registered although somebody like this is known" }
+    PatientChange:
+      type: object
+      required: [details, status]
+      properties:
+        details: { $ref: "#/components/schemas/PatientDetails" }
+        status: { $ref: "#/components/schemas/EntryState" }
+    EstimateChange:
+      type: object
+      properties:
+        amountCents: { type: integer, format: int64, minimum: 1, maximum: 9999999999 }
+        date: { type: string, format: date }
+    PatientQuestion:
+      type: object
+      description: One of number, member id, or last name with birth date. Sent in the body, so that no name is in an address or a log.
+      properties:
+        practiceId: { type: string, format: uuid, description: "Missing for every practice of the caller" }
+        number: { type: string, pattern: "^P[0-9]{8}$" }
+        memberId: { type: string, pattern: "^[A-Z0-9][A-Z0-9-]{1,29}$" }
+        lastName: { type: string, minLength: 1, maxLength: 60, pattern: '^[^\x00]+$' }
+        birthDate: { type: string, format: date }
+    PatientFound:
+      type: object
+      required: [id, practiceId, practiceCode, number, firstName, lastName, birthYear, status]
+      properties:
+        id: { type: string, format: uuid }
+        practiceId: { type: string, format: uuid }
+        practiceCode: { type: string }
+        number: { type: string }
+        firstName: { type: string }
+        lastName: { type: string }
+        birthYear: { type: integer, format: int32 }
+        status: { $ref: "#/components/schemas/EntryState" }
+    PatientsFound:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, maxItems: 50, items: { $ref: "#/components/schemas/PatientFound" } }
+    Relationship:
+      type: string
+      description: What the patient is to the person who holds the insurance
+      enum: [SELF, SPOUSE, CHILD, OTHER]
+    Subscriber:
+      type: object
+      required: [firstName, lastName, birthDate, sex]
+      properties:
+        firstName: { type: string, minLength: 1, maxLength: 60, pattern: '^[^\x00]+$' }
+        lastName: { type: string, minLength: 1, maxLength: 60, pattern: '^[^\x00]+$' }
+        birthDate: { type: string, format: date }
+        sex: { $ref: "#/components/schemas/SexCode" }
+    CoverageContent:
+      type: object
+      required: [payerId, order, relationship, memberId, firstDay]
+      properties:
+        payerId: { type: string, format: uuid }
+        order: { type: integer, format: int32, minimum: 1, maximum: 3, description: "1 pays first" }
+        relationship: { $ref: "#/components/schemas/Relationship" }
+        memberId: { type: string, pattern: "^[A-Z0-9][A-Z0-9-]{1,29}$" }
+        subscriber: { $ref: "#/components/schemas/Subscriber" }
+        firstDay: { type: string, format: date }
+        lastDay: { type: string, format: date, description: "Last valid day, missing while there is no end" }
+    CoverageChange:
+      type: object
+      required: [content, status]
+      properties:
+        content: { $ref: "#/components/schemas/CoverageContent" }
+        status: { $ref: "#/components/schemas/EntryState" }
+    CoverageHead:
+      type: object
+      required: [id, version]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer, format: int32 }
+    Coverage:
+      type: object
+      required: [head, payerName, content, status]
+      properties:
+        head: { $ref: "#/components/schemas/CoverageHead" }
+        payerName: { type: string }
+        content: { $ref: "#/components/schemas/CoverageContent" }
+        status: { $ref: "#/components/schemas/EntryState" }
+    PatientCoverages:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/Coverage" } }
+        firstDayWithoutAnEarlierOne: { type: string, format: date, description: "First day on which a later place of the order is taken and an earlier one is not" }
+        firstByBirthday: { type: string, format: uuid, description: "For a child covered by two parents today, the coverage of the parent whose birthday comes first in the year. A hint, never a decision." }
+    StatementAddress:
+      type: object
+      required: [name]
+      properties:
+        name: { $ref: "#/components/schemas/PersonName" }
+        address: { $ref: "#/components/schemas/Address" }
     ContractStatus:
       type: string
       enum: [DRAFT, ACTIVE, ENDED]
