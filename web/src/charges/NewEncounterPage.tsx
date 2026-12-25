@@ -1,6 +1,7 @@
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { addEncounter, useGetEncounter, type Encounter } from '../../target/generated/billing'
 import { PatientPart } from '../patients/patient'
+import { useSession } from '../session/session'
 import { dayIn } from '../setup/rules'
 import { FormPage, PageHeader, StateView } from '../ui'
 import { VisitFacts } from './VisitForm'
@@ -10,6 +11,7 @@ export function NewEncounterPage() {
   const { id = '' } = useParams()
   const parentId = useSearchParams()[0].get('parent')
   const navigate = useNavigate()
+  const { practices } = useSession().me
   const { data: first, error, isLoading, refetch } = useGetEncounter<Encounter, Error>(parentId ?? '', { query: { enabled: Boolean(parentId) } })
   if (isLoading) return <StateView kind="loading" shape="form" label="Loading the visit" />
   if (error) return <StateView kind="error" title="The first visit could not be loaded" failure={error} onRetry={refetch} />
@@ -26,7 +28,7 @@ export function NewEncounterPage() {
             initial={
               first
                 ? { serviceDate: first.serviceDate, placeOfService: first.placeOfService, providerId: first.providerId }
-                : { serviceDate: dayIn(Intl.DateTimeFormat().resolvedOptions().timeZone), placeOfService: '11' }
+                : { serviceDate: dayIn(practices.find((one) => one.id === patient.practiceId)?.timeZone), placeOfService: '11' }
             }
             onSave={async (values) => {
               const added = await addEncounter({ practiceId: patient.practiceId, patientId: id, ...(parentId ? { parentId } : {}), content: contentOf(values) })

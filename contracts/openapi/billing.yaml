@@ -2010,11 +2010,12 @@ components:
         name: { type: string }
     PracticeName:
       type: object
-      required: [id, code, name]
+      required: [id, code, name, timeZone]
       properties:
         id: { type: string, format: uuid }
         code: { type: string }
         name: { type: string }
+        timeZone: { type: string, description: "Its days begin and end here" }
     PracticeStatus:
       type: string
       enum: [ACTIVE, CLOSED]

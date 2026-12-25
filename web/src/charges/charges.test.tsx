@@ -54,6 +54,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
@@ -135,6 +136,13 @@ test('a charge from a day without a price list stays when a list comes later', a
 test('the diagnosis that was picked first stays the first reason', () => {
   const values = valuesOf(VISIT)
   expect(contentOf({ ...values, lines: [{ code: 'ZZ101', units: 1, chargeCents: 1, pointers: ['ZZD02', 'ZZD01'] }] }).lines[0]?.pointers).toEqual([2, 1])
+})
+
+test('a new visit starts with the day that it is at the practice', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-26T02:00:00Z') })
+  serve({ ...BASE, [`GET ${API}/patients/w-1`]: [200, PATIENT] })
+  openApp('/patients/w-1/encounters/new')
+  expect((await screen.findByLabelText<HTMLInputElement>('Date of service')).value).toBe('2026-12-25')
 })
 
 test('a late charge starts with the day, the place and the provider of its visit', async () => {

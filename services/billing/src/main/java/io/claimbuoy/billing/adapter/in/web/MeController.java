@@ -42,7 +42,11 @@ class MeController implements MeApi {
                 workplace.practices().stream()
                     .map(
                         practice ->
-                            new PracticeName(practice.id(), practice.code(), practice.name()))
+                            new PracticeName(
+                                practice.id(),
+                                practice.code(),
+                                practice.name(),
+                                practice.timeZone()))
                     .toList()));
   }
 }

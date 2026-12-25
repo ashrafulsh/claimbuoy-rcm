@@ -4,8 +4,8 @@ import { vi } from 'vitest'
 import type { Me } from '../target/generated/billing'
 import { App, routes } from './App'
 
-export const QFP = { id: '01943000-0000-7000-8000-0000000000a1', code: 'QFP', name: 'Quillfeather Family Practice' }
-export const MGO = { id: '01943000-0000-7000-8000-0000000000a2', code: 'MGO', name: 'Marrowgate Orthopaedics' }
+export const QFP = { id: '01943000-0000-7000-8000-0000000000a1', code: 'QFP', name: 'Quillfeather Family Practice', timeZone: 'America/Chicago' }
+export const MGO = { id: '01943000-0000-7000-8000-0000000000a2', code: 'MGO', name: 'Marrowgate Orthopaedics', timeZone: 'America/Los_Angeles' }
 
 export const BILLER: Me = {
   id: '01943000-0000-7000-8000-000000000001',
