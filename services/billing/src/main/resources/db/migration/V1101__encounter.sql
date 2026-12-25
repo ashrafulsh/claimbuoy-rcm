@@ -6,6 +6,12 @@ alter table fee_schedule
     check (case when payer_id is null then practice_id is not null and name = 'CHARGEMASTER' else practice_id is null end),
   add constraint fee_schedule_price_list_version unique (tenant_id, practice_id, name, version);
 
+create policy practice on fee_schedule as restrictive
+  using (
+    practice_id is null
+    or (select current_setting('app.practice_scope', true) = '*')
+    or practice_id = any ((select string_to_array(nullif(current_setting('app.practice_scope', true), '*'), ',')::uuid[])::uuid[]));
+
 alter table prior_auth_line add unique (tenant_id, practice_id, id);
 
 create table encounter (
