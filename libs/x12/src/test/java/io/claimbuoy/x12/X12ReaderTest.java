@@ -20,8 +20,10 @@ import io.claimbuoy.x12.X12Event.InterchangeStart;
 import io.claimbuoy.x12.X12Event.RemitClaim;
 import io.claimbuoy.x12.X12Event.SubmittedClaim;
 import io.claimbuoy.x12.X12Event.TransactionEnd;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.SequenceInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -544,7 +546,7 @@ class X12ReaderTest {
             () ->
                 new X12Reader()
                     .read(
-                        new java.io.ByteArrayInputStream(REMIT.getBytes(StandardCharsets.US_ASCII)),
+                        new ByteArrayInputStream(REMIT.getBytes(StandardCharsets.US_ASCII)),
                         event -> {
                           throw new IllegalStateException("mine");
                         }))
@@ -588,6 +590,23 @@ class X12ReaderTest {
     int end = text.indexOf("~SE*") + 1;
     long count = text.substring(start, end).chars().filter(c -> c == '~').count() + 1;
     return text.substring(0, end) + "SE*" + count + text.substring(text.indexOf('*', end + 3));
+  }
+
+  @Test
+  void aSourceThatBreaksIsNoBrokenFile() {
+    InputStream source =
+        new SequenceInputStream(
+            new ByteArrayInputStream(REMIT.substring(0, 300).getBytes()),
+            new InputStream() {
+              @Override
+              public int read() {
+                throw new IllegalStateException("the store is away");
+              }
+            });
+
+    assertThatThrownBy(() -> readAll(source))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("the store is away");
   }
 
   private static List<X12Event> readAll(InputStream in) throws IOException {

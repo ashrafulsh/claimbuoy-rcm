@@ -69,6 +69,12 @@ class CryptoAutoConfiguration {
   }
 
   @Bean
+  FileCipher fileCipher(@Value("${spring.application.name}") String service, TenantKeys keys) {
+    return new FileCipher(
+        service, () -> keys.active(KeyPurpose.FILE), version -> keys.of(KeyPurpose.FILE, version));
+  }
+
+  @Bean
   BlindIndex blindIndex(TenantKeys keys) {
     return new BlindIndex(() -> keys.active(KeyPurpose.BLIND));
   }

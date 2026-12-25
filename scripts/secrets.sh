@@ -6,11 +6,11 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 broker_users=(admin billing edi ledger insight)
 redis_users=(edge billing edi ledger insight)
 password_names=(
-  postgres_{superuser,keycloak} postgres_payersim_{owner,app}
+  postgres_{superuser,keycloak} postgres_payersim_{owner,app} payersim_mailbox_key
   postgres_{billing,edi,ledger,insight}_{owner,app,relay,support}
   kafka_{admin,billing,edi,ledger,insight} rabbitmq_{admin,billing,edi,ledger,insight}
   redis_{health,support,edge,billing,edi,ledger,insight}
-  elasticsearch_{superuser,insight} keycloak_{admin,edge_client,billing_client,ledger_client,insight_client} grafana_admin
+  elasticsearch_{superuser,insight} keycloak_{admin,edge_client,billing_client,edi_client,ledger_client,insight_client} grafana_admin
 )
 master_keys=(billing edi ledger insight)
 transit_readers=(ledger insight)

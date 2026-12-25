@@ -1,0 +1,152 @@
+openapi: 3.0.3
+info:
+  title: ClaimBuoy partner mailbox
+  version: 0.1.0
+  description: >-
+    What a partner offers to edi. The simulated partner serves it and edi calls it. Both sides are tested against this
+    file. Every call is signed, see docs/partner-protocol.md.
+  license:
+    name: Apache-2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0
+servers:
+  - url: /mailbox/{partner}
+    variables:
+      partner: { default: demo }
+security:
+  - time: []
+    signature: []
+tags:
+  - name: Mailbox
+    description: Files between a partner and edi
+paths:
+  /in/{name}:
+    put:
+      tags: [Mailbox]
+      operationId: putFile
+      summary: Hand a file to the partner. It can be repeated.
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string, pattern: "^[A-Za-z0-9._-]{1,200}$" } }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        "201":
+          description: Taken
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Receipt" }
+        "200":
+          description: Known already. This is the first receipt, and X-CB-Replayed is true.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Receipt" }
+        "409":
+          description: The control number belongs to a file with other bytes
+        default:
+          description: Refused
+  /in/status:
+    get:
+      tags: [Mailbox]
+      operationId: getStanding
+      summary: Whether the partner has a file. Ask with one of the two.
+      parameters:
+        - { name: isa, in: query, schema: { type: string, pattern: "^[0-9]{1,9}$" } }
+        - { name: name, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: What it knows
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Standing" }
+        default:
+          description: Refused
+  /out:
+    get:
+      tags: [Mailbox]
+      operationId: listOffers
+      summary: Files that wait for us
+      responses:
+        "200":
+          description: The files
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Offers" }
+        default:
+          description: Refused
+  /out/{id}:
+    get:
+      tags: [Mailbox]
+      operationId: getOffer
+      summary: The bytes of one file
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$" } }
+      responses:
+        "200":
+          description: The file
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        default:
+          description: Refused
+  /out/{id}/confirm:
+    post:
+      tags: [Mailbox]
+      operationId: confirmOffer
+      summary: We have stored the file. It can be repeated.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$" } }
+      responses:
+        "204":
+          description: Noted
+        default:
+          description: Refused
+components:
+  securitySchemes:
+    time:
+      type: apiKey
+      in: header
+      name: X-CB-Timestamp
+      description: Seconds since 1970
+    signature:
+      type: apiKey
+      in: header
+      name: X-CB-Signature
+      description: v1= and the HMAC-SHA-256 in hex
+  schemas:
+    Receipt:
+      type: object
+      required: [receipt, name, controlNumber, sha256, receivedAt]
+      additionalProperties: false
+      properties:
+        receipt: { type: string, format: uuid }
+        name: { type: string }
+        controlNumber: { type: integer }
+        sha256: { type: string, pattern: "^[0-9a-f]{64}$" }
+        receivedAt: { type: string, format: date-time }
+    Standing:
+      type: object
+      required: [state]
+      additionalProperties: false
+      properties:
+        state: { type: string, enum: [RECEIVED, RECEIVING, NOT_RECEIVED] }
+        receipt: { $ref: "#/components/schemas/Receipt" }
+    Offers:
+      type: object
+      required: [files]
+      additionalProperties: false
+      properties:
+        files:
+          type: array
+          items: { $ref: "#/components/schemas/Offer" }
+    Offer:
+      type: object
+      required: [id, name, size, sha256, createdAt]
+      additionalProperties: false
+      properties:
+        id: { type: string, pattern: "^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$" }
+        name: { type: string }
+        size: { type: integer }
+        sha256: { type: string, pattern: "^[0-9a-f]{64}$" }
+        createdAt: { type: string, format: date-time }

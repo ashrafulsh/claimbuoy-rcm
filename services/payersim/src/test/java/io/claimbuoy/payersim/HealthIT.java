@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.claimbuoy.testkit.HealthContract;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.context.ContextConfiguration;
 import org.springframework.util.ClassUtils;
 
+@ContextConfiguration(initializers = PayersimServices.class)
 class HealthIT extends HealthContract {
 
   @Test

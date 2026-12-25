@@ -1,9 +1,112 @@
 package io.claimbuoy.edi.config;
 
-import io.claimbuoy.platform.reference.ReferenceConfiguration;
+import io.claimbuoy.edi.application.Answering;
+import io.claimbuoy.edi.application.Exchange;
+import io.claimbuoy.edi.application.FileMetrics;
+import io.claimbuoy.edi.application.FileStore;
+import io.claimbuoy.edi.application.Files;
+import io.claimbuoy.edi.application.Intake;
+import io.claimbuoy.edi.application.PartnerStore;
+import io.claimbuoy.edi.application.Partners;
+import io.claimbuoy.edi.application.Polls;
+import io.claimbuoy.edi.application.Processing;
+import io.claimbuoy.edi.application.Sending;
+import io.claimbuoy.platform.audit.Audit;
+import io.claimbuoy.platform.crypto.SealedColumn;
+import io.claimbuoy.platform.messaging.Outbox;
+import io.claimbuoy.platform.reference.PayerReferenceConfiguration;
+import io.micrometer.core.instrument.MeterRegistry;
+import java.time.Clock;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.scheduling.annotation.EnableScheduling;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
+@EnableScheduling
 @Configuration(proxyBeanMethods = false)
-@Import(ReferenceConfiguration.class)
-class EdiConfiguration {}
+@Import(PayerReferenceConfiguration.class)
+class EdiConfiguration {
+
+  @Bean
+  SealedColumn partnerSecret() {
+    return new SealedColumn("partner", "secret_enc");
+  }
+
+  @Bean
+  TransactionTemplate transaction(PlatformTransactionManager transactions) {
+    return new TransactionTemplate(transactions);
+  }
+
+  @Bean
+  FileMetrics fileMetrics(MeterRegistry metrics, Clock clock) {
+    return new FileMetrics(metrics, clock);
+  }
+
+  @Bean
+  Intake intake(
+      FileStore store,
+      Outbox outbox,
+      FileMetrics metrics,
+      TransactionTemplate transaction,
+      Clock clock) {
+    return new Intake(store, outbox, metrics, transaction, clock);
+  }
+
+  @Bean
+  Answering answering(PartnerStore partners, FileStore files, Clock clock) {
+    return new Answering(partners, files, clock);
+  }
+
+  @Bean
+  Processing processing(
+      FileStore store,
+      PartnerStore partners,
+      Answering answering,
+      FileMetrics metrics,
+      TransactionTemplate transaction) {
+    return new Processing(store, partners, answering, metrics, transaction);
+  }
+
+  @Bean
+  Sending sending(
+      FileStore store, Exchange exchange, FileMetrics metrics, TransactionTemplate transaction) {
+    return new Sending(store, exchange, metrics, transaction);
+  }
+
+  @Bean
+  Polls polls(
+      PartnerStore partners,
+      FileStore files,
+      Exchange exchange,
+      Intake intake,
+      Sending sending,
+      Outbox outbox,
+      FileMetrics metrics,
+      TransactionTemplate transaction,
+      Clock clock) {
+    return new Polls(
+        partners, files, exchange, intake, sending, outbox, metrics, transaction, clock);
+  }
+
+  @Bean
+  Partners partners(
+      PartnerStore store,
+      Exchange exchange,
+      Audit audit,
+      TransactionTemplate transaction,
+      Clock clock) {
+    return new Partners(store, exchange, audit, transaction, clock);
+  }
+
+  @Bean
+  Files files(
+      FileStore store,
+      PartnerStore partners,
+      Intake intake,
+      Audit audit,
+      TransactionTemplate transaction) {
+    return new Files(store, partners, intake, audit, transaction);
+  }
+}

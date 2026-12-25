@@ -67,6 +67,188 @@ paths:
         "204":
           description: Given up
         default: { $ref: "#/components/responses/Refused" }
+  /api/edi/v1/partners:
+    get:
+      tags: [Partners]
+      operationId: listPartners
+      summary: Partners, the newest first
+      x-permission: edi.partner.read
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PartnerPage" }
+        default: { $ref: "#/components/responses/Refused" }
+    post:
+      tags: [Partners]
+      operationId: addPartner
+      summary: Add a partner
+      x-permission: edi.partner.write
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewPartner" }
+      responses:
+        "201":
+          description: Added
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Partner" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/edi/v1/partners/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Partners]
+      operationId: getPartner
+      summary: One partner. Its key is never shown again.
+      x-permission: edi.partner.read
+      responses:
+        "200":
+          description: The partner
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Partner" }
+        default: { $ref: "#/components/responses/Refused" }
+    put:
+      tags: [Partners]
+      operationId: changePartner
+      summary: Change a partner. Without a secret the key stays.
+      x-permission: edi.partner.write
+      parameters:
+        - { $ref: "#/components/parameters/IfMatch" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PartnerChange" }
+      responses:
+        "200":
+          description: Changed
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Partner" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/edi/v1/partners/{id}/test:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Partners]
+      operationId: testPartner
+      summary: Ask the partner for its files without taking them
+      x-permission: edi.partner.write
+      x-repeatable: true
+      responses:
+        "200":
+          description: What happened. A partner that does not answer is no error of this call.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PartnerTest" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/edi/v1/files:
+    get:
+      tags: [Files]
+      operationId: listFiles
+      summary: Files of both ways, the newest first
+      x-permission: edi.file.read
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+        - { name: direction, in: query, schema: { $ref: "#/components/schemas/Direction" } }
+        - { name: state, in: query, schema: { $ref: "#/components/schemas/FileState" } }
+        - { name: partnerId, in: query, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FilePage" }
+        default: { $ref: "#/components/responses/Refused" }
+    post:
+      tags: [Files]
+      operationId: uploadFile
+      summary: Hand in a file by hand, as if the partner had offered it
+      x-permission: edi.file.write
+      x-repeatable: true
+      parameters:
+        - { name: partnerId, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: name, in: query, required: true, schema: { type: string, minLength: 1, maxLength: 200, pattern: "^[^\\x00-\\x1f\\x7f]+$" } }
+      requestBody:
+        description: The file as it is, at most 50 MB
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        "200":
+          description: The stored file. A file that is known already comes back as DUPLICATE_FILE.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExchangedFile" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/edi/v1/files/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Files]
+      operationId: getFile
+      summary: One file with what was read from it, at most 500 of each
+      x-permission: edi.file.read
+      responses:
+        "200":
+          description: The file
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FileDetail" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/edi/v1/files/{id}/content:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Files]
+      operationId: readFileContent
+      summary: The bytes of a file. Each call is recorded, and only a person with access to all practices may make it.
+      x-permission: edi.file.read
+      responses:
+        "200":
+          description: The file as it came, always as an attachment
+          content:
+            text/plain:
+              schema: { type: string, format: binary }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/edi/v1/files/{id}/release:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Files]
+      operationId: releaseFile
+      summary: Read a file from quarantine although one check refused it. All other checks run again.
+      x-permission: edi.partner.write
+      x-repeatable: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReleaseReason" }
+      responses:
+        "200":
+          description: Released, its reading begins
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExchangedFile" }
+        default: { $ref: "#/components/responses/Refused" }
 components:
   securitySchemes:
     signIn:
@@ -74,7 +256,27 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: Access token of a person with the audience cb-api
+  headers:
+    ETag:
+      description: Version of this entry, for If-Match
+      schema: { type: string }
   parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Chosen by the caller for one action. The same key and body give the first answer again for 48 hours.
+      schema: { type: string, pattern: "^[!-~]{1,64}$" }
+    IfMatch:
+      name: If-Match
+      in: header
+      description: The ETag of what was read. Without it the answer is 428, with an old one 412.
+      schema: { type: string }
     LetterId:
       name: id
       in: path
@@ -98,6 +300,162 @@ components:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
   schemas:
+    NewPartner:
+      type: object
+      required: [name, payerIds, senderId, receiverId, address, pollSeconds, secret]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60, pattern: '^[^\x00-\x1f\x7f]+$' }
+        payerIds:
+          type: array
+          maxItems: 200
+          items: { type: string, format: uuid }
+        senderId: { type: string, pattern: "^[A-Z0-9]{2,15}$", description: "Our id in the envelope, ISA06 of what we send" }
+        receiverId: { type: string, pattern: "^[A-Z0-9]{2,15}$", description: The id of the partner in the envelope }
+        address: { type: string, minLength: 1, maxLength: 200, description: "Address of our mailbox. Its host must be on the list of the installation.", example: "http://payersim:21414/mailbox/demo" }
+        pollSeconds: { type: integer, format: int32, minimum: 30, maximum: 3600 }
+        secret: { type: string, minLength: 16, maxLength: 200, pattern: "^[!-~]+$", description: The key that signs both ways }
+    PartnerChange:
+      type: object
+      required: [name, payerIds, senderId, receiverId, address, pollSeconds, status]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60, pattern: '^[^\x00-\x1f\x7f]+$' }
+        payerIds:
+          type: array
+          maxItems: 200
+          items: { type: string, format: uuid }
+        senderId: { type: string, pattern: "^[A-Z0-9]{2,15}$", description: "Our id in the envelope, ISA06 of what we send" }
+        receiverId: { type: string, pattern: "^[A-Z0-9]{2,15}$", description: The id of the partner in the envelope }
+        address: { type: string, minLength: 1, maxLength: 200, description: "Address of our mailbox. Its host must be on the list of the installation.", example: "http://payersim:21414/mailbox/demo" }
+        pollSeconds: { type: integer, format: int32, minimum: 30, maximum: 3600 }
+        secret: { type: string, minLength: 16, maxLength: 200, pattern: "^[!-~]+$", description: The key that signs both ways }
+        status: { type: string, enum: [ACTIVE, INACTIVE] }
+    Partner:
+      type: object
+      required: [id, name, payerIds, senderId, receiverId, address, pollSeconds, status, version]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, minLength: 1, maxLength: 60, pattern: '^[^\x00-\x1f\x7f]+$' }
+        payerIds:
+          type: array
+          maxItems: 200
+          items: { type: string, format: uuid }
+        senderId: { type: string, pattern: "^[A-Z0-9]{2,15}$", description: "Our id in the envelope, ISA06 of what we send" }
+        receiverId: { type: string, pattern: "^[A-Z0-9]{2,15}$", description: The id of the partner in the envelope }
+        address: { type: string, minLength: 1, maxLength: 200, description: "Address of our mailbox. Its host must be on the list of the installation.", example: "http://payersim:21414/mailbox/demo" }
+        pollSeconds: { type: integer, format: int32, minimum: 30, maximum: 3600 }
+        status: { type: string, enum: [ACTIVE, INACTIVE] }
+        lastContactAt: { type: string, format: date-time }
+        trouble: { type: string, description: What went wrong since the last contact }
+        version: { type: integer, format: int32, description: "For If-Match, as in the ETag" }
+    PartnerPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Partner" }
+        next: { type: string }
+    PartnerTest:
+      type: object
+      required: [reached, milliseconds]
+      properties:
+        reached: { type: boolean }
+        milliseconds: { type: integer, format: int64 }
+        trouble: { type: string }
+    Direction:
+      type: string
+      enum: [IN, OUT]
+    FileState:
+      type: string
+      enum: [RECEIVED, PROCESSING, PROCESSED, PROCESSED_WITH_ISSUES, QUARANTINED, DUPLICATE_FILE, PREPARED, SENT, UNKNOWN]
+    FileReason:
+      type: string
+      description: The check that put the file into quarantine
+      enum: [CONTROL_NUMBER_REUSED, UNREADABLE, WRONG_PARTNER, TOO_LARGE, TOO_MANY_PARTS, PROCESSING_FAILED, REFUSED_BY_PARTNER]
+    ExchangedFile:
+      type: object
+      required: [id, partnerId, partnerName, direction, name, sha256, bytes, state, waived, issueCount, receivedAt]
+      properties:
+        id: { type: string, format: uuid }
+        partnerId: { type: string, format: uuid }
+        partnerName: { type: string }
+        direction: { $ref: "#/components/schemas/Direction" }
+        name: { type: string, description: The name that the partner gave. It is only text. }
+        sha256: { type: string }
+        bytes: { type: integer, format: int64 }
+        state: { $ref: "#/components/schemas/FileState" }
+        reason: { $ref: "#/components/schemas/FileReason" }
+        waived:
+          type: array
+          description: The checks that a person decided to skip for this file
+          items: { $ref: "#/components/schemas/FileReason" }
+        issueCount: { type: integer, format: int32 }
+        duplicateOf: { type: string, format: uuid }
+        receivedAt: { type: string, format: date-time }
+        confirmedAt: { type: string, format: date-time }
+        processedAt: { type: string, format: date-time }
+    FilePage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ExchangedFile" }
+        next: { type: string }
+    FileDetail:
+      type: object
+      required: [file, envelopes, transactions, answers]
+      properties:
+        file: { $ref: "#/components/schemas/ExchangedFile" }
+        envelopes:
+          type: array
+          items: { $ref: "#/components/schemas/EnvelopeEntry" }
+        transactions:
+          type: array
+          items: { $ref: "#/components/schemas/TransactionEntry" }
+        answers:
+          type: array
+          items: { $ref: "#/components/schemas/AnswerEntry" }
+    EnvelopeEntry:
+      type: object
+      required: [id, senderId, receiverId, controlNumber, day, accepted]
+      properties:
+        id: { type: string, format: uuid }
+        senderId: { type: string }
+        receiverId: { type: string }
+        controlNumber: { type: integer, format: int32 }
+        day: { type: string, format: date }
+        accepted: { type: boolean }
+    TransactionEntry:
+      type: object
+      required: [envelopeId, groupControl, setControl, type, state, issues]
+      properties:
+        envelopeId: { type: string, format: uuid }
+        groupControl: { type: integer, format: int32 }
+        setControl: { type: string }
+        type: { type: string }
+        state: { type: string, enum: [ACCEPTED, REJECTED, WRITTEN] }
+        issues:
+          type: array
+          items: { type: string }
+    AnswerEntry:
+      type: object
+      description: What the partner says about something that we sent
+      required: [kind, aboutControlNumber, matched, code, issues]
+      properties:
+        kind: { type: string, enum: [TA1, "999", 277CA] }
+        aboutControlNumber: { type: integer, format: int32 }
+        aboutSetControl: { type: string }
+        matched: { type: boolean, description: Whether we sent what the answer is about }
+        code: { type: string }
+        issues:
+          type: array
+          items: { type: string }
+    ReleaseReason:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 10, maxLength: 500, pattern: '^[^\x00-\x1f\x7f]+$' }
     DeadLetterState:
       type: string
       enum: [PARKED, REPLAYED, DISCARDED]

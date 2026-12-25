@@ -142,6 +142,24 @@ class RabbitRetryIT extends MessagingTest {
     assertThat(effects.tries(foreign)).isEmpty();
   }
 
+  @Test
+  void aRefusedJobIsKeptAlsoWhenItCameWithALimitInTime() {
+    relays.stop();
+    UUID job = enqueue(List.of(job(0))).getFirst();
+
+    rabbit.send(
+        Topology.WORK,
+        WORK,
+        MessageBuilder.withBody(bodyOf(job).getBytes(UTF_8))
+            .setMessageId(job.toString())
+            .setExpiration("1000")
+            .build());
+    awaitLetter(job);
+    pause(Duration.ofSeconds(2));
+
+    assertThat(letterOf(job)).isPresent();
+  }
+
   private static Message job(int failures) {
     return Effects.message(WORK, UUID.randomUUID(), 1, failures);
   }

@@ -44,11 +44,9 @@ public final class X12Reader {
         session.on(reader);
       }
     } catch (EDIStreamException e) {
-      if (e.getCause() instanceof IOException cause) {
-        throw cause;
-      }
       session.broken = true;
     }
+    guard.rethrow();
     if (guard.violation() != null) {
       handler.on(guard.violation());
     }

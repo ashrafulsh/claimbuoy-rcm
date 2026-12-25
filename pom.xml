@@ -77,6 +77,11 @@
       </dependency>
       <dependency>
         <groupId>io.claimbuoy</groupId>
+        <artifactId>x12</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.claimbuoy</groupId>
         <artifactId>platform</artifactId>
         <version>${project.version}</version>
       </dependency>

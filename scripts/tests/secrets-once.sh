@@ -39,7 +39,7 @@ done
 echo "PASS each service has its own master key and each reader its own key pair"
 
 [ "$(stat -c %a "$CLAIMBUOY_SECRETS_DIR")" = 700 ] || { echo "FAIL the folder is open to others"; exit 1; }
-[ -z "$(find "$CLAIMBUOY_SECRETS_DIR" -name '*payersim*' ! -name 'postgres_*')" ] || { echo "FAIL payersim has a login beyond its database"; exit 1; }
+[ -z "$(find "$CLAIMBUOY_SECRETS_DIR" -name '*payersim*' ! -name 'postgres_*' ! -name payersim_mailbox_key)" ] || { echo "FAIL payersim has a login beyond its database and mailbox key"; exit 1; }
 python3 - "$CLAIMBUOY_SECRETS_DIR" <<'PYTHON'
 import base64
 import hashlib

@@ -139,6 +139,28 @@ export const routes: RouteObject[] = [
               { path: '/setup/fee-schedules/new', lazy: async () => ({ Component: (await import('./setup/NewFeeSchedulePage')).NewFeeSchedulePage }) },
             ],
           },
+          {
+            element: <OnlyWith permission="edi.file.read" />,
+            children: [
+              { path: '/edi/files', lazy: async () => ({ Component: (await import('./edi/FilesPage')).FilesPage }) },
+              { path: '/edi/files/:id', lazy: async () => ({ Component: (await import('./edi/FilePage')).FilePage }) },
+            ],
+          },
+          {
+            element: <OnlyWith permission="edi.file.write" />,
+            children: [{ path: '/edi/files/new', lazy: async () => ({ Component: (await import('./edi/NewFilePage')).NewFilePage }) }],
+          },
+          {
+            element: <OnlyWith permission="edi.partner.read" />,
+            children: [
+              { path: '/setup/partners', lazy: async () => ({ Component: (await import('./edi/PartnersPage')).PartnersPage }) },
+              { path: '/setup/partners/:id', lazy: async () => ({ Component: (await import('./edi/PartnerPage')).PartnerPage }) },
+            ],
+          },
+          {
+            element: <OnlyWith permission="edi.partner.write" />,
+            children: [{ path: '/setup/partners/new', lazy: async () => ({ Component: (await import('./edi/NewPartnerPage')).NewPartnerPage }) }],
+          },
           { path: '*', element: <PageNotFound /> },
         ],
       },

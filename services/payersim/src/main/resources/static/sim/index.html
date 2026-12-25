@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Partner simulator</title>
+    <link rel="stylesheet" href="/sim/sim.css">
+    <script src="/sim/sim.js" type="module"></script>
+  </head>
+  <body>
+    <header>
+      <h1>Partner simulator</h1>
+      <p>Plays the clearinghouse on this computer. All data is invented.</p>
+    </header>
+    <main>
+      <form id="open">
+        <label for="partner">Mailbox</label>
+        <input id="partner" name="partner" value="demo" pattern="[a-z0-9\-]{1,40}" maxlength="40" required aria-describedby="partner-form">
+        <button>Open</button>
+        <small id="partner-form">Small letters, digits and dashes</small>
+      </form>
+      <p id="said" role="status"></p>
+      <div id="mailbox" hidden>
+        <section aria-labelledby="set-up">
+          <h2 id="set-up">For the partner form of ClaimBuoy</h2>
+          <dl>
+            <dt>Address</dt><dd id="address"></dd>
+            <dt>Our id</dt><dd id="sender"></dd>
+            <dt>Id of the partner</dt><dd id="receiver"></dd>
+            <dt>Key</dt><dd id="secret"></dd>
+          </dl>
+        </section>
+        <section aria-labelledby="send">
+          <h2 id="send">Send to ClaimBuoy</h2>
+          <div class="buttons">
+            <button type="button" data-sample="SYNTAX_ANSWER">Send sample 999</button>
+            <button type="button" data-do="again">Send the same again</button>
+            <button type="button" data-sample="ASKS_FOR_ANSWER">Send one that asks for a TA1</button>
+            <button type="button" data-sample="REUSED_NUMBER">Use a control number twice</button>
+            <button type="button" data-sample="BROKEN">Send a broken file</button>
+          </div>
+        </section>
+        <section aria-labelledby="time">
+          <h2 id="time">Answers</h2>
+          <p><span id="waiting">0</span> wait for their time.</p>
+          <div class="buttons">
+            <button type="button" data-do="advance">Advance</button>
+          </div>
+          <label class="switch"><input type="checkbox" id="rejects"> Refuse every envelope with a TA1</label>
+        </section>
+        <section aria-labelledby="moved">
+          <h2 id="moved">Last files</h2>
+          <div class="scroll" role="region" aria-labelledby="moved" tabindex="0">
+            <table>
+              <thead><tr><th scope="col">Way</th><th scope="col">Name</th><th scope="col" class="number">Bytes</th><th scope="col">Time</th><th scope="col">Taken</th></tr></thead>
+              <tbody id="files"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+      <section aria-labelledby="scenarios">
+        <h2 id="scenarios">What the payer does</h2>
+        <p>The last two digits of the member id choose the behaviour. Any other ending is paid per contract.</p>
+        <div class="scroll" role="region" aria-labelledby="scenarios" tabindex="0">
+          <table>
+            <thead><tr><th scope="col">Ending</th><th scope="col">Behaviour</th></tr></thead>
+            <tbody id="table"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

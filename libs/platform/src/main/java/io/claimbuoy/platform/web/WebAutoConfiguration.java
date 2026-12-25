@@ -9,6 +9,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication.Type;
 import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer;
@@ -20,6 +21,7 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.format.FormatterRegistry;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter;
 import tools.jackson.databind.cfg.CoercionAction;
@@ -28,7 +30,7 @@ import tools.jackson.databind.type.LogicalType;
 
 @AutoConfiguration
 @ConditionalOnWebApplication(type = Type.SERVLET)
-@Import(Problems.class)
+@Import({Problems.class, EmptyIds.class})
 class WebAutoConfiguration {
 
   @Bean
@@ -79,6 +81,20 @@ class WebAutoConfiguration {
         registry.addConverter(String.class, LocalDate.class, LocalDate::parse);
       }
     };
+  }
+
+  @Bean
+  @ConditionalOnProperty("claimbuoy.grants.billing")
+  GrantsSource remoteGrants(
+      RestClient.Builder clients,
+      @Value("${spring.application.name}") String service,
+      @Value("${claimbuoy.grants.billing}") String billing,
+      @Value("${claimbuoy.grants.realm}") String realm,
+      @Value("${claimbuoy.grants.secret}") String secret,
+      Clock clock) {
+    return new RemoteGrants(
+        clients.clone().baseUrl(billing).build(),
+        new ServiceToken(clients, realm, "claimbuoy-" + service, secret, clock));
   }
 
   @Configuration(proxyBeanMethods = false)

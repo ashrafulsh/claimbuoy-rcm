@@ -255,6 +255,16 @@ body {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+.cb-raw {
+  max-height: 480px;
+  overflow: auto;
+  margin: var(--cb-space-4) 0 0;
+  padding: var(--cb-space-3) var(--cb-space-4);
+  border: 1px solid var(--cb-line);
+  background: var(--cb-surface);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
 .cb-list {
   outline: none;
   scroll-margin-top: calc(var(--cb-header) + var(--cb-space-4));
@@ -374,6 +384,9 @@ body {
   grid-template-columns: max-content 1fr;
   gap: var(--cb-space-2) var(--cb-space-5);
   margin: 0 0 var(--cb-space-5);
+}
+section + .cb-facts {
+  margin-top: var(--cb-space-5);
 }
 .cb-facts dt {
   color: var(--cb-muted);

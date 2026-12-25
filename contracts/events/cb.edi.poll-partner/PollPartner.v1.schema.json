@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PollPartner",
+  "description": "Ask a partner for new files and send it what waits.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["partnerId"],
+  "properties": {
+    "partnerId": { "type": "string", "format": "uuid" }
+  }
+}

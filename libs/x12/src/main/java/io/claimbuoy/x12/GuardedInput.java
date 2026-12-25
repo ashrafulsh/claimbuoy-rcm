@@ -34,10 +34,20 @@ final class GuardedInput extends InputStream {
   private long total;
   private int interchanges;
   private Issue violation;
+  private Exception failure;
   private boolean ended;
 
   GuardedInput(InputStream source) {
     this.source = source;
+  }
+
+  void rethrow() throws IOException {
+    if (failure instanceof IOException broken) {
+      throw broken;
+    }
+    if (failure != null) {
+      throw (RuntimeException) failure;
+    }
   }
 
   Issue violation() {
@@ -186,10 +196,19 @@ final class GuardedInput extends InputStream {
     return value > ' ' && value < 127 && !Character.isLetterOrDigit(value);
   }
 
+  private int more() throws IOException {
+    try {
+      return source.read(buffer);
+    } catch (IOException | RuntimeException broken) {
+      failure = broken;
+      throw broken;
+    }
+  }
+
   private int take() throws IOException {
     if (bufferAt == bufferEnd) {
       bufferAt = 0;
-      bufferEnd = Math.max(source.read(buffer), 0);
+      bufferEnd = Math.max(more(), 0);
       if (bufferEnd == 0) {
         return -1;
       }

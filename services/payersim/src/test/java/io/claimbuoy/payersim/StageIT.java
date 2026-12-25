@@ -1,0 +1,133 @@
+package io.claimbuoy.payersim;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.jayway.jsonpath.JsonPath;
+import java.net.http.HttpRequest.BodyPublishers;
+import java.net.http.HttpResponse;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.TestPropertySource;
+
+@SpringBootTest(webEnvironment = WebEnvironment.DEFINED_PORT)
+@ContextConfiguration(initializers = PayersimServices.class)
+@TestPropertySource(properties = "server.port=22481")
+class StageIT {
+
+  @LocalServerPort private int port;
+
+  private Mail mail;
+
+  @BeforeEach
+  void anotherMailbox() {
+    mail = new Mail(port, "p" + UUID.randomUUID().toString().substring(0, 20));
+  }
+
+  @Test
+  void anAnswerComesWhenItsTimeIsAdvanced() {
+    mail.put("a.837", Mail.claims(7, "0001"));
+    assertThat(offered()).isEmpty();
+    assertThat(JsonPath.<Integer>read(mail.admin("open", "{}").body(), "$.waitingAnswers"))
+        .isEqualTo(1);
+
+    HttpResponse<String> advanced = mail.admin("advance", "{}");
+
+    assertThat(advanced.body()).isEqualTo("{\"answers\":1}");
+    assertThat(mail.admin("advance", "{}").body()).isEqualTo("{\"answers\":0}");
+    Map<String, Object> answer = offered().getFirst();
+    String content = mail.get("/out/" + answer.get("id")).body();
+    assertThat(content).contains("AK1*HC*3*", "AK2*837*0001*", "IK5*A~");
+    assertThat(mail.post("/out/" + answer.get("id") + "/confirm").statusCode()).isEqualTo(204);
+    assertThat(mail.post("/out/" + answer.get("id") + "/confirm").statusCode()).isEqualTo(204);
+    assertThat(offered()).isEmpty();
+  }
+
+  @Test
+  void aSwitchRefusesEveryEnvelope() {
+    mail.admin("envelopes", "{\"rejects\": true}");
+    mail.put("a.837", Mail.claims(7, "0001"));
+    mail.admin("advance", "{}");
+
+    String content = mail.get("/out/" + offered().getFirst().get("id")).body();
+    assertThat(content).contains("TA1*000000007*261225*1015*R*006~").doesNotContain("GS*");
+  }
+
+  @Test
+  void anAnswerIsNotAnswered() {
+    mail.admin("samples", "{\"sample\": \"SYNTAX_ANSWER\"}");
+    String answer = mail.get("/out/" + offered().getFirst().get("id")).body();
+
+    assertThat(mail.put("b.txt", answer.getBytes()).statusCode()).isEqualTo(201);
+
+    assertThat(mail.admin("advance", "{}").body()).isEqualTo("{\"answers\":0}");
+  }
+
+  @Test
+  void theSameFileIsOfferedAgain() {
+    assertThat(mail.admin("again", "{}").statusCode()).isEqualTo(409);
+    mail.admin("samples", "{\"sample\": \"SYNTAX_ANSWER\"}");
+
+    mail.admin("again", "{}");
+
+    assertThat(offered())
+        .hasSize(2)
+        .extracting(file -> file.get("sha256"))
+        .containsOnly(offered().getFirst().get("sha256"));
+  }
+
+  @Test
+  void samplesMisbehaveAsTheySay() {
+    mail.admin("samples", "{\"sample\": \"REUSED_NUMBER\"}");
+    mail.admin("samples", "{\"sample\": \"BROKEN\"}");
+    mail.admin("samples", "{\"sample\": \"ASKS_FOR_ANSWER\"}");
+
+    List<String> files =
+        offered().stream().map(file -> mail.get("/out/" + file.get("id")).body()).toList();
+    assertThat(files).hasSize(4);
+    assertThat(files.get(0).substring(90, 99)).isEqualTo(files.get(1).substring(90, 99));
+    assertThat(files.get(0)).isNotEqualTo(files.get(1));
+    assertThat(files.get(2)).doesNotContain("IEA");
+    assertThat(files.get(3).charAt(100)).isEqualTo('1');
+    assertThat(files.get(3)).contains("IEA");
+    assertThat(mail.admin("samples", "{}").statusCode()).isEqualTo(422);
+  }
+
+  @Test
+  void anotherPageCannotPressTheButtons() {
+    String path = "/sim/admin/" + mail.partner() + "/again";
+
+    assertThat(
+            Mail.plain(
+                    mail.request(path)
+                        .header("Origin", "http://evil.example")
+                        .POST(BodyPublishers.noBody()))
+                .statusCode())
+        .isEqualTo(403);
+    String hidden = path.replace("/sim/", "/%73im/");
+    assertThat(
+            Mail.plain(
+                    mail.request(hidden)
+                        .header("Origin", "http://evil.example")
+                        .POST(BodyPublishers.noBody()))
+                .statusCode())
+        .isEqualTo(403);
+    assertThat(Mail.plain(new Mail(port, "x").request("/sim").GET()).body())
+        .contains("Partner simulator");
+    HttpResponse<String> byName =
+        Mail.plain(
+            java.net.http.HttpRequest.newBuilder(
+                java.net.URI.create("http://localhost:" + port + "/sim")));
+    assertThat(byName.statusCode()).isEqualTo(403);
+  }
+
+  private List<Map<String, Object>> offered() {
+    return JsonPath.read(mail.get("/out").body(), "$.files");
+  }
+}

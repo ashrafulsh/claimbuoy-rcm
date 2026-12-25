@@ -4,6 +4,10 @@ export const AREAS = [
     pages: [{ to: '/patients', label: 'Patients', permission: 'patient.read' }],
   },
   {
+    label: 'Partner exchange',
+    pages: [{ to: '/edi/files', label: 'Files', permission: 'edi.file.read' }],
+  },
+  {
     label: 'Setup',
     pages: [
       { to: '/setup/providers', label: 'Providers', permission: 'reference.read' },
@@ -12,6 +16,7 @@ export const AREAS = [
       { to: '/setup/fee-schedules', label: 'Fee schedules', permission: 'feeschedule.read' },
       { to: '/setup/codes', label: 'Code lists', permission: 'reference.read' },
       { to: '/setup/adjustment-roles', label: 'Adjustment reasons', permission: 'reference.read' },
+      { to: '/setup/partners', label: 'Partners', permission: 'edi.partner.read' },
     ],
   },
   {
