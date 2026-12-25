@@ -22,6 +22,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - One trace from the browser over the brokers to the last reader. Logs and traces show only fields on a list, with e-mail addresses, member ids and tax ids masked.
 - Audit trail: every write, denied request, sign-in and sign-out leaves an entry in a chain of hashes, written in the same transaction. Copies and daily anchors outside the databases show when a chain was changed or cut. `scripts/audit-verify.sh` checks all chains. [Audit trail and keys](docs/security/keys.md)
 - Keys for each company and service, sealed columns, search in sealed values by exact match, sealed names in events, and a new version of a key without a stop.
+- Providers with a checked NPI, payers, and payer rules with dates: how long a claim may take, how corrections, authorizations and appeals go. A claim uses the rule of its date of service.
+- Tax id of a practice, sealed in the database and masked on the screen. Showing all digits leaves an entry in the audit trail.
+- Code lists that a company loads itself after it confirmed the licence. Every row is checked, and one switch puts a list in use from its first day on. [Code lists](docs/licensing/code-sets.md), [ADR-011](docs/adr/011-code-lists-of-the-customer.md)
+- The meaning of each adjustment reason, for every payer or for one.
+- Demo payers, providers and invented codes, and a test that refuses codes that look real.
 - Three dashboards and six alerts in Grafana, each alert with a runbook.
 - `scripts/kafka.sh` and `scripts/rabbit.sh` to look into the brokers; the rights of every service on them come from `contracts/messages.yaml`.
 - Schemas of all events and a check that refuses a change that a reader could not follow.
