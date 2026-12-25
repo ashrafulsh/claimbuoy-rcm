@@ -39,7 +39,7 @@ final class Relay implements Runnable {
       """
       with waiting as materialized (
         select seq, id, tenant_id, destination, msg_key, headers->>'traceparent' as traceparent,
-               payload::text as body
+               coalesce((headers->>'priority')::int, 0) as priority, payload::text as body
           from outbox o
          where channel = ? and sent_at is null and failed_reason is null
            and destination <> all(?)
@@ -52,7 +52,7 @@ final class Relay implements Runnable {
          limit ?),
       measured as (
         select *, sum(octet_length(body)) over (order by seq) as bytes from waiting)
-      select seq, id, tenant_id, destination, msg_key, traceparent, body, bytes >= ?
+      select seq, id, tenant_id, destination, msg_key, traceparent, priority, body, bytes >= ?
         from measured
        where bytes - octet_length(body) < ?
        order by seq
@@ -154,8 +154,9 @@ final class Relay implements Runnable {
                   row.getString(4),
                   row.getString(5),
                   row.getString(6),
-                  row.getString(7)));
-          enough = row.getBoolean(8);
+                  row.getInt(7),
+                  row.getString(8)));
+          enough = row.getBoolean(9);
         }
       }
     }

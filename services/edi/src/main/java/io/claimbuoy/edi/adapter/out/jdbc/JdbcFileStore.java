@@ -10,6 +10,8 @@ import io.claimbuoy.edi.domain.Reading;
 import io.claimbuoy.platform.crypto.FileCipher;
 import io.claimbuoy.platform.messaging.Leases;
 import io.claimbuoy.platform.tenancy.TenantContext;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -503,9 +505,9 @@ class JdbcFileStore implements FileStore {
       String kind, int number, String set, String type, String code, List<String> issues) {}
 
   @Override
-  public void prepare(List<Outgoing> files) {
+  public List<UUID> prepare(List<Outgoing> files) {
     if (files.isEmpty()) {
-      return;
+      return List.of();
     }
     List<UUID> ids = files.stream().map(file -> FileId.at(file.writtenAt())).toList();
     database
@@ -553,6 +555,66 @@ class JdbcFileStore implements FileStore {
       throw new IllegalStateException("a control number was used twice on one day");
     }
     insertSets(sets);
+    return ids;
+  }
+
+  @Override
+  public void answered(UUID question) {
+    database
+        .sql("update raw_file set state = 'SENT', processed_at = now() where id = :id")
+        .param("id", question)
+        .update();
+  }
+
+  @Override
+  public UUID keepAnswer(UUID partner, byte[] content, Reading reading, Reason trouble) {
+    UUID id = UUID.randomUUID();
+    byte[] hash = sha256(content);
+    int number =
+        reading.interchanges().stream()
+            .mapToInt(Reading.Interchange::controlNumber)
+            .findFirst()
+            .orElse(0);
+    State state =
+        trouble != null
+            ? State.QUARANTINED
+            : reading.issues() > 0 ? State.PROCESSED_WITH_ISSUES : State.PROCESSED;
+    Optional<UUID> taken =
+        insert(
+            new Arrived(id, partner, null, "271-%09d.txt".formatted(number), hash, content.length),
+            state,
+            trouble);
+    if (taken.isEmpty()) {
+      return database
+          .sql(
+              """
+              select id from raw_file
+               where partner_id = :partner and direction = 'IN' and sha256 = :hash
+                 and state <> 'DUPLICATE_FILE'
+              """)
+          .param("partner", partner)
+          .param("hash", hash)
+          .query(UUID.class)
+          .single();
+    }
+    chunk(id, 0, content);
+    if (trouble == null) {
+      keep(find(id).orElseThrow(), reading);
+      database
+          .sql("update raw_file set issue_count = :issues, processed_at = now() where id = :id")
+          .param("issues", reading.issues())
+          .param("id", id)
+          .update();
+    }
+    return id;
+  }
+
+  private static byte[] sha256(byte[] content) {
+    try {
+      return MessageDigest.getInstance("SHA-256").digest(content);
+    } catch (NoSuchAlgorithmException impossible) {
+      throw new IllegalStateException(impossible);
+    }
   }
 
   private byte[][] sealed(List<UUID> ids, List<Outgoing> files) {
@@ -571,6 +633,7 @@ class JdbcFileStore implements FileStore {
             select id from raw_file
              where partner_id = :partner and direction = 'OUT' and state in ('PREPARED', 'UNKNOWN')
                and (lease_until is null or lease_until < now())
+               and not exists (select from inquiry where request_file_id = raw_file.id)
              order by id limit 20
             """)
         .param("partner", partner)

@@ -13,6 +13,7 @@ All paths start with the address of the mailbox, for example `http://payersim:21
 | `GET /out` | Lists the files that wait for us. |
 | `GET /out/{id}` | Reads one of them. |
 | `POST /out/{id}/confirm` | Says that we have stored it. The partner then stops offering it. |
+| `POST /realtime` | Asks one question, for example a 270, as `application/edi-x12`. The answer is in the response. |
 
 ## A file can be sent again without harm
 
@@ -28,6 +29,10 @@ The partner knows a file by its sender, its control number (`ISA13`) and the SHA
 | `RECEIVED` | The partner has it. The receipt holds the SHA-256. | Compares it with its own file, then marks it as sent. |
 | `RECEIVING` | A body for this mailbox is still arriving. | Waits and asks again. |
 | `NOT_RECEIVED` | The partner has nothing with this number. | Sends the same stored bytes again. |
+
+## A question that is answered at once
+
+The answer has to be complete within 20 seconds. A partner that is slower gets the same stored bytes again from the queue, up to four times. Asking twice changes nothing at the partner. ClaimBuoy finds the answer to a question by the number in `TRN02`, never by a name, and keeps every answer as a file.
 
 ## Signature
 

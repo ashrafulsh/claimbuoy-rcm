@@ -26,6 +26,8 @@ public final class Outbox {
        order by place
       """;
 
+  static final String PRIORITY = "priority";
+
   private final JdbcTemplate database;
   private final Catalogue catalogue;
   private final String service;
@@ -80,6 +82,9 @@ public final class Outbox {
       ObjectNode headers = row.putObject("headers");
       if (trace != null) {
         headers.put(Traces.HEADER, trace);
+      }
+      if (message.priority() > 0) {
+        headers.put(PRIORITY, message.priority());
       }
       row.set("payload", Event.JSON.valueToTree(event));
     }

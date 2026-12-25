@@ -174,10 +174,12 @@ public sealed interface X12Event
 
   record Benefit(
       String kind,
+      String covered,
       List<String> serviceTypes,
       String period,
       Long cents,
       BigDecimal share,
+      String inNetwork,
       String procedure,
       List<Period> periods,
       List<String> messages) {

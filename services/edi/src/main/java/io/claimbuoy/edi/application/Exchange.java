@@ -64,6 +64,8 @@ public interface Exchange {
 
   Receipt standing(Line line, int controlNumber);
 
+  byte[] ask(Line line, byte[] question);
+
   static Line line(Partner partner, String secret) {
     return new Line(partner.id(), partner.details().address(), secret);
   }

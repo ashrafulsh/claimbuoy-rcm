@@ -85,6 +85,10 @@ All other codes in the repository, such as reasons of adjustments, claim status,
 | EB01 | `A`, `B`, `C` | share of the patient, amount for each visit, deductible | HETS | 42, 45 |
 | EB01 | `G` | most that the patient pays | OH-271 | 29 |
 | EB06 | `29` | what is left of an amount | HETS | 42 |
+| EB02 | `IND` | for one person, not for a family | OH-271 | 29 |
+| EB12 | `N` | outside of the network of the payer | OH-271 | 30 |
 | AAA01, AAA03 | `N`, `Y` | the question is refused, with a reason | OH-271 | 28 |
+| AAA03 | `75` | the insured person is not known | OH-271 | 28 |
+| AAA03 | `67` | the patient is not known | IN-271 | 40 |
 
-`HI-271` is the eligibility guide of Hawaii Medicaid (https://medquest.hawaii.gov/content/dam/formsanddocuments/resources/Provider-Resources/HI_270_271_v01_20110914.pdf, copy of web.archive.org), `OH-271` the one of Ohio Medicaid, version 1.11 (https://dam.assets.ohio.gov/image/upload/medicaid.ohio.gov/Providers/MITS/HIPAA%205010%20Implementation/CompanionGuide/Ohio270-271.pdf).
+`HI-271` is the eligibility guide of Hawaii Medicaid (https://medquest.hawaii.gov/content/dam/formsanddocuments/resources/Provider-Resources/HI_270_271_v01_20110914.pdf, copy of web.archive.org), `IN-271` the one of the Indiana health department (https://www.in.gov/health/cshcs/files/ISDH_Companion_Guide_270-271V1_2.pdf), `OH-271` the one of Ohio Medicaid, version 1.11 (https://dam.assets.ohio.gov/image/upload/medicaid.ohio.gov/Providers/MITS/HIPAA%205010%20Implementation/CompanionGuide/Ohio270-271.pdf).

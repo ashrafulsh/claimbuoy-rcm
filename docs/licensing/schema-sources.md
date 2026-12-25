@@ -17,7 +17,7 @@ How to read a row: `05-2 1-2` is the second part of the fifth element, one to tw
 
 An element the product does not use, and for which no length was looked up, has the type `UNUSED` in the schema and no entry here. The free text of a payer has the type `UNMEASURED`: no public document that we found prints its length, so the schema takes whatever the limit of the reader allows.
 
-A row with two keys names a page in each document, in the order of the keys. Nevada prints the length of `EB08` and the shorter form of `EQ01`.
+A row with two keys names a page in each document, in the order of the keys. Nevada prints the length of `EB08` and the shorter form of `EQ01`. No page prints a length for `EB12`, which has one letter in the examples, so it has the wide type of unused positions.
 
 The question and the answer about eligibility (`270`, `271`) have no second opinion of imsweb: version 1.17 has no map of them for 005010.
 

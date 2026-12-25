@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EligibilityAnswered",
+  "description": "What the payer said about one coverage on one day, or that no answer can be had. It holds amounts and codes, never a name, a member id or a text of the payer.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["checkId", "state", "otherMember", "texts", "refusals", "benefits"],
+  "properties": {
+    "checkId": { "type": "string", "format": "uuid" },
+    "state": { "enum": ["ACTIVE", "INACTIVE", "NOT_FOUND", "REJECTED", "UNCLEAR", "FAILED"] },
+    "trouble": { "enum": ["NO_ANSWER", "NO_PARTNER", "NOT_WRITABLE"], "description": "Only with FAILED" },
+    "copayCents": { "type": "integer", "minimum": 0 },
+    "coinsurance": { "type": "number", "minimum": 0, "maximum": 1 },
+    "deductibleTotalCents": { "type": "integer", "minimum": 0 },
+    "deductibleLeftCents": { "type": "integer", "minimum": 0 },
+    "endedOn": { "type": "string", "format": "date", "description": "Last day of the coverage, when the payer names it" },
+    "otherMember": { "type": "boolean", "description": "The payer knows the person under another member id" },
+    "texts": { "type": "boolean", "description": "The payer wrote a text that edi holds" },
+    "refusals": { "type": "array", "maxItems": 50, "items": { "type": "string" } },
+    "benefits": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "covered", "serviceTypes", "period", "inNetwork", "procedure"],
+        "properties": {
+          "kind": { "type": "string" },
+          "covered": { "type": "string" },
+          "serviceTypes": { "type": "array", "items": { "type": "string" } },
+          "period": { "type": "string" },
+          "cents": { "type": "integer" },
+          "share": { "type": "number" },
+          "inNetwork": { "type": "string" },
+          "procedure": { "type": "string" }
+        }
+      }
+    }
+  }
+}

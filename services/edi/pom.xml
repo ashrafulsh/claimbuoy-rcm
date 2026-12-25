@@ -55,6 +55,10 @@
       <artifactId>spring-boot-starter-restclient</artifactId>
     </dependency>
     <dependency>
+      <groupId>io.github.resilience4j</groupId>
+      <artifactId>resilience4j-circuitbreaker</artifactId>
+    </dependency>
+    <dependency>
       <groupId>io.claimbuoy</groupId>
       <artifactId>testkit</artifactId>
       <scope>test</scope>

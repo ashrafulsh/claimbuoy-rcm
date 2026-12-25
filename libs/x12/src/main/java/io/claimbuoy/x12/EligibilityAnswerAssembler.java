@@ -70,10 +70,12 @@ final class EligibilityAnswerAssembler implements Assembler {
       benefits.add(
           new Benefit(
               benefit.text(1),
+              benefit.text(2),
               benefit.all(3),
               benefit.text(6),
               benefit.text(7).isEmpty() ? null : benefit.cents(7),
               benefit.share(8),
+              benefit.text(12),
               benefit.text(13, 2),
               benefitPeriods,
               messages));

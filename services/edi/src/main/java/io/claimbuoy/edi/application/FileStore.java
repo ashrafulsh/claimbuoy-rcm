@@ -96,7 +96,11 @@ public interface FileStore {
 
   boolean keep(RawFile file, Reading reading);
 
-  void prepare(List<Outgoing> files);
+  List<UUID> prepare(List<Outgoing> files);
+
+  void answered(UUID question);
+
+  UUID keepAnswer(UUID partner, byte[] content, Reading reading, RawFile.Reason trouble);
 
   List<UUID> waiting(UUID partner);
 

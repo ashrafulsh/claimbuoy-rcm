@@ -5,11 +5,15 @@ import io.claimbuoy.edi.application.Exchange;
 import io.claimbuoy.edi.application.FileMetrics;
 import io.claimbuoy.edi.application.FileStore;
 import io.claimbuoy.edi.application.Files;
+import io.claimbuoy.edi.application.Inquiries;
+import io.claimbuoy.edi.application.InquiryEvents;
+import io.claimbuoy.edi.application.InquiryStore;
 import io.claimbuoy.edi.application.Intake;
 import io.claimbuoy.edi.application.PartnerStore;
 import io.claimbuoy.edi.application.Partners;
 import io.claimbuoy.edi.application.Polls;
 import io.claimbuoy.edi.application.Processing;
+import io.claimbuoy.edi.application.Questions;
 import io.claimbuoy.edi.application.Sending;
 import io.claimbuoy.platform.audit.Audit;
 import io.claimbuoy.platform.crypto.SealedColumn;
@@ -98,6 +102,19 @@ class EdiConfiguration {
       TransactionTemplate transaction,
       Clock clock) {
     return new Partners(store, exchange, audit, transaction, clock);
+  }
+
+  @Bean
+  Inquiries inquiries(
+      InquiryStore store,
+      PartnerStore partners,
+      FileStore files,
+      Exchange exchange,
+      Questions questions,
+      InquiryEvents events,
+      TransactionTemplate transaction,
+      Clock clock) {
+    return new Inquiries(store, partners, files, exchange, questions, events, transaction, clock);
   }
 
   @Bean

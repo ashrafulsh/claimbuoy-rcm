@@ -98,7 +98,7 @@ class EligibilityTest {
             "EB*C**ZA***29*100",
             "EB*B**ZA****20",
             "EB*A**ZA*****.2",
-            "EB*QQ**ZA**ZZPLAN",
+            "EB*QQ*IND*ZA**ZZPLAN*******N",
             "DTP*292*D8*20260301",
             "MSG*ZZ CALL THE PLAN");
 
@@ -119,10 +119,12 @@ class EligibilityTest {
                     benefit("A", List.of("ZA"), "", null, new BigDecimal(".2")),
                     new Benefit(
                         "QQ",
+                        "IND",
                         List.of("ZA"),
                         "",
                         null,
                         null,
+                        "N",
                         "",
                         List.of(
                             new Period("292", LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 1))),
@@ -196,7 +198,7 @@ class EligibilityTest {
 
   private static Benefit benefit(
       String kind, List<String> types, String period, Long cents, BigDecimal share) {
-    return new Benefit(kind, types, period, cents, share, "", List.of(), List.of());
+    return new Benefit(kind, "", types, period, cents, share, "", "", List.of(), List.of());
   }
 
   private static List<X12Event> answer(String... rest) {

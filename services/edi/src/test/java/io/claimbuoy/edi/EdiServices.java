@@ -22,6 +22,7 @@ public final class EdiServices extends LocalServices {
         .and(
             "PARTNER_ORIGINS=" + StubPartner.LOCAL.origin(),
             "claimbuoy.partner-patience=PT1S",
+            "claimbuoy.live-patience=PT1S",
             "claimbuoy.partner-round.first=PT1H")
         .applyTo(context);
   }

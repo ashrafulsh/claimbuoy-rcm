@@ -38,6 +38,8 @@ public final class SignedTokens {
   private String current;
   private volatile boolean away;
 
+  private final Map<String, Map<String, Object>> questions = new ConcurrentHashMap<>();
+
   private SignedTokens() {
     try {
       HttpServer server =
@@ -67,10 +69,20 @@ public final class SignedTokens {
                 grants.get(exchange.getRequestURI().getPath().substring(GRANTS.length()));
             answer(exchange, known == null ? 404 : 200, known == null ? Map.of() : known);
           });
+      server.createContext(
+          "/internal/v1/eligibility-checks/",
+          exchange -> {
+            Map<String, Object> known = questions.get(exchange.getRequestURI().getPath());
+            answer(exchange, known == null ? 404 : 200, known == null ? Map.of() : known);
+          });
       server.start();
     } catch (IOException refused) {
       throw new UncheckedIOException(refused);
     }
+  }
+
+  public void question(UUID check, Map<String, Object> question) {
+    questions.put("/internal/v1/eligibility-checks/" + check + "/question", question);
   }
 
   Map<String, String> settings() {

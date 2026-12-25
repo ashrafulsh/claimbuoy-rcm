@@ -46,6 +46,24 @@ paths:
           description: The control number belongs to a file with other bytes
         default:
           description: Refused
+  /realtime:
+    post:
+      tags: [Mailbox]
+      operationId: askNow
+      summary: Ask a question and wait for its answer. It can be repeated.
+      requestBody:
+        required: true
+        content:
+          application/edi-x12:
+            schema: { type: string, format: binary }
+      responses:
+        "200":
+          description: The answer of the payer as one interchange
+          content:
+            application/edi-x12:
+              schema: { type: string, format: binary }
+        default:
+          description: Refused, or the payer did not answer
   /in/status:
     get:
       tags: [Mailbox]
