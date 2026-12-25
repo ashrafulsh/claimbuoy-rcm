@@ -46,8 +46,12 @@ class EdiConfiguration {
 
   @Bean
   Intake intake(
-      FileStore store, Outbox outbox, FileMetrics metrics, TransactionTemplate transaction) {
-    return new Intake(store, outbox, metrics, transaction);
+      FileStore store,
+      Outbox outbox,
+      FileMetrics metrics,
+      TransactionTemplate transaction,
+      Clock clock) {
+    return new Intake(store, outbox, metrics, transaction, clock);
   }
 
   @Bean

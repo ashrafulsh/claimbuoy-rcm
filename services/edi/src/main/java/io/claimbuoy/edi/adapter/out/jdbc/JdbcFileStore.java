@@ -1,6 +1,7 @@
 package io.claimbuoy.edi.adapter.out.jdbc;
 
 import io.claimbuoy.edi.application.FileStore;
+import io.claimbuoy.edi.domain.FileId;
 import io.claimbuoy.edi.domain.RawFile;
 import io.claimbuoy.edi.domain.RawFile.Direction;
 import io.claimbuoy.edi.domain.RawFile.Reason;
@@ -506,7 +507,7 @@ class JdbcFileStore implements FileStore {
     if (files.isEmpty()) {
       return;
     }
-    List<UUID> ids = files.stream().map(file -> UUID.randomUUID()).toList();
+    List<UUID> ids = files.stream().map(file -> FileId.at(file.writtenAt())).toList();
     database
         .sql(
             """

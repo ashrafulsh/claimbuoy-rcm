@@ -385,6 +385,9 @@ body {
   gap: var(--cb-space-2) var(--cb-space-5);
   margin: 0 0 var(--cb-space-5);
 }
+section + .cb-facts {
+  margin-top: var(--cb-space-5);
+}
 .cb-facts dt {
   color: var(--cb-muted);
 }

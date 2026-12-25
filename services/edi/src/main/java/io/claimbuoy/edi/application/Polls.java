@@ -5,6 +5,7 @@ import io.claimbuoy.edi.application.Exchange.Offer;
 import io.claimbuoy.edi.application.Exchange.PartnerAway;
 import io.claimbuoy.edi.application.Exchange.PartnerRefused;
 import io.claimbuoy.edi.application.FileStore.Known;
+import io.claimbuoy.edi.domain.FileId;
 import io.claimbuoy.edi.domain.FileName;
 import io.claimbuoy.edi.domain.Partner;
 import io.claimbuoy.edi.domain.RawFile;
@@ -197,7 +198,7 @@ public class Polls {
         status ->
             files.refuseTooLarge(
                 new FileStore.Arrived(
-                    UUID.randomUUID(),
+                    FileId.at(clock.instant()),
                     line.partner(),
                     offer.id(),
                     FileName.shown(offer.name()),

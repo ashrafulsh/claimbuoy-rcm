@@ -128,6 +128,7 @@ final class JobWorkers implements SmartLifecycle {
 
   private boolean isKept(Catalogue.Queue queue, Message message, MessageRefused refused) {
     message.getMessageProperties().setHeader(REASON, refused.getMessage());
+    message.getMessageProperties().setExpiration(null);
     try {
       return broker
               .send(Topology.DEAD, queue.dead(), message)

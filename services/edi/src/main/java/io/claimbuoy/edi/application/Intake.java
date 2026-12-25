@@ -3,6 +3,7 @@ package io.claimbuoy.edi.application;
 import io.claimbuoy.edi.application.Exchange.Offer;
 import io.claimbuoy.edi.application.Exchange.PartnerAway;
 import io.claimbuoy.edi.application.FileStore.Arrived;
+import io.claimbuoy.edi.domain.FileId;
 import io.claimbuoy.edi.domain.FileName;
 import io.claimbuoy.platform.audit.NotAudited;
 import io.claimbuoy.platform.messaging.Message;
@@ -11,6 +12,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.security.MessageDigest;
+import java.time.Clock;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -30,13 +32,19 @@ public class Intake {
   private final Outbox outbox;
   private final FileMetrics metrics;
   private final TransactionTemplate transaction;
+  private final Clock clock;
 
   public Intake(
-      FileStore store, Outbox outbox, FileMetrics metrics, TransactionTemplate transaction) {
+      FileStore store,
+      Outbox outbox,
+      FileMetrics metrics,
+      TransactionTemplate transaction,
+      Clock clock) {
     this.store = store;
     this.outbox = outbox;
     this.metrics = metrics;
     this.transaction = transaction;
+    this.clock = clock;
   }
 
   Optional<UUID> take(UUID partner, Offer offer, InputStream content) {
@@ -54,7 +62,7 @@ public class Intake {
       String announced,
       InputStream content,
       Consumer<UUID> alongside) {
-    UUID id = UUID.randomUUID();
+    UUID id = FileId.at(clock.instant());
     transaction.executeWithoutResult(status -> store.begin(id));
     try {
       Arrived file =
