@@ -100,6 +100,21 @@ final class AuthOffice {
                 .update());
   }
 
+  void listDiagnoses() {
+    change(
+        """
+        with load as (
+          insert into code_set
+            (tenant_id, kind, name, version, effective, source, licence_attested_by,
+             licence_attested_at, status)
+          select tenant_id, 'DIAGNOSIS', name, version, effective, source, licence_attested_by,
+                 licence_attested_at, status
+            from code_set where kind = 'PROCEDURE' returning tenant_id, id)
+        insert into code_entry (tenant_id, code_set_id, code, description, effective)
+        select tenant_id, id, 'ZZD0' || n, 'Demo', '[2020-01-01,)' from load, generate_series(1, 9) n
+        """);
+  }
+
   Map<String, Object> wanted(Object... lines) {
     return new HashMap<>(
         Map.of(

@@ -14,6 +14,7 @@ public enum AuditSubject {
   ELIGIBILITY_CHECK("eligibility-checks"),
   PRIOR_AUTH("prior-auths"),
   PLANNED_VISIT("planned-visits"),
+  ENCOUNTER("encounters"),
   PARTNER("partners"),
   FILE("files"),
   PERSON("users"),

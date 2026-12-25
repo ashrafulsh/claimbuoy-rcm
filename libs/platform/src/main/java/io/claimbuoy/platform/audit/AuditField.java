@@ -43,6 +43,8 @@ public enum AuditField {
   COVERAGE,
   SERVICE_TYPE,
   SERVICE_DATE,
+  CHARGE,
+  PRICE_CHANGED,
   ESTIMATE,
   ESTIMATE_DATE,
   PASSWORD(true),

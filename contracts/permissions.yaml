@@ -11,6 +11,7 @@ groups:
   eligibility: [W, R, W, R, R, "-", "-", R, "-"]
   priorauth: [W, R, W, "-", W, "-", "-", R, "-"]
   encounter: [R, W, R, R, R, "-", "-", R, "-"]
+  encounter.void: ["-", W, "-", "-", A, "-", "-", "-", "-"]
   charge: [R, W, R, R, R, "-", "-", R, "-"]
   scrub.finding: ["-", W, W, "-", W, "-", "-", R, "-"]
   scrub.rule: ["-", R, R, "-", A, "-", "-", R, "-"]

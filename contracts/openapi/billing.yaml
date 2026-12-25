@@ -31,6 +31,8 @@ tags:
     description: Whether an insurance is active, and the visits that are planned
   - name: PriorAuths
     description: What the payer has to allow before a service is given, and what it decided
+  - name: Encounters
+    description: Visits, their diagnoses and the charges that become final
   - name: Users
     description: People of a tenant, their roles and their practices
   - name: Tenants
@@ -1315,6 +1317,149 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/PriorAuthHead" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/encounters:
+    get:
+      tags: [Encounters]
+      operationId: listEncounters
+      summary: Visits of a practice, the latest first. Every look is recorded.
+      x-permission: encounter.read
+      parameters:
+        - { name: practiceId, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: patientId, in: query, schema: { type: string, format: uuid } }
+        - { name: tab, in: query, description: "Which ones, ALL without it", schema: { $ref: "#/components/schemas/EncounterTab" } }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EncounterPage" }
+        default: { $ref: "#/components/responses/Refused" }
+    post:
+      tags: [Encounters]
+      operationId: addEncounter
+      summary: Open a visit with its diagnoses and charge lines
+      x-permission: encounter.write
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewEncounter" }
+      responses:
+        "201":
+          description: Added and still open
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EncounterHead" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/encounters/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Encounters]
+      operationId: getEncounter
+      summary: One visit with its lines. Every look is recorded.
+      x-permission: encounter.read
+      responses:
+        "200":
+          description: The visit
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Encounter" }
+        default: { $ref: "#/components/responses/Refused" }
+    put:
+      tags: [Encounters]
+      operationId: saveEncounter
+      summary: Write the whole content of an open visit
+      x-permission: encounter.write
+      parameters:
+        - { $ref: "#/components/parameters/IfMatch" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EncounterContent" }
+      responses:
+        "200":
+          description: Saved
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EncounterHead" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/encounters/{id}/finalize:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Encounters]
+      operationId: finalizeEncounter
+      summary: Make a visit final. Its lines are closed and the charges count.
+      x-permission: encounter.write
+      x-repeatable: true
+      parameters:
+        - { $ref: "#/components/parameters/IfMatch" }
+      responses:
+        "200":
+          description: Final
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EncounterHead" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/encounters/{id}/void:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Encounters]
+      operationId: voidEncounter
+      summary: Take a final visit back, or ask a second person after the day it became final
+      x-permission: encounter.void.write
+      x-repeatable: true
+      parameters:
+        - { $ref: "#/components/parameters/IfMatch" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EncounterVoidReason" }
+      responses:
+        "200":
+          description: Taken back, or waiting for a second person
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EncounterHead" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/encounters/{id}/void/approve:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Encounters]
+      operationId: approveEncounterVoid
+      summary: Agree to take a final visit back
+      x-permission: encounter.void.approve
+      x-repeatable: true
+      parameters:
+        - { $ref: "#/components/parameters/IfMatch" }
+      responses:
+        "200":
+          description: Taken back
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EncounterHead" }
         default: { $ref: "#/components/responses/Refused" }
   /api/billing/v1/roles:
     get:
@@ -2651,6 +2796,115 @@ components:
     FeeScheduleStatus:
       type: string
       enum: [UPLOADED, CHECKED, ACTIVE, REFUSED]
+    EncounterTab:
+      type: string
+      enum: [ALL, OPEN, FINAL_TODAY, VOID_ASKED]
+    EncounterState:
+      type: string
+      enum: [OPEN, FINALIZED, VOIDED]
+    EncounterHead:
+      type: object
+      required: [id, version, state, voidAsked]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer, format: int32 }
+        state: { $ref: "#/components/schemas/EncounterState" }
+        voidAsked: { type: boolean, description: "A second person must agree to take it back" }
+    ChargeLine:
+      type: object
+      required: [code, units, chargeCents]
+      properties:
+        code: { type: string, pattern: "^[A-Z0-9][A-Z0-9.-]{0,19}$" }
+        modifiers: { type: array, maxItems: 4, items: { type: string, pattern: "^[A-Z0-9]{2}$" } }
+        units: { type: integer, format: int32, minimum: 1, maximum: 9999 }
+        chargeCents: { type: integer, format: int64, minimum: 0, maximum: 9999999999 }
+        pointers: { type: array, maxItems: 4, description: "Places of the diagnoses, from 1", items: { type: integer, format: int32, minimum: 1, maximum: 12 } }
+    EncounterContent:
+      type: object
+      required: [providerId, serviceDate, placeOfService, diagnoses, lines]
+      properties:
+        providerId: { type: string, format: uuid }
+        serviceDate: { type: string, format: date }
+        placeOfService: { type: string, pattern: "^[A-Z0-9]{2}$" }
+        diagnoses: { type: array, maxItems: 12, items: { type: string, pattern: "^[A-Z0-9][A-Z0-9.-]{0,19}$" } }
+        lines: { type: array, maxItems: 50, items: { $ref: "#/components/schemas/ChargeLine" } }
+    NewEncounter:
+      type: object
+      required: [practiceId, patientId, content]
+      properties:
+        practiceId: { type: string, format: uuid }
+        patientId: { type: string, format: uuid }
+        parentId: { type: string, format: uuid, description: "The final visit that this late charge belongs to" }
+        content: { $ref: "#/components/schemas/EncounterContent" }
+    EncounterVoidReason:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 200, pattern: '^[^\x00]+$' }
+    KeptChargeLine:
+      type: object
+      required: [id, code, modifiers, units, chargeCents, pointers, priceChanged, authorized]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        modifiers: { type: array, items: { type: string } }
+        units: { type: integer, format: int32 }
+        chargeCents: { type: integer, format: int64 }
+        pointers: { type: array, items: { type: integer, format: int32 } }
+        priceChanged: { type: boolean, description: "The charge differs from the price list of the practice" }
+        authorized: { type: boolean, description: "It uses units of an authorization" }
+    EncounterVoid:
+      type: object
+      required: [reason, askedByMe]
+      properties:
+        reason: { type: string }
+        askedByMe: { type: boolean }
+    Encounter:
+      type: object
+      required: [id, version, state, practiceId, patientId, patientNumber, firstName, lastName, providerId, providerName, serviceDate, placeOfService, diagnoses, lines, selfPay]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer, format: int32 }
+        state: { $ref: "#/components/schemas/EncounterState" }
+        practiceId: { type: string, format: uuid }
+        patientId: { type: string, format: uuid }
+        patientNumber: { type: string }
+        firstName: { type: string }
+        lastName: { type: string }
+        providerId: { type: string, format: uuid }
+        providerName: { type: string }
+        serviceDate: { type: string, format: date }
+        placeOfService: { type: string }
+        diagnoses: { type: array, items: { type: string } }
+        lines: { type: array, items: { $ref: "#/components/schemas/KeptChargeLine" } }
+        coverageId: { type: string, format: uuid }
+        selfPay: { type: boolean, description: "Final without a coverage, the patient pays" }
+        parentId: { type: string, format: uuid }
+        finalizedAt: { type: string, format: date-time }
+        voiding: { $ref: "#/components/schemas/EncounterVoid" }
+    EncounterRow:
+      type: object
+      required: [id, state, voidAsked, patientId, patientNumber, firstName, lastName, providerName, serviceDate, lines, chargeCents]
+      properties:
+        id: { type: string, format: uuid }
+        state: { $ref: "#/components/schemas/EncounterState" }
+        voidAsked: { type: boolean }
+        patientId: { type: string, format: uuid }
+        patientNumber: { type: string }
+        firstName: { type: string }
+        lastName: { type: string }
+        providerName: { type: string }
+        serviceDate: { type: string, format: date }
+        lines: { type: integer, format: int32 }
+        chargeCents: { type: integer, format: int64 }
+    EncounterPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/EncounterRow" }
+        next: { type: string }
     NewFeeSchedule:
       type: object
       required: [version, firstDay]

@@ -17,6 +17,9 @@ import io.claimbuoy.billing.application.Contracts;
 import io.claimbuoy.billing.application.CoverageRules;
 import io.claimbuoy.billing.application.EligibilityChecks;
 import io.claimbuoy.billing.application.EligibilityStore;
+import io.claimbuoy.billing.application.EncounterEvents;
+import io.claimbuoy.billing.application.EncounterStore;
+import io.claimbuoy.billing.application.Encounters;
 import io.claimbuoy.billing.application.FeeScheduleStore;
 import io.claimbuoy.billing.application.FeeSchedules;
 import io.claimbuoy.billing.application.FileLoad;
@@ -228,6 +231,21 @@ class BillingConfiguration {
   @Bean
   AuthorizationMetrics authorizationMetrics(MeterRegistry metrics) {
     return new AuthorizationMetrics(metrics);
+  }
+
+  @Bean
+  Encounters encounters(
+      EncounterStore store,
+      PatientStore patients,
+      PracticeStore practices,
+      ProviderStore providers,
+      FeeScheduleStore schedules,
+      Codes codes,
+      EncounterEvents events,
+      Audit audit,
+      Clock clock) {
+    return new Encounters(
+        store, patients, practices, providers, schedules, codes, events, audit, clock);
   }
 
   @Bean
