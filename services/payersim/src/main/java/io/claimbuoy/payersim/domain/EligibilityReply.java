@@ -9,7 +9,6 @@ import java.util.List;
 public final class EligibilityReply {
 
   private static final String VERSION = "005010X279A1";
-  private static final int NOT_COVERED = 19;
 
   private EligibilityReply() {}
 
@@ -34,7 +33,7 @@ public final class EligibilityReply {
   private static List<String> benefits(EligibilityQuestion question, LocalDate today) {
     String type = question.serviceType();
     DateTimeFormatter day = DateTimeFormatter.BASIC_ISO_DATE;
-    if (question.scenario() == NOT_COVERED) {
+    if (question.scenario() == Scenario.NOT_COVERED) {
       LocalDate last = today.withDayOfMonth(1).minusDays(1);
       return List.of(
           "DTP*307*RD8*%s-%s".formatted(day.format(last.withDayOfYear(1)), day.format(last)),

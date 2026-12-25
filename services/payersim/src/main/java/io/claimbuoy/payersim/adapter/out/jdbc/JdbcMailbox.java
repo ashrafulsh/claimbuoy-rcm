@@ -232,7 +232,10 @@ class JdbcMailbox implements Mailbox {
             """
             select rejects_envelopes,
                    (select count(*) from sim_event
-                     where sim_event.partner = sim_mailbox.partner and done_at is null) as waiting
+                     where sim_event.partner = sim_mailbox.partner and done_at is null)
+                   + (select count(*) from sim_auth
+                       where sim_auth.partner = sim_mailbox.partner and route = 'FHIR'
+                         and pended_until > now()) as waiting
               from sim_mailbox where partner = ?
             """)
         .param(partner)

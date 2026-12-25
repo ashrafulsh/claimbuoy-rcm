@@ -1,6 +1,7 @@
 package io.claimbuoy.payersim.adapter.in.web;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import io.claimbuoy.payersim.application.AuthorizationDesk;
 import io.claimbuoy.payersim.application.Mailbox.Offered;
 import io.claimbuoy.payersim.application.Mailbox.Taken;
 import io.claimbuoy.payersim.application.PartnerDesk;
@@ -58,6 +59,7 @@ class MailboxController {
   private static final int LARGEST = 20 * 1024 * 1024;
   private static final int LONGEST_QUESTION = 64 * 1024;
   private static final MediaType X12 = MediaType.parseMediaType("application/edi-x12");
+  private static final MediaType FHIR = MediaType.parseMediaType("application/fhir+json");
   private static final Duration WINDOW = Duration.ofMinutes(5);
   private static final Pattern PARTNER = Pattern.compile("[a-z0-9-]{1,40}");
   private static final Pattern NAME = Pattern.compile("[A-Za-z0-9._-]{1,200}");
@@ -65,12 +67,18 @@ class MailboxController {
   private static final Pattern SECONDS = Pattern.compile("[0-9]{1,12}");
 
   private final PartnerDesk desk;
+  private final AuthorizationDesk authorizations;
   private final String key;
   private final Clock clock;
   private final Map<String, Integer> arriving = new ConcurrentHashMap<>();
 
-  MailboxController(PartnerDesk desk, @Value("${claimbuoy.mailbox-key}") String key, Clock clock) {
+  MailboxController(
+      PartnerDesk desk,
+      AuthorizationDesk authorizations,
+      @Value("${claimbuoy.mailbox-key}") String key,
+      Clock clock) {
     this.desk = desk;
+    this.authorizations = authorizations;
     this.key = key;
     this.clock = clock;
   }
@@ -136,12 +144,31 @@ class MailboxController {
   @PostMapping("/realtime")
   ResponseEntity<byte[]> ask(@PathVariable String partner, HttpServletRequest request)
       throws IOException {
+    byte[] body = question(partner, request);
+    return ResponseEntity.ok().contentType(X12).body(desk.ask(partner, body));
+  }
+
+  @PostMapping({"/fhir/Claim/$submit", "/fhir/Claim/$inquire"})
+  ResponseEntity<byte[]> authorize(@PathVariable String partner, HttpServletRequest request)
+      throws IOException {
+    byte[] body = question(partner, request);
+    return authorizations
+        .askFhir(partner, body)
+        .map(answer -> ResponseEntity.ok().contentType(FHIR).body(answer))
+        .orElseGet(
+            () ->
+                ResponseEntity.unprocessableContent()
+                    .contentType(FHIR)
+                    .body(authorizations.notUnderstood()));
+  }
+
+  private byte[] question(String partner, HttpServletRequest request) throws IOException {
     byte[] body = request.getInputStream().readNBytes(LONGEST_QUESTION + 1);
     if (body.length > LONGEST_QUESTION) {
       throw new Refusal(413, "question-too-large", "A question may have at most 64 KB.");
     }
     requireSignature(partner, request, body);
-    return ResponseEntity.ok().contentType(X12).body(desk.ask(partner, body));
+    return body;
   }
 
   @PostMapping("/out/{id}/confirm")

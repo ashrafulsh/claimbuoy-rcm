@@ -6,19 +6,19 @@ const scenarios = [
   'denies: no authorization',
   'denies: filed late',
   'denies as a duplicate',
-  'denies one of two lines',
+  'denies one of two lines, authorizes one unit less',
   'pays 8.26 % too little',
   'pays, takes back and corrects',
   'announces a takeback and collects it later',
   'pays first, then is ready for the secondary',
-  'waits 14 days, then pays',
+  'waits 14 days, then pays; decides on an authorization later',
   'bundles the second line',
   'sends an 835 that does not balance',
   'sends the 835 twice',
   'splits a claim over two 835s',
   'pays zero, all to the patient',
-  'coverage is inactive in the 271',
-  'does not answer a 271 in time',
+  'coverage is inactive in the 271, no authorization',
+  'does not answer a question in time',
 ]
 
 const at = (id) => document.getElementById(id)
@@ -66,6 +66,20 @@ async function show() {
         file.size,
         new Date(file.at).toLocaleTimeString(),
         file.direction === 'IN' || file.confirmed ? 'yes' : 'not yet',
+      ]),
+    ),
+  )
+  at('authorizations').replaceChildren(
+    ...mailbox.authorizations.map((one) =>
+      row([
+        one.route === 'FHIR' ? 'FHIR' : '278',
+        one.memberId,
+        one.services,
+        { APPROVED: 'given', PARTIAL: 'given in part', DENIED: 'refused', PENDED: 'not yet' }[
+          one.state
+        ],
+        ['APPROVED', 'PARTIAL'].includes(one.state) ? one.number : '',
+        new Date(one.at).toLocaleTimeString(),
       ]),
     ),
   )

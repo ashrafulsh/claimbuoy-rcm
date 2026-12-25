@@ -21,13 +21,23 @@ class StageController {
 
   record Moved(String direction, String name, long size, Instant at, boolean confirmed) {}
 
+  record Authorization(
+      String trace,
+      String route,
+      String memberId,
+      String services,
+      String state,
+      String number,
+      Instant at) {}
+
   record Overview(
       String secret,
       String senderId,
       String receiverId,
       boolean rejectsEnvelopes,
       long waitingAnswers,
-      List<Moved> files) {}
+      List<Moved> files,
+      List<Authorization> authorizations) {}
 
   record SampleWish(Stage.Sample sample) {}
 
@@ -59,6 +69,18 @@ class StageController {
                 file ->
                     new Moved(
                         file.direction(), file.name(), file.size(), file.at(), file.confirmed()))
+            .toList(),
+        stage.authorizations(partner).stream()
+            .map(
+                one ->
+                    new Authorization(
+                        one.trace(),
+                        one.route().name(),
+                        one.memberId(),
+                        one.services(),
+                        one.state().name(),
+                        one.number(),
+                        one.at()))
             .toList());
   }
 

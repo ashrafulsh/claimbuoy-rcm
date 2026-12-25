@@ -5,8 +5,6 @@ import static java.nio.charset.StandardCharsets.ISO_8859_1;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 public record EligibilityQuestion(
     SentEnvelope envelope,
@@ -17,7 +15,6 @@ public record EligibilityQuestion(
     String memberId) {
 
   private static final String GROUP = "HS";
-  private static final Pattern SCENARIO = Pattern.compile("(0[1-9]|1[0-9]|20)$");
 
   public EligibilityQuestion {
     levels = List.copyOf(levels);
@@ -62,8 +59,7 @@ public record EligibilityQuestion(
   }
 
   public int scenario() {
-    Matcher end = SCENARIO.matcher(memberId);
-    return end.find() ? Integer.parseInt(end.group()) : 1;
+    return Scenario.of(memberId);
   }
 
   @Override
