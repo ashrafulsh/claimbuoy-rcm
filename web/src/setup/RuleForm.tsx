@@ -7,6 +7,7 @@ import { POLICIES, ROUTES } from './rules'
 import { choices } from './words'
 
 const number = (value: unknown) => (typeof value === 'number' ? undefined : 'Write a number.')
+const codes = (all: unknown) => ((all as string[]).every((code) => /^(\*|[A-Z0-9.-]{1,19}\*?)$/.test(code)) ? undefined : 'Write codes in capital letters and digits. A star may stand at the end.')
 const everyDays = (levels: unknown) => ((levels as Partial<AppealLevel>[]).every(({ days }) => typeof days === 'number') ? undefined : 'Write the days of every appeal.')
 
 const UNITS = [
@@ -27,8 +28,14 @@ interface RuleFormProps {
   onLoadNewer: () => Promise<{ values: Partial<PayerRuleTerms>; version: number }>
 }
 
-function sent({ lastDay, overpaymentDays, ...terms }: PayerRuleTerms): PayerRuleTerms {
-  return { ...terms, ...(lastDay ? { lastDay } : {}), ...(overpaymentDays ? { overpaymentDays } : {}) }
+function sent({ lastDay, overpaymentDays, authUrgentHours, authStandardDays, ...terms }: PayerRuleTerms): PayerRuleTerms {
+  return {
+    ...terms,
+    ...(lastDay ? { lastDay } : {}),
+    ...(overpaymentDays ? { overpaymentDays } : {}),
+    ...(authUrgentHours ? { authUrgentHours } : {}),
+    ...(authStandardDays ? { authStandardDays } : {}),
+  }
 }
 
 export function RuleForm({ onSave, ...rest }: RuleFormProps) {
@@ -62,6 +69,17 @@ export function RuleForm({ onSave, ...rest }: RuleFormProps) {
       <FormField name="priorAuthRoute" label="Prior authorization goes by">
         <Select options={choices(ROUTES)} />
       </FormField>
+      <FormField name="authRequiredFor" label="Codes that need an authorization, ZZ3* for all that begin with ZZ3" check={codes}>
+        <Select mode="tags" open={false} suffixIcon={null} tokenSeparators={[',', ' ']} placeholder="None" />
+      </FormField>
+      <div className="cb-pair">
+        <FormField name="authUrgentHours" label="Urgent request is answered within">
+          <InputNumber min={1} max={720} precision={0} suffix="hours" />
+        </FormField>
+        <FormField name="authStandardDays" label="Any other request within">
+          <InputNumber min={1} max={365} precision={0} suffix="days" />
+        </FormField>
+      </div>
       <FormField name="appealLevels" label="Appeals, one after the other" check={everyDays}>
         <AppealLevels />
       </FormField>

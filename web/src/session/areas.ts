@@ -4,6 +4,7 @@ export const AREAS = [
     pages: [
       { to: '/patients', label: 'Patients', permission: 'patient.read' },
       { to: '/eligibility', label: 'Eligibility', permission: 'eligibility.read' },
+      { to: '/prior-auths', label: 'Prior authorizations', permission: 'priorauth.read' },
     ],
   },
   {

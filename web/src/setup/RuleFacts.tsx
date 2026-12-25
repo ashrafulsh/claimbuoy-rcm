@@ -14,6 +14,12 @@ export function RuleFacts({ rule }: { rule: PayerRule }) {
       </dd>
       <dt>Prior authorization</dt>
       <dd>{ROUTES[rule.priorAuthRoute]}</dd>
+      <dt>Authorization needed for</dt>
+      <dd>{rule.authRequiredFor.length > 0 ? rule.authRequiredFor.join(', ') : 'nothing'}</dd>
+      <dt>The payer answers an urgent request</dt>
+      <dd>{rule.authUrgentHours ? `within ${String(rule.authUrgentHours)} hours` : 'without a fixed time'}</dd>
+      <dt>Any other request</dt>
+      <dd>{rule.authStandardDays ? `within ${inDays(rule.authStandardDays)}` : 'without a fixed time'}</dd>
       <dt>Appeals</dt>
       <dd>
         {rule.appealLevels.length === 0 ? 'None' : null}
