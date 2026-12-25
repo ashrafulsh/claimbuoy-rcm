@@ -7,12 +7,16 @@ public record FeeSchedule(
     UUID id,
     UUID payerId,
     String payerName,
+    UUID practiceId,
+    String practiceName,
     String name,
     String version,
     Days effective,
     Status status,
     long rows,
     List<BadRow> badRows) {
+
+  public static final String PRICE_LIST = "CHARGEMASTER";
 
   public enum Status {
     UPLOADED,

@@ -430,13 +430,15 @@ class JdbcEncounterStore implements EncounterStore {
             """
             with now_left as (
               select prior_auth_id as id,
-                     bool_or(coalesce(approved_units, 0) > used_units) as has_units,
-                     bool_or(coalesce(approved_units, 0) < requested_units) as is_part
+                     bool_or(coalesce(approved_units, 0) > used_units) as has_units
                 from prior_auth_line where prior_auth_id = any(:requests) group by prior_auth_id)
             update prior_auth known
                set version = version + 1,
                    state = case when not has_units then 'USED_UP'
-                                when is_part then 'PARTIAL' else 'APPROVED' end
+                                else (select said.state from prior_auth_answer said
+                                       where said.prior_auth_id = known.id and said.counted
+                                         and said.state in ('APPROVED', 'PARTIAL')
+                                       order by said.id desc limit 1) end
               from now_left
              where known.id = now_left.id
                and (known.state in ('APPROVED', 'PARTIAL') and not has_units

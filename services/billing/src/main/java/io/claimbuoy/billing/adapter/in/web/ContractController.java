@@ -129,6 +129,7 @@ class ContractController implements ContractsApi {
             shown(
                 schedules.add(
                     wanted.getPayerId(),
+                    wanted.getPracticeId(),
                     wanted.getName(),
                     wanted.getVersion(),
                     wanted.getFirstDay(),
@@ -243,8 +244,6 @@ class ContractController implements ContractsApi {
   private static FeeSchedule shown(io.claimbuoy.billing.domain.FeeSchedule schedule) {
     return new FeeSchedule(
             schedule.id(),
-            schedule.payerId(),
-            schedule.payerName(),
             schedule.name(),
             schedule.version(),
             schedule.effective().first(),
@@ -253,6 +252,10 @@ class ContractController implements ContractsApi {
             schedule.badRows().stream()
                 .map(row -> new BadRow(row.detail()).line(row.line()))
                 .toList())
+        .payerId(schedule.payerId())
+        .payerName(schedule.payerName())
+        .practiceId(schedule.practiceId())
+        .practiceName(schedule.practiceName())
         .lastDay(schedule.effective().last());
   }
 

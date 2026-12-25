@@ -128,12 +128,14 @@ class BillingConfiguration {
   FeeSchedules feeSchedules(
       FeeScheduleStore store,
       PayerStore payers,
+      PracticeStore practices,
       Audit audit,
       MeterRegistry metrics,
       PlatformTransactionManager transactions) {
     return new FeeSchedules(
         store,
         payers,
+        practices,
         audit,
         loads("cb.fee.load", metrics, transactions),
         new TransactionTemplate(transactions));

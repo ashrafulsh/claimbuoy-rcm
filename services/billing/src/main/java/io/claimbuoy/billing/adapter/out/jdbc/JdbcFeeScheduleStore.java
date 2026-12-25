@@ -31,10 +31,13 @@ class JdbcFeeScheduleStore implements FeeScheduleStore {
   private static final String LINES = "fee_schedule_line";
   private static final String SELECT =
       """
-      select schedule.id, payer_id, payer.name as payer_name, schedule.name, schedule.version,
+      select schedule.id, payer_id, payer.name as payer_name, schedule.practice_id,
+             practice.name as practice_name, schedule.name, schedule.version,
              lower(effective) as first_day, upper(effective) - 1 as last_day, schedule.status,
              row_count, bad_rows::text
-        from fee_schedule schedule join payer on payer.id = payer_id
+        from fee_schedule schedule left join payer on payer.id = payer_id
+             left join practice on practice.id = schedule.practice_id
+       where (payer.id is not null or practice.id is not null)
       """;
 
   private final JdbcClient database;
@@ -48,19 +51,20 @@ class JdbcFeeScheduleStore implements FeeScheduleStore {
   }
 
   @Override
-  public FeeSchedule add(UUID payer, String name, String version, Days effective) {
+  public FeeSchedule add(UUID payer, UUID practice, String name, String version, Days effective) {
     try {
       return find(database
               .sql(
                   """
                       insert into fee_schedule
-                        (tenant_id, payer_id, name, version, effective, created_by)
-                      values (:tenant, :payer, :name, :version, daterange(:first, :last, '[]'),
+                        (tenant_id, payer_id, practice_id, name, version, effective, created_by)
+                      values (:tenant, :payer, :practice, :name, :version, daterange(:first, :last, '[]'),
                               :actor)
                       returning id
                       """)
               .param("tenant", TenantContext.require().tenant())
               .param("payer", payer)
+              .param("practice", practice)
               .param("name", name)
               .param("version", version)
               .param("first", effective.first())
@@ -70,7 +74,7 @@ class JdbcFeeScheduleStore implements FeeScheduleStore {
               .single())
           .orElseThrow();
     } catch (DuplicateKeyException taken) {
-      String detail = "This payer has a schedule with this name and version.";
+      String detail = "There is a schedule with this name and version already.";
       throw Problems.faults(
           "version-taken", detail, List.of(new Problems.Fault("#/version", detail)));
     }
@@ -79,7 +83,7 @@ class JdbcFeeScheduleStore implements FeeScheduleStore {
   @Override
   public Optional<FeeSchedule> find(UUID id) {
     return database
-        .sql(SELECT + " where schedule.id = :id")
+        .sql(SELECT + " and schedule.id = :id")
         .param("id", id)
         .query(this::schedule)
         .optional();
@@ -91,7 +95,7 @@ class JdbcFeeScheduleStore implements FeeScheduleStore {
         .sql(
             SELECT
                 + """
-                   where (cast(:payer as uuid) is null or payer_id = cast(:payer as uuid))
+                     and (cast(:payer as uuid) is null or payer_id = cast(:payer as uuid))
                      and (cast(:last as uuid) is null or schedule.id < cast(:last as uuid))
                    order by schedule.id desc limit :most
                   """)
@@ -125,6 +129,21 @@ class JdbcFeeScheduleStore implements FeeScheduleStore {
             .param("ids", ids.toArray(UUID[]::new))
             .update()
         == ids.size();
+  }
+
+  @Override
+  public Optional<UUID> priceList(UUID practice, LocalDate day) {
+    return database
+        .sql(
+            """
+            select id from fee_schedule
+             where practice_id = :practice and status in ('CHECKED', 'ACTIVE') and effective @> :day
+             order by lower(effective) desc, id desc limit 1
+            """)
+        .param("practice", practice)
+        .param("day", day)
+        .query(UUID.class)
+        .optional();
   }
 
   @Override
@@ -218,6 +237,8 @@ class JdbcFeeScheduleStore implements FeeScheduleStore {
         row.getObject("id", UUID.class),
         row.getObject("payer_id", UUID.class),
         row.getString("payer_name"),
+        row.getObject("practice_id", UUID.class),
+        row.getString("practice_name"),
         row.getString("name"),
         row.getString("version"),
         new Days(

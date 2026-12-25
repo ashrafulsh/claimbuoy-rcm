@@ -5,6 +5,7 @@ import io.claimbuoy.billing.domain.Days;
 import io.claimbuoy.billing.domain.FeeRow;
 import io.claimbuoy.billing.domain.FeeSchedule;
 import io.claimbuoy.billing.domain.pricing.Fee;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -12,7 +13,9 @@ import java.util.UUID;
 
 public interface FeeScheduleStore {
 
-  FeeSchedule add(UUID payer, String name, String version, Days effective);
+  FeeSchedule add(UUID payer, UUID practice, String name, String version, Days effective);
+
+  Optional<UUID> priceList(UUID practice, LocalDate day);
 
   Optional<FeeSchedule> find(UUID id);
 

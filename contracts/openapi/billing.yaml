@@ -2653,20 +2653,23 @@ components:
       enum: [UPLOADED, CHECKED, ACTIVE, REFUSED]
     NewFeeSchedule:
       type: object
-      required: [payerId, name, version, firstDay]
+      required: [version, firstDay]
       properties:
-        payerId: { type: string, format: uuid }
+        payerId: { type: string, format: uuid, description: "The payer whose fees they are" }
+        practiceId: { type: string, format: uuid, description: "In place of a payer: the practice whose own prices they are" }
         name: { type: string, minLength: 1, maxLength: 60, pattern: '^[^\x00]+$' }
         version: { type: string, pattern: "^[A-Za-z0-9._-]{1,30}$" }
         firstDay: { type: string, format: date }
         lastDay: { type: string, format: date, description: "Last valid day, missing while there is no end" }
     FeeSchedule:
       type: object
-      required: [id, payerId, payerName, name, version, firstDay, status, rows, badRows]
+      required: [id, name, version, firstDay, status, rows, badRows]
       properties:
         id: { type: string, format: uuid }
         payerId: { type: string, format: uuid }
         payerName: { type: string }
+        practiceId: { type: string, format: uuid, description: "With the price list of a practice, then there is no payer" }
+        practiceName: { type: string }
         name: { type: string }
         version: { type: string }
         firstDay: { type: string, format: date }
