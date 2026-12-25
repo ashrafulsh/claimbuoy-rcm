@@ -1,0 +1,13 @@
+---
+import Default from '@astrojs/starlight/components/Head.astro'
+---
+
+<Default />
+<script>
+  const drawings = document.querySelectorAll<HTMLElement>('pre.mermaid')
+  if (drawings.length > 0) {
+    const { default: mermaid } = await import('mermaid')
+    mermaid.initialize({ startOnLoad: false, theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'neutral' })
+    await mermaid.run({ nodes: drawings })
+  }
+</script>

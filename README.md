@@ -4,6 +4,8 @@ ClaimBuoy takes a finished patient visit and turns it into money that reconciles
 
 **State**: under construction. People can sign in, and an administrator gives them roles and practices. The services tell each other about changes over Kafka and RabbitMQ, and what could not be delivered waits on a page for the operator. The system check sends a message through every service, store and broker and shows which of them answered. A billing manager sets up providers, payers with their rules, and code lists. The billing features come next. Features arrive one pull request at a time, and [CHANGELOG.md](CHANGELOG.md) says what is there.
 
+Documentation: <https://ashrafulsh.github.io/claimbuoy-rcm/>
+
 ## Quick start
 
 You need Linux and Docker with 10 GiB of memory.

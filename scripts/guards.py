@@ -34,7 +34,7 @@ PINNED_IMAGE = re.compile(r"[A-Z_]+_IMAGE=[a-z0-9./-]+:[\w.-]+@sha256:[0-9a-f]{6
 DEPENDENCY = re.compile(r"<dependency>.*?</dependency>", re.S)
 TEST_ONLY = "<groupId>com.imsweb</groupId>"
 DOCUMENT = re.compile(r"^(?:(?:docs|site)/.*|[^/]+)\.(?:md|mdx|png|svg)$")
-MADE_BY_TOOLS = re.compile(r"(?:^|/)(?:node_modules|dist|\.astro)/")
+MADE_BY_TOOLS = re.compile(r"(?:^|/)(?:node_modules|dist|\.astro|\.cache)/")
 
 
 def git(*arguments):
