@@ -44,6 +44,7 @@ PRACTICES = {"QFP": 200, "MGO": 120, "LFP": 80}
 DESKS = {"fd.ada": ["QFP"], "fd.ulla": ["MGO", "LFP"]}
 WITH_TWO = 130
 ALONE = 10
+NEXT_CODE = 31
 
 
 def birth(chance, youngest, oldest):
@@ -150,8 +151,17 @@ def password_of(username, logins):
     return next(line.split()[1] for line in logins.read_text().splitlines() if line.startswith(username + " "))
 
 
+def sign_in(username, logins):
+    password = password_of(username, logins)
+    try:
+        return Desk(username, password)
+    except (KeyError, TypeError, OSError):
+        time.sleep(NEXT_CODE)
+        return Desk(username, password)
+
+
 def clearinghouse(logins):
-    desk = Desk("admin.gil", password_of("admin.gil", logins))
+    desk = sign_in("admin.gil", logins)
     if any(partner["name"] == CLEARINGHOUSE for partner in desk.ask("GET", PARTNERS + "?limit=100")["items"]):
         return
     opened = urllib.request.Request(SIMULATOR, b"{}", {"Content-Type": "application/json"}, method="POST")
@@ -177,8 +187,8 @@ def main(logins):
     connected = False
     for username, codes in DESKS.items():
         try:
-            desk = Desk(username, password_of(username, logins))
-        except (KeyError, TypeError, urllib.error.HTTPError):
+            desk = sign_in(username, logins)
+        except (KeyError, TypeError, OSError):
             print(f"{username} could not sign in, was the password changed? The demo patients of this desk are left out", file=sys.stderr)
             continue
         own = [patient for patient in everybody if patient[0] in codes]

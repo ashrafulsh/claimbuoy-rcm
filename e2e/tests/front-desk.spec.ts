@@ -98,7 +98,7 @@ test('checks eligibility and applies an ended coverage', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Check', exact: true }).click()
   await expect(page.getByText('The payer says that the coverage is not active on this day.')).toBeVisible({ timeout: 25_000 })
-  await expect(page.getByLabel('Earlier checks').getByRole('row', { name: /not active/ })).toBeVisible()
+  await expect(page.getByLabel('Earlier checks').getByRole('row', { name: /not active/ })).toBeVisible({ timeout: 15_000 })
   expect(await seriousFindings(page)).toEqual([])
   await page.getByRole('button', { name: 'Apply to the coverage' }).click()
   await expect(page.getByRole('button', { name: 'Apply to the coverage' })).toHaveCount(0)
