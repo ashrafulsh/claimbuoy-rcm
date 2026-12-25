@@ -1,5 +1,14 @@
 export const AREAS = [
   {
+    label: 'Setup',
+    pages: [
+      { to: '/setup/providers', label: 'Providers', permission: 'reference.read' },
+      { to: '/setup/payers', label: 'Payers', permission: 'reference.read' },
+      { to: '/setup/codes', label: 'Code lists', permission: 'reference.read' },
+      { to: '/setup/adjustment-roles', label: 'Adjustment reasons', permission: 'reference.read' },
+    ],
+  },
+  {
     label: 'Administration',
     pages: [
       { to: '/admin/users', label: 'Users', permission: 'user.read' },

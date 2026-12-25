@@ -81,7 +81,7 @@ export function FormPage<V extends object>(props: FormPageProps<V>) {
     const faults = Object.entries(byField).map(([pointer, ofField = []]) => ({ name: pathOf(pointer), errors: ofField.map(({ detail }) => detail) }))
     const shown = faults
       .flatMap((fault) => {
-        const element = elementOf(form.getFieldInstance(fault.name))
+        const element = elementOf(form.getFieldInstance(fault.name)) ?? document.getElementById(fault.name.join('_'))
         return element ? [{ ...fault, element }] : []
       })
       .toSorted((one, other) => (one.element.compareDocumentPosition(other.element) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
@@ -101,6 +101,7 @@ export function FormPage<V extends object>(props: FormPageProps<V>) {
     try {
       const made = await onSave(values as V, filled.current.version)
       if (typeof made === 'number') filled.current = { known: '', version: made }
+      if (!initial && !typed.current) fill({})
       setPhase(typed.current ? 'open' : 'saved')
     } catch (thrown) {
       typed.current = true

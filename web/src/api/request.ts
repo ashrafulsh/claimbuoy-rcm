@@ -1,6 +1,7 @@
 import type { Problem } from '../../target/generated/billing'
 
 const TIME_LIMIT = 15_000
+const FILE_TIME_LIMIT = 600_000
 
 const READING = ['GET', 'HEAD']
 const STILL_RUNNING = 'urn:claimbuoy:problem:in-progress'
@@ -30,7 +31,7 @@ function randomHex(bytes: number) {
 
 async function send<T>(url: string, options: RequestInit): Promise<T> {
   const traceId = randomHex(16)
-  const timeLimit = AbortSignal.timeout(TIME_LIMIT)
+  const timeLimit = AbortSignal.timeout(options.body instanceof Blob ? FILE_TIME_LIMIT : TIME_LIMIT)
   const signal = options.signal ? AbortSignal.any([options.signal, timeLimit]) : timeLimit
   const response = await fetch(url, { ...options, signal, headers: { ...options.headers, traceparent: `00-${traceId}-${randomHex(8)}-01` } }).catch((failure: unknown) => {
     if (options.signal?.aborted) throw failure
@@ -69,7 +70,8 @@ async function write<T>(url: string, options: RequestInit, key: string): Promise
 
 export async function request<T>(url: string, options: RequestInit): Promise<T> {
   if (READING.includes(options.method ?? 'GET')) return send<T>(url, options)
-  const action = JSON.stringify([options.method, url, options.body])
+  const { body } = options
+  const action = JSON.stringify([options.method, url, body instanceof File ? [body.name, body.size, body.lastModified] : body])
   const key = unanswered.get(action) ?? randomHex(16)
   unanswered.set(action, key)
   try {
