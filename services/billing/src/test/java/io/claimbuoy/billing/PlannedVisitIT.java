@@ -152,7 +152,7 @@ class PlannedVisitIT {
     Answer rest = desk.get(list + "&limit=3&cursor=" + first.body().path("next").asString());
 
     assertThat(numbers(all))
-        .containsExactly(unknown.number(), ended.number(), waiting.number(), active.number());
+        .containsExactly(ended.number(), unknown.number(), waiting.number(), active.number());
     assertThat(numbers(first)).hasSize(3);
     assertThat(numbers(rest)).containsExactly(active.number());
     assertThat(all.body().path("items").get(0).path("lastName").asString()).isEqualTo("Testerson");

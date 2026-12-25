@@ -6,6 +6,7 @@ import io.claimbuoy.edi.application.InquiryStore.Inquiry;
 import io.claimbuoy.edi.application.InquiryStore.State;
 import io.claimbuoy.edi.application.PartnerStore.Counter;
 import io.claimbuoy.edi.application.Questions.Wish;
+import io.claimbuoy.edi.domain.FileId;
 import io.claimbuoy.edi.domain.Findings;
 import io.claimbuoy.edi.domain.Findings.Trouble;
 import io.claimbuoy.edi.domain.Findings.Words;
@@ -216,7 +217,12 @@ public class Inquiries {
 
   private void keep(Inquiry inquiry, Partner partner, byte[] answer, EligibilityReading read) {
     UUID stored =
-        files.keepAnswer(partner.id(), answer, read.reading(), read.trouble().orElse(null));
+        files.keepAnswer(
+            FileId.at(clock.instant()),
+            partner.id(),
+            answer,
+            read.reading(),
+            read.trouble().orElse(null));
     if (store.answered(inquiry.id(), stored)) {
       files.answered(inquiry.request());
       events.answered(inquiry.check(), inquiry.practice(), read.findings());

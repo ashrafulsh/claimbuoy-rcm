@@ -150,7 +150,7 @@ function Answer({ first, coverage, changed, onAnswer }: { first: EligibilityChec
       <Suggestion check={check} coverage={coverage} changed={changed} />
       {benefits.length > 0 ? (
         <details>
-          <summary>All {benefits.length} entries of the answer</summary>
+          <summary>{benefits.length === 1 ? 'The one entry of the answer' : `All ${String(benefits.length)} entries of the answer`}</summary>
           <DataTable
             name="benefits"
             label="Entries of the answer"

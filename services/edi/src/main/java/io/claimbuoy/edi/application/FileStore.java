@@ -100,7 +100,7 @@ public interface FileStore {
 
   void answered(UUID question);
 
-  UUID keepAnswer(UUID partner, byte[] content, Reading reading, RawFile.Reason trouble);
+  UUID keepAnswer(UUID id, UUID partner, byte[] content, Reading reading, RawFile.Reason trouble);
 
   List<UUID> waiting(UUID partner);
 

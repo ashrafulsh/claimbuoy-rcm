@@ -567,8 +567,7 @@ class JdbcFileStore implements FileStore {
   }
 
   @Override
-  public UUID keepAnswer(UUID partner, byte[] content, Reading reading, Reason trouble) {
-    UUID id = UUID.randomUUID();
+  public UUID keepAnswer(UUID id, UUID partner, byte[] content, Reading reading, Reason trouble) {
     byte[] hash = sha256(content);
     int number =
         reading.interchanges().stream()

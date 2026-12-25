@@ -77,6 +77,18 @@ class InquiryIT {
     assertThat(office.mailbox().calls).containsExactly("POST realtime");
     assertThat(desk.states(office)).containsExactlyInAnyOrder("SENT", "PROCESSED");
     assertThat(events()).hasSize(1).allSatisfy(InquiryIT::isAsAgreedAndNamesNobody);
+    assertThat(filesByTheirIds()).containsExactly("OUT", "IN");
+  }
+
+  private List<String> filesByTheirIds() {
+    return desk.read(
+        office,
+        () ->
+            database
+                .sql(
+                    "select direction from raw_file where uuid_extract_version(id) = 7 order by id")
+                .query(String.class)
+                .list());
   }
 
   @Test

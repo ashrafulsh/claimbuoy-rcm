@@ -139,8 +139,8 @@ class JdbcPlannedVisitStore implements PlannedVisitStore {
                      patient.number, patient.first_name_enc, patient.last_name_enc,
                      visit.coverage_id as visit_coverage_id, payer.name as payer_name,
                      known.*,
-                     case when known.id is null then 0 when known.state = 'ACTIVE' then 2
-                          when known.state in ('REQUESTED', 'PENDING') then 1 else 0 end as place
+                     case when known.id is null then 1 when known.state = 'ACTIVE' then 3
+                          when known.state in ('REQUESTED', 'PENDING') then 2 else 0 end as place
                 from planned_visit visit
                 join patient on patient.id = visit.patient_id
                 join coverage on coverage.id = visit.coverage_id
