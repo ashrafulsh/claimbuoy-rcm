@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 record SchemaPack(String id, String version, String transaction, String gs08, Schema schema) {
@@ -14,15 +15,30 @@ record SchemaPack(String id, String version, String transaction, String gs08, Sc
   static final SchemaPack REMITTANCE = load("835", "835", "005010X221A1");
   static final SchemaPack SYNTAX_ANSWER = load("999", "999", "005010X231A1");
   static final SchemaPack CLAIM_ANSWER = load("277CA", "277", "005010X214");
+  static final SchemaPack ELIGIBILITY_QUESTION = load("270", "270", "005010X279A1");
+  static final SchemaPack ELIGIBILITY_ANSWER = load("271", "271", "005010X279A1");
   private static final SchemaPack EARLIER_SYNTAX_ANSWER =
       new SchemaPack("999", "005010", "999", "005010X231", SYNTAX_ANSWER.schema());
   private static final List<SchemaPack> ALL =
-      List.of(CLAIM, REMITTANCE, SYNTAX_ANSWER, EARLIER_SYNTAX_ANSWER, CLAIM_ANSWER);
+      List.of(
+          CLAIM,
+          REMITTANCE,
+          SYNTAX_ANSWER,
+          EARLIER_SYNTAX_ANSWER,
+          CLAIM_ANSWER,
+          ELIGIBILITY_QUESTION,
+          ELIGIBILITY_ANSWER);
 
   static Optional<SchemaPack> find(String transaction, String gs08) {
     return ALL.stream()
         .filter(pack -> pack.transaction.equals(transaction) && pack.gs08.equals(gs08))
         .findFirst();
+  }
+
+  Map<String, String> parentOf() {
+    return this == ELIGIBILITY_QUESTION || this == ELIGIBILITY_ANSWER
+        ? LevelTracker.OF_ELIGIBILITY
+        : LevelTracker.OF_CLAIMS;
   }
 
   private static SchemaPack load(String id, String transaction, String gs08) {

@@ -84,6 +84,7 @@ final class RabbitBroker implements Broker {
     return MessageBuilder.withBody(row.body().getBytes(UTF_8))
         .setContentType(MessageProperties.CONTENT_TYPE_JSON)
         .setMessageId(row.id().toString())
+        .setPriority(row.priority())
         .setHeader(TENANT, row.tenant().toString())
         .setHeaderIfAbsent(Traces.HEADER, row.traceparent())
         .build();

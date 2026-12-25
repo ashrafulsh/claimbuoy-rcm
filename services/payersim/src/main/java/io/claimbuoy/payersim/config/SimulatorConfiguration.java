@@ -36,8 +36,10 @@ class SimulatorConfiguration {
       Mailbox mailbox,
       PlatformTransactionManager transactions,
       Clock clock,
-      @Value("${claimbuoy.answer-after}") Duration answerAfter) {
-    return new PartnerDesk(mailbox, new TransactionTemplate(transactions), clock, answerAfter);
+      @Value("${claimbuoy.answer-after}") Duration answerAfter,
+      @Value("${claimbuoy.silence}") Duration silence) {
+    return new PartnerDesk(
+        mailbox, new TransactionTemplate(transactions), clock, answerAfter, silence);
   }
 
   @Bean

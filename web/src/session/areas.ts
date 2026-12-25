@@ -1,7 +1,10 @@
 export const AREAS = [
   {
     label: 'Front desk',
-    pages: [{ to: '/patients', label: 'Patients', permission: 'patient.read' }],
+    pages: [
+      { to: '/patients', label: 'Patients', permission: 'patient.read' },
+      { to: '/eligibility', label: 'Eligibility', permission: 'eligibility.read' },
+    ],
   },
   {
     label: 'Partner exchange',

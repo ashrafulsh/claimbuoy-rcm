@@ -12,6 +12,7 @@ rules:
         - /libs/platform/src/main/java/io/claimbuoy/platform/audit/VerifyChains.java
     metadata:
       excluded-because: The two relays and the dead letter topics hand over a whole batch and wait once for all confirms, RelayBatchIT and ConsumerPollIT count it. Housekeeping deletes 5,000 rows per call. VerifyChains is started by an operator, and row security shows it one company at a time.
+      waiting: A loop that sleeps between two looks waits for one row. Inside a loop over rows it is still found.
     pattern-either:
       - patterns:
           - pattern-either:
@@ -21,7 +22,9 @@ rules:
                   - pattern-not: "for (List<$X> $ROW : $ROWS) { ... }"
                   - focus-metavariable: $...LOOP
               - pattern-inside: "while (...) { ... }"
-              - pattern-inside: "do { ... } while (...);"
+              - patterns:
+                  - pattern-inside: "do { ... } while (...);"
+                  - pattern-not-inside: "do { ... LockSupport.parkNanos(...); ... } while (...);"
           - pattern-either: &calls
               - pattern: "(JdbcClient $C).sql(...)"
               - pattern: "(JdbcTemplate $C).$CALL(...)"

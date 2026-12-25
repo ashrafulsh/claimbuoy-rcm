@@ -8,6 +8,7 @@ import static org.awaitility.Awaitility.await;
 import io.claimbuoy.testkit.LocalService;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -98,6 +99,23 @@ class RabbitRetryIT extends MessagingTest {
             .build());
 
     await().atMost(PATIENCE).until(() -> effects.numbers(WORK, entity).equals(List.of(1)));
+  }
+
+  @Test
+  void aJobForAPersonOvertakesThoseOfTheNight() {
+    relays.stop();
+    UUID entity = UUID.randomUUID();
+    List<Message> jobs = new ArrayList<>();
+    for (int number = 1; number <= 200; number++) {
+      jobs.add(Effects.message(WORK, entity, number, 0).withPriority(1));
+    }
+    jobs.add(Effects.message(WORK, entity, 201, 0).withPriority(5));
+    enqueue(jobs);
+    relays.start();
+
+    await().atMost(PATIENCE).until(() -> effects.numbers(WORK, entity).size() == 201);
+
+    assertThat(effects.numbers(WORK, entity).getLast()).isNotEqualTo(201);
   }
 
   @Test

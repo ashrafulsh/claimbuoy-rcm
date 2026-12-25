@@ -21,7 +21,8 @@ public final class PayersimServices extends LocalServices {
             "CB_SIMULATOR=local",
             "payersim_mailbox_key=" + KEY,
             "claimbuoy.hosts=127.0.0.1,127.0.0.1:22481",
-            "claimbuoy.answer-after=1h")
+            "claimbuoy.answer-after=1h",
+            "claimbuoy.silence=1ms")
         .applyTo(context);
   }
 }

@@ -56,6 +56,8 @@ class MailboxController {
   static final String REPLAYED = "X-CB-Replayed";
 
   private static final int LARGEST = 20 * 1024 * 1024;
+  private static final int LONGEST_QUESTION = 64 * 1024;
+  private static final MediaType X12 = MediaType.parseMediaType("application/edi-x12");
   private static final Duration WINDOW = Duration.ofMinutes(5);
   private static final Pattern PARTNER = Pattern.compile("[a-z0-9-]{1,40}");
   private static final Pattern NAME = Pattern.compile("[A-Za-z0-9._-]{1,200}");
@@ -129,6 +131,17 @@ class MailboxController {
     return ResponseEntity.ok()
         .contentType(MediaType.APPLICATION_OCTET_STREAM)
         .body(desk.content(partner, id));
+  }
+
+  @PostMapping("/realtime")
+  ResponseEntity<byte[]> ask(@PathVariable String partner, HttpServletRequest request)
+      throws IOException {
+    byte[] body = request.getInputStream().readNBytes(LONGEST_QUESTION + 1);
+    if (body.length > LONGEST_QUESTION) {
+      throw new Refusal(413, "question-too-large", "A question may have at most 64 KB.");
+    }
+    requireSignature(partner, request, body);
+    return ResponseEntity.ok().contentType(X12).body(desk.ask(partner, body));
   }
 
   @PostMapping("/out/{id}/confirm")

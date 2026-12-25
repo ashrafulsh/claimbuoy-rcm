@@ -50,6 +50,22 @@ class Bad {
     }
   }
 
+  void badWaitForEachRow(List<UUID> ids) {
+    for (UUID id : ids) {
+      do {
+        LockSupport.parkNanos(100);
+      } while (claims.findById(id).isOpen());
+    }
+  }
+
+  void badLoopWithoutAPause(List<UUID> ids) {
+    int at = 0;
+    do {
+      claims.deleteById(ids.get(at));
+      at++;
+    } while (at < ids.size());
+  }
+
   void badLastOfSeveralStatements(List<Claim> all) {
     for (Claim claim : all) {
       claim.close();

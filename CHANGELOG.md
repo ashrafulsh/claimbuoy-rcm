@@ -44,3 +44,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - Health endpoints of the six services.
 - Continuous integration with unit, integration, browser, container and security jobs.
 - Documentation site, built from the documents of the repository and published with every change to them.
+- Eligibility: the front desk asks a payer whether a coverage is active and sees copayment, share and deductible. A payer that needs longer than 20 seconds is asked again from a queue, and an unclear answer is never shown as active. An ended coverage or another member id can be applied to the record.
+- Planned visits, one by one or from a file, and a check of their coverages every night.

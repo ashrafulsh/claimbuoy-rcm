@@ -37,3 +37,4 @@ claimbuoy:
   mailbox-key: ${payersim_mailbox_key}
   hosts: 127.0.0.1:21414,localhost:21414
   answer-after: 15s
+  silence: 30s

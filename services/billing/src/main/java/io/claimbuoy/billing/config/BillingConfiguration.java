@@ -3,6 +3,7 @@ package io.claimbuoy.billing.config;
 import io.claimbuoy.billing.application.Accounts;
 import io.claimbuoy.billing.application.AdjustmentRoleStore;
 import io.claimbuoy.billing.application.AdjustmentRoles;
+import io.claimbuoy.billing.application.AnswerCache;
 import io.claimbuoy.billing.application.CheckAnnouncer;
 import io.claimbuoy.billing.application.CheckedTiers;
 import io.claimbuoy.billing.application.CodeCache;
@@ -12,6 +13,8 @@ import io.claimbuoy.billing.application.Codes;
 import io.claimbuoy.billing.application.ContractStore;
 import io.claimbuoy.billing.application.Contracts;
 import io.claimbuoy.billing.application.CoverageRules;
+import io.claimbuoy.billing.application.EligibilityChecks;
+import io.claimbuoy.billing.application.EligibilityStore;
 import io.claimbuoy.billing.application.FeeScheduleStore;
 import io.claimbuoy.billing.application.FeeSchedules;
 import io.claimbuoy.billing.application.FileLoad;
@@ -20,10 +23,13 @@ import io.claimbuoy.billing.application.PatientCoverages;
 import io.claimbuoy.billing.application.PatientEvents;
 import io.claimbuoy.billing.application.PatientStore;
 import io.claimbuoy.billing.application.Patients;
+import io.claimbuoy.billing.application.PayerDesk;
 import io.claimbuoy.billing.application.PayerStore;
 import io.claimbuoy.billing.application.Payers;
 import io.claimbuoy.billing.application.People;
 import io.claimbuoy.billing.application.PersonStore;
+import io.claimbuoy.billing.application.PlannedVisitStore;
+import io.claimbuoy.billing.application.PlannedVisits;
 import io.claimbuoy.billing.application.PracticeStore;
 import io.claimbuoy.billing.application.Practices;
 import io.claimbuoy.billing.application.PriceCache;
@@ -170,6 +176,47 @@ class BillingConfiguration {
       Audit audit,
       Clock clock) {
     return new PatientCoverages(store, payers, rules, events, audit, clock);
+  }
+
+  @Bean
+  EligibilityChecks eligibilityChecks(
+      EligibilityStore store,
+      PatientStore patients,
+      PayerStore payers,
+      PracticeStore practices,
+      PatientCoverages coverages,
+      PayerDesk desk,
+      AnswerCache cache,
+      Audit audit,
+      Clock clock,
+      MeterRegistry metrics,
+      PlatformTransactionManager transactions) {
+    return new EligibilityChecks(
+        store,
+        patients,
+        payers,
+        practices,
+        coverages,
+        desk,
+        cache,
+        audit,
+        clock,
+        state -> metrics.counter("cb.eligibility.settled", "state", state.name()).increment(),
+        new TransactionTemplate(transactions));
+  }
+
+  @Bean
+  PlannedVisits plannedVisits(
+      PlannedVisitStore store,
+      EligibilityStore checks,
+      PatientStore patients,
+      PracticeStore practices,
+      PayerDesk desk,
+      Audit audit,
+      Clock clock,
+      @Value("${claimbuoy.night-questions-of-a-payer:500}") int mostOfOnePayer) {
+    return new PlannedVisits(
+        store, checks, patients, practices, desk, audit, clock, mostOfOnePayer);
   }
 
   @Bean

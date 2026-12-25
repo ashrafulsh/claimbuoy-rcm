@@ -177,6 +177,8 @@ ClaimBuoy uses the following libraries. Each keeps its own licence. `scripts/not
 - (Apache-2.0) AssertJ Core (org.assertj:assertj-core:3.27.7 - https://assertj.github.io/doc/#assertj-core)
 - (Apache-2.0) Kotlin Stdlib (org.jetbrains.kotlin:kotlin-stdlib:2.4.21 - https://kotlinlang.org/)
 - (Apache-2.0) Log4j API to SLF4J Adapter (org.apache.logging.log4j:log4j-to-slf4j:2.26.1 - https://logging.apache.org/log4j/2.x/)
+- (Apache-2.0) resilience4j (io.github.resilience4j:resilience4j-circuitbreaker:2.4.0 - https://resilience4j.readme.io)
+- (Apache-2.0) resilience4j (io.github.resilience4j:resilience4j-core:2.4.0 - https://resilience4j.readme.io)
 - (Apache-2.0) snappy-java (org.xerial.snappy:snappy-java:1.1.10.12 - https://github.com/xerial/snappy-java)
 - (Bouncy Castle Licence) Bouncy Castle Provider (org.bouncycastle:bcprov-jdk18on:1.86 - https://www.bouncycastle.org/download/bouncy-castle-java/)
 - (BSD 2-Clause License) zstd-jni (com.github.luben:zstd-jni:1.5.7-17 - https://github.com/luben/zstd-jni)

@@ -21,6 +21,8 @@ public interface PartnerStore {
 
   Optional<Partner> find(UUID id);
 
+  Optional<Partner> ofPayer(UUID payer);
+
   Optional<String> secret(UUID id);
 
   List<Partner> after(UUID last, int most);

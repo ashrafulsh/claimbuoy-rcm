@@ -59,6 +59,12 @@ class TenantIsolationIT extends TenantIsolation {
                                   select :tenant, partner_id, id, 'IN', 'PAYERSIM', 'CLAIMBUOY', 1, '2026-12-25',
                                          true from file
                                   returning id),
+                                question as (
+                                  insert into inquiry
+                                    (tenant_id, practice_id, partner_id, kind, trace_no,
+                                     correlation_id)
+                                  select :tenant, id, id, 'ELIGIBILITY', 'CB000000000000000001', id
+                                    from company),
                                 sets as (
                                   insert into transaction_set
                                     (tenant_id, interchange_id, group_control, set_control, type,

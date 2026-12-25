@@ -2,6 +2,8 @@ import type { Problem } from '../../target/generated/billing'
 
 const TIME_LIMIT = 15_000
 const FILE_TIME_LIMIT = 600_000
+const PAYER_TIME_LIMIT = 30_000
+const ASKS_A_PAYER = /\/eligibility-checks$/
 
 const READING = ['GET', 'HEAD']
 const STILL_RUNNING = 'urn:claimbuoy:problem:in-progress'
@@ -29,9 +31,14 @@ function randomHex(bytes: number) {
   return Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
+function limitOf(url: string, { body, method }: RequestInit) {
+  if (body instanceof Blob) return FILE_TIME_LIMIT
+  return method === 'POST' && ASKS_A_PAYER.test(url) ? PAYER_TIME_LIMIT : TIME_LIMIT
+}
+
 async function send<T>(url: string, options: RequestInit): Promise<T> {
   const traceId = randomHex(16)
-  const timeLimit = AbortSignal.timeout(options.body instanceof Blob ? FILE_TIME_LIMIT : TIME_LIMIT)
+  const timeLimit = AbortSignal.timeout(limitOf(url, options))
   const signal = options.signal ? AbortSignal.any([options.signal, timeLimit]) : timeLimit
   const response = await fetch(url, { ...options, signal, headers: { ...options.headers, traceparent: `00-${traceId}-${randomHex(8)}-01` } }).catch((failure: unknown) => {
     if (options.signal?.aborted) throw failure

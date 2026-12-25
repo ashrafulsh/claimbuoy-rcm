@@ -52,6 +52,8 @@ final class StubPartner {
     volatile int refuseWith;
     volatile boolean keepBeforeWaiting = true;
     volatile CountDownLatch heldPut;
+    volatile CountDownLatch heldReply;
+    volatile String said = "EB*1**ZA~\nMSG*ZZ CALL WOBBLE";
 
     void offer(String id, byte[] content) {
       hashes.put(id, sha256(content));
@@ -121,6 +123,8 @@ final class StubPartner {
         exchange.sendResponseHeaders(400, -1);
       } else if (mailbox.refuseWith > 0) {
         exchange.sendResponseHeaders(mailbox.refuseWith, -1);
+      } else if (wanted.equals("realtime")) {
+        reply(exchange, mailbox, body);
       } else if (wanted.equals("out")) {
         if (mailbox.endless) {
           endless(exchange);
@@ -149,6 +153,30 @@ final class StubPartner {
         take(exchange, mailbox, body);
       }
     }
+  }
+
+  private static void reply(HttpExchange exchange, Mailbox mailbox, byte[] body)
+      throws IOException {
+    if (mailbox.heldReply != null) {
+      await(mailbox.heldReply);
+    }
+    String asked = new String(body, US_ASCII);
+    String levels = asked.substring(asked.indexOf("HL*1"), asked.indexOf("DMG*"));
+    String set =
+        "ST*271*0001*005010X279A1~\nBHT*0022*11*ZZ*20261225*1015~\n"
+            + levels.replace("TRN*1", "TRN*2")
+            + mailbox.said
+            + "~\n";
+    byte[] answer =
+        Desk.envelope(
+            Integer.parseInt(asked.substring(90, 99)) + 500,
+            false,
+            "HB",
+            "005010X279A1",
+            set + "SE*%d*0001~\n".formatted(set.split("~").length));
+    exchange.getResponseHeaders().set("Content-Type", "application/edi-x12");
+    exchange.sendResponseHeaders(200, answer.length);
+    exchange.getResponseBody().write(answer);
   }
 
   private static boolean isSigned(HttpExchange exchange, String path, byte[] body) {

@@ -101,7 +101,19 @@ class TenantIsolationIT extends TenantIsolation {
                         (id, tenant_id, practice_id, patient_id, payer_id, order_no, relationship,
                          member_id_enc, member_id_bidx, effective)
                       select gen_random_uuid(), :tenant, practice_id, thirteen.id, two.id, 1, 'SELF',
-                             '', sha256(''), '[2026-01-01,)' from thirteen, two)
+                             '', sha256(''), '[2026-01-01,)' from thirteen, two
+                      returning id, practice_id, patient_id),
+                    fifteen as (
+                      insert into eligibility_check
+                        (tenant_id, practice_id, coverage_id, coverage_version, service_type,
+                         on_date, source, requested_at)
+                      select :tenant, practice_id, id, 0, 'ZA', '2026-07-31', 'PERSON', now()
+                        from fourteen),
+                    sixteen as (
+                      insert into planned_visit
+                        (tenant_id, practice_id, patient_id, coverage_id, visit_date, source)
+                      select :tenant, practice_id, patient_id, id, '2026-07-31', 'PERSON'
+                        from fourteen)
                     insert into adjustment_role_map (tenant_id, group_code, reason_code, role)
                     values (:tenant, 'PROVIDER', 'ZZ001', 'CONTRACTUAL')
                     """)

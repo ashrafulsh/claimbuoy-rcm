@@ -2,15 +2,22 @@ package io.claimbuoy.edi.adapter.out.http;
 
 import io.claimbuoy.edi.application.Exchange;
 import io.claimbuoy.edi.application.ExchangeSignature;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.Semaphore;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,6 +48,8 @@ class HttpExchange implements Exchange {
   private static final int LONGEST_ANSWER = 1024 * 1024;
   private static final String NOTHING =
       "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+  private static final int QUESTIONS_AT_ONCE = 20;
+  private static final MediaType X12 = MediaType.parseMediaType("application/edi-x12");
   private static final Pattern FILE_ID = Pattern.compile("[A-Za-z0-9][A-Za-z0-9_-]{0,99}");
   private static final Pattern HASH = Pattern.compile("[0-9a-f]{64}");
 
@@ -50,8 +59,20 @@ class HttpExchange implements Exchange {
           .connectTimeout(CONNECT)
           .followRedirects(HttpClient.Redirect.NEVER)
           .build();
+  private final Semaphore questions = new Semaphore(QUESTIONS_AT_ONCE);
+  private final CircuitBreakerRegistry breakers =
+      CircuitBreakerRegistry.of(
+          CircuitBreakerConfig.custom()
+              .slidingWindowSize(20)
+              .minimumNumberOfCalls(10)
+              .failureRateThreshold(50)
+              .waitDurationInOpenState(Duration.ofSeconds(30))
+              .permittedNumberOfCallsInHalfOpenState(2)
+              .ignoreExceptions(PartnerRefused.class)
+              .build());
   private final RestClient client;
   private final Duration patience;
+  private final Duration whileAPersonWaits;
   private final Set<String> origins;
   private final JsonMapper json;
   private final Clock clock;
@@ -60,10 +81,12 @@ class HttpExchange implements Exchange {
       RestClient.Builder builder,
       @Value("${claimbuoy.partner-origins}") Set<String> origins,
       @Value("${claimbuoy.partner-patience:PT30S}") Duration patience,
+      @Value("${claimbuoy.live-patience}") Duration whileAPersonWaits,
       JsonMapper json,
       Clock clock) {
     this.client = builder.build();
     this.patience = patience;
+    this.whileAPersonWaits = whileAPersonWaits;
     this.origins = Set.copyOf(origins);
     this.json = json;
     this.clock = clock;
@@ -162,6 +185,46 @@ class HttpExchange implements Exchange {
         position.state(), position.receipt() == null ? null : position.receipt().sha256());
   }
 
+  @Override
+  public byte[] ask(Line line, byte[] question) {
+    if (!questions.tryAcquire()) {
+      throw new PartnerAway("too many questions wait for an answer", null);
+    }
+    try {
+      return breakers
+          .circuitBreaker(line.partner().toString())
+          .executeSupplier(() -> askNow(line, question));
+    } catch (CallNotPermittedException open) {
+      throw new PartnerAway("the partner failed too often a moment ago", null);
+    } finally {
+      questions.release();
+    }
+  }
+
+  private byte[] askNow(Line line, byte[] question) {
+    return call(
+        request(line, whileAPersonWaits, HttpMethod.POST, "/realtime", sha256(question))
+            .contentType(X12)
+            .body(question),
+        HttpExchange::whole);
+  }
+
+  private static byte[] whole(InputStream content) throws IOException {
+    byte[] body = content.readNBytes(LONGEST_ANSWER + 1);
+    if (body.length > LONGEST_ANSWER) {
+      throw new UncheckedIOException(new IOException("the answer is too long"));
+    }
+    return body;
+  }
+
+  private static String sha256(byte[] content) {
+    try {
+      return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(content));
+    } catch (NoSuchAlgorithmException impossible) {
+      throw new IllegalStateException(impossible);
+    }
+  }
+
   private RequestBodySpec request(
       Line line, Duration limit, HttpMethod method, String path, String bodyHash) {
     if (!mayBeCalled(line.address())) {
@@ -184,11 +247,7 @@ class HttpExchange implements Exchange {
     return call(
         request,
         content -> {
-          byte[] body = content.readNBytes(LONGEST_ANSWER + 1);
-          if (body.length > LONGEST_ANSWER) {
-            throw new IOException("the answer is too long");
-          }
-          T read = json.readValue(body, type);
+          T read = json.readValue(whole(content), type);
           if (read == null) {
             throw new IOException("the answer is empty");
           }

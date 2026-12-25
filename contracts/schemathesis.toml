@@ -3,5 +3,5 @@ include-operation-id-regex = "^list"
 checks.positive_data_acceptance.expected-statuses = ["2xx", "3xx", "400", "401", "403", "404", "409", "429", "5xx"]
 
 [[operations]]
-include-operation-id-regex = "^(activate|add|change|deactivate|discard|end|lookUp|quote|release|replay|test|upload)"
+include-operation-id-regex = "^(activate|add|apply|change|check|deactivate|discard|end|lookUp|plan|quote|release|remove|replay|test|upload)"
 checks.positive_data_acceptance.expected-statuses = ["2xx", "3xx", "401", "403", "404", "409", "412", "422", "428", "429", "5xx"]

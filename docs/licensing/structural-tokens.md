@@ -1,6 +1,6 @@
 # Fixed switches that are real
 
-Some short codes decide how a file is read. Without them no program could open it, so they are the real ones. Each was read in a public document of CMS; [schema-sources.md](schema-sources.md) lists the documents. The words in the column "Use" are ours.
+Some short codes decide how a file is read. Without them no program could open it, so they are the real ones. Each was read in a public document of CMS or of a Medicaid agency; [schema-sources.md](schema-sources.md) lists the documents. The words in the column "Use" are ours.
 
 All other codes in the repository, such as reasons of adjustments, claim status, procedures and diagnoses, are invented and start with `ZZ`.
 
@@ -72,3 +72,26 @@ All other codes in the repository, such as reasons of adjustments, claim status,
 | TA104 | `A`, `E`, `R` | envelope accepted, accepted with errors, refused | CMS-ACK | 64 |
 | IK501, AK901 | `A`, `E`, `P`, `R` | accepted, with errors, partly, refused | CMS-ACK | 68 |
 | STC03 | `WQ`, `U` | accepted, refused | CMS-ACK | 26 |
+| GS01 | `HS`, `HB` | group of questions, group of answers about eligibility | HETS | 135, 136 |
+| GS08, ST03 | `005010X279A1` | eligibility | HETS | 135, 136 |
+| BHT01, BHT02 | `0022`, `13`, `11` | a question, an answer | DC-271 | 15, 20 |
+| HL03 | `20`, `21`, `22` | payer, asking provider, insured person | DC-271 | 16, 17 |
+| HL03, NM101 | `23`, `03` | a patient who is not the insured person | HI-271 | 14, 15 |
+| NM101 | `1P` | asking provider | DC-271 | 17 |
+| TRN01 | `1`, `2` | our number in a question, the same number in its answer | DC-271 | 17, 24 |
+| DTP01 | `291` | day asked about | DC-271 | 18 |
+| DTP01 | `307` | days on which the coverage is valid | DC-271 | 21 |
+| DTP01 | `356`, `357` | first day, last day of an entry | GHP-271 | 22 |
+| DTP02 | `RD8` | two dates with a hyphen | DC-271 | 26 |
+| EB01 | `1`, `6` | active, inactive | HETS | 37, 38 |
+| EB01 | `A`, `B`, `C` | share of the patient, amount for each visit, deductible | HETS | 42, 45 |
+| EB01 | `G` | most that the patient pays | OH-271 | 29 |
+| EB06 | `23`, `26` | the whole amount | HETS | 42, 45 |
+| EB06 | `29` | what is left of an amount | HETS | 42 |
+| EB02 | `IND` | for one person, not for a family | OH-271 | 29 |
+| EB12 | `N` | outside of the network of the payer | OH-271 | 30 |
+| AAA01, AAA03 | `N`, `Y` | the question is refused, with a reason | OH-271 | 28 |
+| AAA03 | `75` | the insured person is not known | OH-271 | 28 |
+| AAA03 | `67` | the patient is not known | IN-271 | 40 |
+
+`GHP-271` is the eligibility guide of Medicare for group health plans, version 5.3 (https://www.cms.gov/Medicare/Coordination-of-Benefits-and-Recovery/Mandatory-Insurer-Reporting-For-Group-Health-Plans/Downloads/New-Downloads/MMSEA-111-270-271-Health-Care-Eligibility-Benefit-Inquiry.pdf), `HI-271` is the eligibility guide of Hawaii Medicaid (https://medquest.hawaii.gov/content/dam/formsanddocuments/resources/Provider-Resources/HI_270_271_v01_20110914.pdf, copy of web.archive.org), `IN-271` the one of the Indiana health department (https://www.in.gov/health/cshcs/files/ISDH_Companion_Guide_270-271V1_2.pdf), `OH-271` the one of Ohio Medicaid, version 1.11 (https://dam.assets.ohio.gov/image/upload/medicaid.ohio.gov/Providers/MITS/HIPAA%205010%20Implementation/CompanionGuide/Ohio270-271.pdf).

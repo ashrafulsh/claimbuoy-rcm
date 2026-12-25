@@ -72,6 +72,26 @@ class Desk {
     return new Office(tenant, partner.id(), StubPartner.LOCAL.mailbox(mailbox));
   }
 
+  Office openFor(UUID payer) {
+    Office office = open();
+    read(
+        office,
+        () ->
+            database
+                .sql(
+                    """
+                    insert into payer_ref (payer_id, tenant_id, electronic_id, name, kind, version)
+                    values (?, ?, 'ZZPAY01', 'Zorblatt', 'COMMERCIAL', 1)
+                    """)
+                .params(payer, office.tenant())
+                .update());
+    read(
+        office,
+        () ->
+            database.sql("update partner set payer_ids = array[?]::uuid[]").param(payer).update());
+    return office;
+  }
+
   static String address(String mailbox) {
     return StubPartner.LOCAL.origin() + "/mailbox/" + mailbox;
   }

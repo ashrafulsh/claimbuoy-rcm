@@ -65,6 +65,14 @@ export const routes: RouteObject[] = [
             children: [{ path: '/patients/:id/coverages/new', lazy: async () => ({ Component: (await import('./patients/NewCoveragePage')).NewCoveragePage }) }],
           },
           {
+            element: <OnlyWith permission="eligibility.read" />,
+            children: [{ path: '/eligibility', lazy: async () => ({ Component: (await import('./eligibility/EligibilityPage')).EligibilityPage }) }],
+          },
+          {
+            element: <OnlyWith permission="eligibility.write" />,
+            children: [{ path: '/eligibility/load', lazy: async () => ({ Component: (await import('./eligibility/LoadVisitsPage')).LoadVisitsPage }) }],
+          },
+          {
             element: <OnlyWith permission="platform.queue.read" />,
             children: [
               { path: '/system-check', lazy: async () => ({ Component: (await import('./system-check/SystemCheckPage')).SystemCheckPage }) },

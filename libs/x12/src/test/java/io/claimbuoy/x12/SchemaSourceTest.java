@@ -8,7 +8,9 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -21,11 +23,13 @@ import org.w3c.dom.Node;
 class SchemaSourceTest {
   private static final Path SOURCES = Path.of("../../docs/licensing/schema-sources.md");
   private static final Pattern ROW =
-      Pattern.compile("\\| (\\S+) \\| (\\S+) \\| ([^|]+) \\| (CMS-\\S+) \\| (\\d[\\d, ]*) \\|");
-  private static final String UNUSED = "UNUSED";
+      Pattern.compile(
+          "\\| (\\S+) \\| (\\S+) \\| ([^|]+) \\| ([A-Z0-9-]+(?:, [A-Z0-9-]+)*) \\| (\\d[\\d, ]*) \\|");
+  private static final List<String> WITHOUT_LENGTH = List.of("UNUSED", "UNMEASURED");
+  private static final String NONE = "none printed";
 
   @ParameterizedTest
-  @ValueSource(strings = {"837P", "835", "999", "277CA"})
+  @ValueSource(strings = {"837P", "835", "999", "277CA", "270", "271"})
   void eachPositionHasAPublicPage(String pack) throws Exception {
     assertThat(positions(pack)).isEqualTo(rows(pack));
   }
@@ -34,9 +38,14 @@ class SchemaSourceTest {
   void eachSourceHasAnAddressOfAPublicBody() throws Exception {
     String text = Files.readString(SOURCES);
 
-    for (String key : List.of("CMS-837P", "CMS-835", "CMS-ACK")) {
-      assertThat(text)
-          .containsPattern("\\| " + key + " \\| [^|]+ \\| https://www\\.cms\\.gov/\\S+ \\|");
+    Set<String> keys = new TreeSet<>();
+    ROW.matcher(text).results().forEach(row -> keys.addAll(List.of(row.group(4).split(", "))));
+    assertThat(keys).contains("CMS-837P", "CMS-835", "CMS-ACK");
+    for (String key : keys) {
+      assertThat(text).containsPattern("\\| " + key + " \\| [^|]+ \\| https://\\S+ \\|");
+      if (key.startsWith("CMS-")) {
+        assertThat(text).containsPattern("\\| " + key + " \\| [^|]+ \\| https://www\\.cms\\.gov/");
+      }
     }
   }
 
@@ -73,13 +82,16 @@ class SchemaSourceTest {
         if (part.getTagName().equals("composite")) {
           int component = 0;
           for (Element inner : composites.get(name)) {
-            listed.add(position + "-" + ++component + " " + length(inner.getAttribute("type")));
+            component++;
+            if (!WITHOUT_LENGTH.contains(inner.getAttribute("type"))) {
+              listed.add(position + "-" + component + " " + length(inner.getAttribute("type")));
+            }
           }
-        } else if (!name.equals(UNUSED)) {
+        } else if (!WITHOUT_LENGTH.contains(name)) {
           listed.add(position + " " + length(name));
         }
       }
-      segments.put(type.getAttribute("name"), String.join(", ", listed));
+      segments.put(type.getAttribute("name"), listed.isEmpty() ? NONE : String.join(", ", listed));
     }
     return segments;
   }

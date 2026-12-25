@@ -10,7 +10,7 @@ public final class Answers {
 
   private static final String VERSION = "005010X231A1";
   private static final DateTimeFormatter SHORT = format("uuMMdd*HHmm");
-  private static final DateTimeFormatter LONG = format("uuuuMMdd*HHmm");
+  static final DateTimeFormatter LONG = format("uuuuMMdd*HHmm");
 
   private Answers() {}
 
@@ -52,7 +52,7 @@ public final class Answers {
     return group.type().equals("HP") ? "005010X221A1" : "005010X222A1";
   }
 
-  private static String interchange(
+  static String interchange(
       String from,
       String to,
       int controlNumber,

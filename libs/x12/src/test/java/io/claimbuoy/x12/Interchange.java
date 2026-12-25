@@ -32,6 +32,10 @@ final class Interchange {
     return new Interchange("HC", "837", "005010X222A1", "000000004");
   }
 
+  static Interchange eligibilityAnswer() {
+    return new Interchange("HB", "271", "005010X279A1", "000000005");
+  }
+
   Interchange production() {
     usage = "P";
     return this;

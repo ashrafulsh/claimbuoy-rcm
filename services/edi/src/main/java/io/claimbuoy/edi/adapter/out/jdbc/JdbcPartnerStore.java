@@ -104,6 +104,17 @@ class JdbcPartnerStore implements PartnerStore {
   }
 
   @Override
+  public Optional<Partner> ofPayer(UUID payer) {
+    return database
+        .sql(
+            SELECT
+                + " where status = 'ACTIVE' and payer_ids @> array[:payer]::uuid[] order by id limit 1")
+        .param("payer", payer)
+        .query(JdbcPartnerStore::partner)
+        .optional();
+  }
+
+  @Override
   public Optional<String> secret(UUID id) {
     return database
         .sql("select secret_enc from partner where id = :id")

@@ -4,7 +4,7 @@ info:
   version: 0.1.0
   description: >-
     Files and messages to and from partners. For now it holds the messages that could not be handled. Every refusal is a problem
-    of RFC 9457. `x-permission` names the permission of contracts/permissions.yaml that a caller needs.
+    of RFC 9457. `x-permission` names the permission of contracts/permissions.yaml that a caller needs, `x-callers` the services that may call an internal address.
   license:
     name: Apache-2.0
     url: https://www.apache.org/licenses/LICENSE-2.0
@@ -13,6 +13,8 @@ servers:
 security:
   - signIn: []
 tags:
+  - name: Inquiries
+    description: Questions that a payer answers at once
   - name: DeadLetters
     description: Messages between the services that could not be handled
 paths:
@@ -249,6 +251,50 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ExchangedFile" }
         default: { $ref: "#/components/responses/Refused" }
+  /internal/v1/eligibility:
+    post:
+      tags: [Inquiries]
+      operationId: askEligibility
+      summary: Ask the payer now whether a coverage is active
+      description: >-
+        Waits up to 20 seconds. The same check asks once and gets the same answer again. The result also leaves as the
+        event EligibilityAnswered. The answer 503 means that the payer did not answer and the caller should queue the check.
+      x-callers: [billing]
+      x-repeatable: true
+      security:
+        - serviceSignIn: []
+      parameters:
+        - { $ref: "#/components/parameters/Tenant" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EligibilityWish" }
+      responses:
+        "200":
+          description: What the payer said, or why it cannot be asked
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EligibilityFindings" }
+        default: { $ref: "#/components/responses/Refused" }
+  /internal/v1/eligibility/{id}/words:
+    get:
+      tags: [Inquiries]
+      operationId: getEligibilityWords
+      summary: The parts of an answer that may name a person
+      x-callers: [billing]
+      security:
+        - serviceSignIn: []
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - { $ref: "#/components/parameters/Tenant" }
+      responses:
+        "200":
+          description: The member id of the payer and its texts
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EligibilityWords" }
+        default: { $ref: "#/components/responses/Refused" }
 components:
   securitySchemes:
     signIn:
@@ -256,6 +302,11 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: Access token of a person with the audience cb-api
+    serviceSignIn:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token of a service with the audience cb-internal
   headers:
     ETag:
       description: Version of this entry, for If-Match
@@ -265,6 +316,12 @@ components:
       name: id
       in: path
       required: true
+      schema: { type: string, format: uuid }
+    Tenant:
+      name: X-CB-Tenant
+      in: header
+      required: true
+      description: Tenant of the caller's own work
       schema: { type: string, format: uuid }
     IdempotencyKey:
       name: Idempotency-Key
@@ -449,6 +506,78 @@ components:
         matched: { type: boolean, description: Whether we sent what the answer is about }
         code: { type: string }
         issues:
+          type: array
+          items: { type: string }
+    EligibilityWish:
+      type: object
+      required: [checkId, practiceId, trace, payerId, payerName, payerCode, providerName, npi, memberId, subscriber, serviceType, onDate]
+      properties:
+        checkId: { type: string, format: uuid }
+        practiceId: { type: string, format: uuid }
+        trace: { type: string, pattern: "^[A-Z0-9]{20}$" }
+        payerId: { type: string, format: uuid }
+        payerName: { type: string }
+        payerCode: { type: string }
+        providerName: { type: string }
+        npi: { type: string }
+        memberId: { type: string }
+        subscriber: { $ref: "#/components/schemas/AskedPerson" }
+        patient:
+          type: object
+          nullable: true
+          description: Left out or null when the patient holds the insurance
+          allOf:
+            - $ref: "#/components/schemas/AskedPerson"
+        serviceType: { type: string }
+        onDate: { type: string, format: date }
+    AskedPerson:
+      type: object
+      description: The patient is only named when somebody else holds the insurance
+      required: [firstName, lastName, birthDate, sex]
+      properties:
+        firstName: { type: string }
+        lastName: { type: string }
+        birthDate: { type: string, format: date }
+        sex: { type: string, enum: [F, M, U] }
+    EligibilityFindings:
+      type: object
+      required: [state, otherMember, texts, refusals, benefits]
+      properties:
+        state: { type: string, enum: [ACTIVE, INACTIVE, NOT_FOUND, REJECTED, UNCLEAR, FAILED] }
+        trouble: { type: string, enum: [NO_ANSWER, NO_PARTNER, NOT_WRITABLE] }
+        copayCents: { type: integer, format: int64 }
+        coinsurance: { type: number }
+        deductibleTotalCents: { type: integer, format: int64 }
+        deductibleLeftCents: { type: integer, format: int64 }
+        endedOn: { type: string, format: date }
+        otherMember: { type: boolean }
+        texts: { type: boolean }
+        refusals:
+          type: array
+          items: { type: string }
+        benefits:
+          type: array
+          items: { $ref: "#/components/schemas/EligibilityBenefit" }
+    EligibilityBenefit:
+      type: object
+      required: [kind, covered, serviceTypes, period, inNetwork, procedure]
+      properties:
+        kind: { type: string }
+        covered: { type: string }
+        serviceTypes:
+          type: array
+          items: { type: string }
+        period: { type: string }
+        cents: { type: integer, format: int64 }
+        share: { type: number }
+        inNetwork: { type: string }
+        procedure: { type: string }
+    EligibilityWords:
+      type: object
+      required: [memberId, texts]
+      properties:
+        memberId: { type: string }
+        texts:
           type: array
           items: { type: string }
     ReleaseReason:

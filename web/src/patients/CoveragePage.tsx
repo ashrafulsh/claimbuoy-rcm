@@ -1,6 +1,7 @@
 import { useNavigate, useParams } from 'react-router'
 import { changeCoverage, type Coverage, type CoverageChange } from '../../target/generated/billing'
 import { asRead } from '../admin/fields'
+import { EligibilitySection } from '../eligibility/EligibilitySection'
 import { EntryNotFound } from '../session/access'
 import { useSession } from '../session/session'
 import { ButtonLink, FormField, FormPage, PageHeader, Select, When } from '../ui'
@@ -57,6 +58,8 @@ export function CoveragePage() {
             >
               <span>{writes ? 'Correct a mistake here. When the payer sent a new card, begin a new member id, so that older visits keep the old one.' : 'What the insurance card says.'}</span>
             </PageHeader>
+            {may('eligibility.read') ? <EligibilitySection key={coverage.head.version} coverage={coverage} changed={changed} /> : null}
+            <h2>What the card says</h2>
             {writes ? (
               <FormPage<Values>
                 submit="Save coverage"

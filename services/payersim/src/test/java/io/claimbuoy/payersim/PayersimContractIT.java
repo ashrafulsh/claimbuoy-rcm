@@ -1,10 +1,14 @@
 package io.claimbuoy.payersim;
 
+import static java.nio.charset.StandardCharsets.US_ASCII;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jayway.jsonpath.JsonPath;
+import io.claimbuoy.payersim.domain.EligibilityReplyTest;
 import io.claimbuoy.testkit.PartnerContract;
 import java.net.http.HttpResponse;
+import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -43,6 +47,34 @@ class PayersimContractIT {
     assertThat(mail.get("/out/" + id).headers().firstValue("Content-Type"))
         .hasValue("application/octet-stream");
     assertThat(mail.post("/out/" + id + "/confirm").statusCode()).isEqualTo(204);
+  }
+
+  @Test
+  void aQuestionIsAnsweredAtOnceAndSeenOnce() {
+    byte[] question = EligibilityReplyTest.question(9, "ZZM0000001").getBytes(US_ASCII);
+
+    HttpResponse<String> first = mail.send("POST", "/realtime", question, Instant.now(), "");
+    HttpResponse<String> again = mail.send("POST", "/realtime", question, Instant.now(), "");
+
+    assertThat(first.statusCode()).as(first.body()).isEqualTo(200);
+    assertThat(first.headers().firstValue("Content-Type")).hasValue("application/edi-x12");
+    assertThat(first.body()).contains("EB*1**ZA~");
+    assertThat(again.body()).contains("EB*1**ZA~");
+    List<String> seen = JsonPath.read(mail.admin("open", "").body(), "$.files[*].name");
+    assertThat(seen).containsExactly("270-000000009.txt");
+  }
+
+  @Test
+  void aSilentPayerAndAStrangerGetNoAnswer() {
+    byte[] question = EligibilityReplyTest.question(9, "ZZM0000020").getBytes(US_ASCII);
+
+    assertThat(mail.send("POST", "/realtime", question, Instant.now(), "").statusCode())
+        .isEqualTo(504);
+    assertThat(mail.send("POST", "/realtime", question, Instant.now(), "x").statusCode())
+        .isEqualTo(401);
+    assertThat(
+            mail.send("POST", "/realtime", Mail.claims(3, "0001"), Instant.now(), "").statusCode())
+        .isEqualTo(422);
   }
 
   private static void follows(String schema, int status, HttpResponse<String> answer) {

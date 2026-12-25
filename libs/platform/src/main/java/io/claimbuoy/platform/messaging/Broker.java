@@ -16,6 +16,7 @@ interface Broker {
       String destination,
       String key,
       String traceparent,
+      int priority,
       String body) {}
 
   record Answers(Set<Long> sent, Map<Long, String> refused, Set<String> stopped) {

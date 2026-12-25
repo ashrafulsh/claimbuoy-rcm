@@ -6,6 +6,8 @@ import io.claimbuoy.payersim.application.Mailbox.Later;
 import io.claimbuoy.payersim.application.Mailbox.Offered;
 import io.claimbuoy.payersim.application.Mailbox.Taken;
 import io.claimbuoy.payersim.domain.Answers;
+import io.claimbuoy.payersim.domain.EligibilityQuestion;
+import io.claimbuoy.payersim.domain.EligibilityReply;
 import io.claimbuoy.payersim.domain.SentEnvelope;
 import java.time.Clock;
 import java.time.Duration;
@@ -21,18 +23,25 @@ public class PartnerDesk {
   public record Receipt(Taken file, boolean replayed) {}
 
   private static final String ANSWERS = "FA";
+  private static final int NO_ANSWER_IN_TIME = 20;
 
   private final Mailbox mailbox;
   private final TransactionTemplate transaction;
   private final Clock clock;
   private final Duration answerAfter;
+  private final Duration silence;
 
   public PartnerDesk(
-      Mailbox mailbox, TransactionTemplate transaction, Clock clock, Duration answerAfter) {
+      Mailbox mailbox,
+      TransactionTemplate transaction,
+      Clock clock,
+      Duration answerAfter,
+      Duration silence) {
     this.mailbox = mailbox;
     this.transaction = transaction;
     this.clock = clock;
     this.answerAfter = answerAfter;
+    this.silence = silence;
   }
 
   public Receipt take(String partner, String name, byte[] body) {
@@ -57,6 +66,38 @@ public class PartnerDesk {
           }
           return new Receipt(first, true);
         });
+  }
+
+  public byte[] ask(String partner, byte[] body) {
+    EligibilityQuestion question =
+        EligibilityQuestion.read(body)
+            .orElseThrow(() -> new Refusal(422, "question-unreadable", "This is not a question."));
+    SentEnvelope sent = question.envelope();
+    transaction.executeWithoutResult(
+        status -> {
+          mailbox.open(partner);
+          mailbox.take(
+              partner,
+              "270-%09d.txt".formatted(sent.controlNumber()),
+              sent.sender(),
+              sent.controlNumber(),
+              body);
+        });
+    if (question.scenario() == NO_ANSWER_IN_TIME) {
+      staySilent();
+      throw new Refusal(504, "payer-silent", "The payer did not answer.");
+    }
+    LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
+    int number = transaction.execute(status -> mailbox.nextControlNumber());
+    return EligibilityReply.to(question, number, now, now.toLocalDate()).getBytes(US_ASCII);
+  }
+
+  private void staySilent() {
+    try {
+      Thread.sleep(silence);
+    } catch (InterruptedException stopped) {
+      Thread.currentThread().interrupt();
+    }
   }
 
   private void answer(String partner, SentEnvelope sent) {
