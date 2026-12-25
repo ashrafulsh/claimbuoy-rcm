@@ -3,6 +3,8 @@ import { useSession } from '../session/session'
 import { ButtonLink, DataTable, PageHeader, useAddress, type Column } from '../ui'
 import { SET_STATES } from './CodeSetsPage'
 
+export const shownStatus = ({ status, practiceId }: FeeSchedule) => (practiceId && status === 'CHECKED' ? 'ACTIVE' : status)
+
 const COLUMNS: Column<FeeSchedule>[] = [
   { name: 'name', title: 'Fee schedule', type: 'text', value: ({ name }) => name, to: ({ id }) => `/setup/fee-schedules/${id}` },
   { name: 'version', title: 'Version', type: 'text', width: 110, value: ({ version }) => version },
@@ -10,7 +12,7 @@ const COLUMNS: Column<FeeSchedule>[] = [
   { name: 'first', title: 'From', type: 'time', width: 130, value: ({ firstDay }) => firstDay },
   { name: 'last', title: 'To', type: 'time', width: 130, value: ({ lastDay }) => lastDay },
   { name: 'rows', title: 'Fees', type: 'number', unit: '', width: 110, value: ({ rows }) => rows },
-  { name: 'state', title: 'State', type: 'state', width: 190, value: ({ status }) => status, states: SET_STATES },
+  { name: 'state', title: 'State', type: 'state', width: 190, value: shownStatus, states: SET_STATES },
 ]
 
 export function FeeSchedulesPage() {

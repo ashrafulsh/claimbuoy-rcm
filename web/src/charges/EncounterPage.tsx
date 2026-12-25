@@ -103,7 +103,10 @@ function Void({ visit, changed }: { visit: Encounter; changed: () => Promise<unk
   }
   if (!may('encounter.void.write')) return null
   return (
-    <ConfirmAction
+    <section>
+      <h2>Was it wrong?</h2>
+      <p>Take it back, then write it again.</p>
+      <ConfirmAction
       action="Take back visit"
       object={visit.patientNumber}
       effect="All charges of this visit go away and the units of authorizations come back. After the day it was made final, a second person has to agree."
@@ -113,6 +116,7 @@ function Void({ visit, changed }: { visit: Encounter; changed: () => Promise<unk
         await changed()
       }}
     />
+    </section>
   )
 }
 
@@ -150,9 +154,11 @@ function Final({ visit, changed }: { visit: Encounter; changed: () => Promise<un
       {state === 'FINALIZED' ? (
         <>
           {may('encounter.write') ? (
-            <p>
-              Something is missing on it? <Link to={`/patients/${visit.patientId}/encounters/new?parent=${visit.id}`}>Add a late charge</Link>, a final visit is not opened again.
-            </p>
+            <section>
+              <h2>Something is missing?</h2>
+              <p>A final visit is not opened again. What was missing on it becomes a visit of its own.</p>
+              <ButtonLink to={`/patients/${visit.patientId}/encounters/new?parent=${visit.id}`}>Add a late charge</ButtonLink>
+            </section>
           ) : null}
           <Void visit={visit} changed={changed} />
         </>

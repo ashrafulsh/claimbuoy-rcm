@@ -6,6 +6,7 @@ import { EntryNotFound } from '../session/access'
 import { useSession } from '../session/session'
 import { PageHeader, StateView, StatusTag, When } from '../ui'
 import { SET_STATES } from './CodeSetsPage'
+import { shownStatus } from './FeeSchedulesPage'
 import { BadRows, FileStep } from './FileStep'
 
 export function FeeSchedulePage() {
@@ -25,7 +26,7 @@ export function FeeSchedulePage() {
     <>
       <PageHeader title={schedule.name}>
         <p className="cb-facts-line">
-          <StatusTag state={schedule.status} states={SET_STATES} />
+          <StatusTag state={shownStatus(schedule)} states={SET_STATES} />
           <span>{schedule.payerName ?? schedule.practiceName}</span>
           <span>Version {schedule.version}</span>
         </p>

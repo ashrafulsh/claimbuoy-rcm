@@ -89,14 +89,20 @@ create table charge_line (
 );
 
 create function part_of_an_open_encounter() returns trigger language plpgsql as $$
+declare
+  kept text;
 begin
-  if tg_op <> 'INSERT' and not exists (
-      select 1 from encounter where id = old.encounter_id and state = 'OPEN' for share) then
-    raise exception 'the encounter is final' using errcode = 'restrict_violation';
+  if tg_op <> 'INSERT' then
+    select state into kept from encounter where id = old.encounter_id for share;
+    if kept <> 'OPEN' then
+      raise exception 'the encounter is final' using errcode = 'restrict_violation';
+    end if;
   end if;
-  if tg_op <> 'DELETE' and not exists (
-      select 1 from encounter where id = new.encounter_id and state = 'OPEN' for share) then
-    raise exception 'the encounter is final' using errcode = 'restrict_violation';
+  if tg_op <> 'DELETE' then
+    select state into kept from encounter where id = new.encounter_id for share;
+    if kept <> 'OPEN' then
+      raise exception 'the encounter is final' using errcode = 'restrict_violation';
+    end if;
   end if;
   return coalesce(new, old);
 end
