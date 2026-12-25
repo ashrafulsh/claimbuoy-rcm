@@ -46,6 +46,7 @@
     <jacoco.version>0.8.16</jacoco.version>
     <pitest.version>1.31.1</pitest.version>
     <pitest-junit5.version>1.2.3</pitest-junit5.version>
+    <hapi-fhir.version>8.12.2</hapi-fhir.version>
     <json-schema-validator.version>3.0.9</json-schema-validator.version>
     <openapi-generator.version>7.28.0</openapi-generator.version>
     <cyclonedx.version>2.9.3</cyclonedx.version>
@@ -58,6 +59,46 @@
 
   <dependencyManagement>
     <dependencies>
+      <dependency>
+        <groupId>ca.uhn.hapi.fhir</groupId>
+        <artifactId>hapi-fhir-validation</artifactId>
+        <version>${hapi-fhir.version}</version>
+        <exclusions>
+          <exclusion><groupId>com.squareup.okhttp3</groupId><artifactId>*</artifactId></exclusion>
+          <exclusion><groupId>com.squareup.okio</groupId><artifactId>*</artifactId></exclusion>
+          <exclusion><groupId>com.nimbusds</groupId><artifactId>*</artifactId></exclusion>
+        </exclusions>
+      </dependency>
+      <dependency>
+        <groupId>ca.uhn.hapi.fhir</groupId>
+        <artifactId>hapi-fhir-structures-r4</artifactId>
+        <version>${hapi-fhir.version}</version>
+        <exclusions>
+          <exclusion><groupId>com.squareup.okhttp3</groupId><artifactId>*</artifactId></exclusion>
+          <exclusion><groupId>com.squareup.okio</groupId><artifactId>*</artifactId></exclusion>
+          <exclusion><groupId>com.nimbusds</groupId><artifactId>*</artifactId></exclusion>
+        </exclusions>
+      </dependency>
+      <dependency>
+        <groupId>ca.uhn.hapi.fhir</groupId>
+        <artifactId>hapi-fhir-validation-resources-r4</artifactId>
+        <version>${hapi-fhir.version}</version>
+        <exclusions>
+          <exclusion><groupId>com.squareup.okhttp3</groupId><artifactId>*</artifactId></exclusion>
+          <exclusion><groupId>com.squareup.okio</groupId><artifactId>*</artifactId></exclusion>
+          <exclusion><groupId>com.nimbusds</groupId><artifactId>*</artifactId></exclusion>
+        </exclusions>
+      </dependency>
+      <dependency>
+        <groupId>ca.uhn.hapi.fhir</groupId>
+        <artifactId>hapi-fhir-caching-caffeine</artifactId>
+        <version>${hapi-fhir.version}</version>
+        <exclusions>
+          <exclusion><groupId>com.squareup.okhttp3</groupId><artifactId>*</artifactId></exclusion>
+          <exclusion><groupId>com.squareup.okio</groupId><artifactId>*</artifactId></exclusion>
+          <exclusion><groupId>com.nimbusds</groupId><artifactId>*</artifactId></exclusion>
+        </exclusions>
+      </dependency>
       <dependency>
         <groupId>com.networknt</groupId>
         <artifactId>json-schema-validator</artifactId>

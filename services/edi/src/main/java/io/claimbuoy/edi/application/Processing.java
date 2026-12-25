@@ -6,9 +6,11 @@ import io.claimbuoy.edi.domain.RawFile.Reason;
 import io.claimbuoy.edi.domain.RawFile.State;
 import io.claimbuoy.edi.domain.Reading;
 import io.claimbuoy.platform.audit.NotAudited;
+import io.claimbuoy.x12.X12Event.AuthorizationAnswer;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.time.Duration;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -21,6 +23,7 @@ public class Processing {
   private final FileStore store;
   private final PartnerStore partners;
   private final Answering answering;
+  private final Authorizations authorizations;
   private final FileMetrics metrics;
   private final TransactionTemplate transaction;
 
@@ -28,11 +31,13 @@ public class Processing {
       FileStore store,
       PartnerStore partners,
       Answering answering,
+      Authorizations authorizations,
       FileMetrics metrics,
       TransactionTemplate transaction) {
     this.store = store;
     this.partners = partners;
     this.answering = answering;
+    this.authorizations = authorizations;
     this.metrics = metrics;
     this.transaction = transaction;
   }
@@ -63,7 +68,9 @@ public class Processing {
     Partner partner = transaction.execute(status -> partners.find(file.partnerId())).orElseThrow();
     Reading reading = read(file);
     Optional<Reason> trouble = reading.trouble(partner.details(), file.waived());
-    if (trouble.isEmpty() && !kept(file, partner, reading, token)) {
+    List<AuthorizationAnswer> decided =
+        trouble.isEmpty() ? authorizations.in(file, reading) : List.of();
+    if (trouble.isEmpty() && !kept(file, partner, reading, decided, token)) {
       trouble = Optional.of(Reason.CONTROL_NUMBER_REUSED);
     }
     trouble.ifPresent(
@@ -91,7 +98,12 @@ public class Processing {
     }
   }
 
-  private boolean kept(RawFile file, Partner partner, Reading reading, UUID token) {
+  private boolean kept(
+      RawFile file,
+      Partner partner,
+      Reading reading,
+      List<AuthorizationAnswer> decided,
+      UUID token) {
     return transaction.execute(
         status -> {
           if (!store.keep(file, reading)) {
@@ -99,6 +111,7 @@ public class Processing {
             return false;
           }
           answering.answer(partner, reading);
+          authorizations.pushed(file, decided);
           end(
               file.id(),
               token,

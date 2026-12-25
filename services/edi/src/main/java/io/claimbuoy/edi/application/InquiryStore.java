@@ -1,10 +1,17 @@
 package io.claimbuoy.edi.application;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 public interface InquiryStore {
+
+  enum Kind {
+    ELIGIBILITY,
+    AUTHORIZATION
+  }
 
   enum State {
     OPEN,
@@ -14,19 +21,25 @@ public interface InquiryStore {
 
   record Inquiry(
       UUID id,
-      UUID check,
+      UUID subject,
       UUID practice,
       UUID partner,
+      String trace,
       UUID request,
       UUID response,
       State state,
       boolean isBeingAsked) {}
 
-  Optional<Inquiry> byTrace(String trace);
+  Optional<Inquiry> byTrace(Kind kind, String trace, int round);
 
-  Optional<Inquiry> byCheck(UUID check);
+  Optional<Inquiry> lastOf(Kind kind, UUID subject);
 
-  Optional<UUID> open(UUID partner, UUID practice, String trace, UUID check);
+  Optional<Inquiry> lastAnswered(Kind kind, UUID subject);
+
+  List<Inquiry> lastOfTraces(Kind kind, UUID partner, Set<String> traces);
+
+  Optional<UUID> open(
+      Kind kind, UUID partner, UUID practice, String trace, int round, UUID subject);
 
   void written(UUID id, UUID request);
 
@@ -35,6 +48,8 @@ public interface InquiryStore {
   void release(UUID id);
 
   boolean answered(UUID id, UUID response);
+
+  void answeredByFile(List<UUID> ids, UUID response);
 
   int unanswered(UUID id, String error, int most);
 }

@@ -192,6 +192,21 @@ class Desk {
             .formatted(set));
   }
 
+  static byte[] authorization(int number, String asked, String decided) {
+    String levels =
+        asked
+            .substring(asked.indexOf("HL*1*"), asked.indexOf("UM*"))
+            .replaceAll("DMG[^~]*~\\s*", "")
+            .replace("TRN*1", "TRN*2");
+    return authorizationAnswer(number, levels + decided + "~\n");
+  }
+
+  static byte[] authorizationAnswer(int number, String levels) {
+    String set = "ST*278*0001*005010X217~\nBHT*0007*11*ZZ*20261225*1015*18~\n" + levels;
+    return envelope(
+        number, false, "HI", "005010X217", set + "SE*%d*0001~\n".formatted(set.split("~").length));
+  }
+
   static byte[] envelope(int number, boolean asks, String kind, String version, String sets) {
     return envelope(number, asks, kind, version, sets, 1);
   }

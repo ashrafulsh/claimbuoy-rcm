@@ -18,6 +18,8 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.Semaphore;
+import java.util.function.IntConsumer;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -50,6 +52,7 @@ class HttpExchange implements Exchange {
       "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
   private static final int QUESTIONS_AT_ONCE = 20;
   private static final MediaType X12 = MediaType.parseMediaType("application/edi-x12");
+  private static final MediaType FHIR = MediaType.parseMediaType("application/fhir+json");
   private static final Pattern FILE_ID = Pattern.compile("[A-Za-z0-9][A-Za-z0-9_-]{0,99}");
   private static final Pattern HASH = Pattern.compile("[0-9a-f]{64}");
 
@@ -187,13 +190,27 @@ class HttpExchange implements Exchange {
 
   @Override
   public byte[] ask(Line line, byte[] question) {
+    return guarded(
+        line, () -> call(question(line, "/realtime", X12, question), HttpExchange::whole));
+  }
+
+  @Override
+  public byte[] askFhir(Line line, String operation, byte[] question) {
+    return guarded(
+        line,
+        () ->
+            call(
+                question(line, operation, FHIR, question).accept(FHIR),
+                HttpExchange::requireRightOrExplained,
+                HttpExchange::whole));
+  }
+
+  private byte[] guarded(Line line, Supplier<byte[]> call) {
     if (!questions.tryAcquire()) {
       throw new PartnerAway("too many questions wait for an answer", null);
     }
     try {
-      return breakers
-          .circuitBreaker(line.partner().toString())
-          .executeSupplier(() -> askNow(line, question));
+      return breakers.circuitBreaker(line.partner().toString()).executeSupplier(call);
     } catch (CallNotPermittedException open) {
       throw new PartnerAway("the partner failed too often a moment ago", null);
     } finally {
@@ -201,12 +218,10 @@ class HttpExchange implements Exchange {
     }
   }
 
-  private byte[] askNow(Line line, byte[] question) {
-    return call(
-        request(line, whileAPersonWaits, HttpMethod.POST, "/realtime", sha256(question))
-            .contentType(X12)
-            .body(question),
-        HttpExchange::whole);
+  private RequestBodySpec question(Line line, String path, MediaType type, byte[] question) {
+    return request(line, whileAPersonWaits, HttpMethod.POST, path, sha256(question))
+        .contentType(type)
+        .body(question);
   }
 
   private static byte[] whole(InputStream content) throws IOException {
@@ -269,12 +284,22 @@ class HttpExchange implements Exchange {
     }
   }
 
+  private static void requireRightOrExplained(int status) {
+    if (status != 400 && status != 422) {
+      requireRight(status);
+    }
+  }
+
   private static <T> T call(RequestBodySpec request, Use<T> use) {
+    return call(request, HttpExchange::requireRight, use);
+  }
+
+  private static <T> T call(RequestBodySpec request, IntConsumer check, Use<T> use) {
     try {
       return request.exchange(
           (sent, response) -> {
             try (InputStream content = response.getBody()) {
-              requireRight(response.getStatusCode().value());
+              check.accept(response.getStatusCode().value());
               return use.of(content);
             }
           });

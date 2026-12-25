@@ -1,5 +1,6 @@
 package io.claimbuoy.edi.adapter.in.messaging;
 
+import io.claimbuoy.edi.application.Authorizations;
 import io.claimbuoy.edi.application.Inquiries;
 import io.claimbuoy.platform.messaging.Event;
 import io.claimbuoy.platform.messaging.JobWorker;
@@ -9,14 +10,18 @@ import org.springframework.stereotype.Component;
 @Component
 class InquiryJobs implements JobWorker {
 
-  private record Job(UUID checkId, String trace) {}
+  private record Check(UUID checkId, String trace) {}
+
+  private record Request(UUID authorizationId, String trace, int round) {}
 
   private static final int AT_ONCE = 4;
 
-  private final Inquiries work;
+  private final Inquiries checks;
+  private final Authorizations authorizations;
 
-  InquiryJobs(Inquiries work) {
-    this.work = work;
+  InquiryJobs(Inquiries checks, Authorizations authorizations) {
+    this.checks = checks;
+    this.authorizations = authorizations;
   }
 
   @Override
@@ -36,7 +41,12 @@ class InquiryJobs implements JobWorker {
 
   @Override
   public void handle(Event job) {
-    Job wanted = job.payload(Job.class);
-    work.askAgain(wanted.checkId(), wanted.trace());
+    if (job.eventType().equals("RequestAuthorization")) {
+      Request wanted = job.payload(Request.class);
+      authorizations.ask(wanted.authorizationId(), wanted.trace(), wanted.round());
+    } else {
+      Check wanted = job.payload(Check.class);
+      checks.askAgain(wanted.checkId(), wanted.trace());
+    }
   }
 }

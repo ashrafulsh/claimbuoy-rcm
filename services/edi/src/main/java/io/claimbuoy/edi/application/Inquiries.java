@@ -2,7 +2,9 @@ package io.claimbuoy.edi.application;
 
 import io.claimbuoy.edi.application.Exchange.PartnerAway;
 import io.claimbuoy.edi.application.Exchange.PartnerRefused;
+import io.claimbuoy.edi.application.FileStore.Outgoing;
 import io.claimbuoy.edi.application.InquiryStore.Inquiry;
+import io.claimbuoy.edi.application.InquiryStore.Kind;
 import io.claimbuoy.edi.application.InquiryStore.State;
 import io.claimbuoy.edi.application.PartnerStore.Counter;
 import io.claimbuoy.edi.application.Questions.Wish;
@@ -21,7 +23,6 @@ import io.claimbuoy.x12.Envelope;
 import io.claimbuoy.x12.X12Event.EligibilityAsked;
 import io.claimbuoy.x12.X12Reader;
 import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.time.Clock;
@@ -48,8 +49,9 @@ public class Inquiries {
     }
   }
 
-  private static final int MOST_TRIES = 4;
-  private static final Duration LONGEST_CALL = Duration.ofSeconds(25);
+  static final int MOST_TRIES = 4;
+  private static final int FIRST = 0;
+  static final Duration LONGEST_CALL = Duration.ofSeconds(25);
   private static final Duration BETWEEN_LOOKS = Duration.ofMillis(200);
   private static final String SET = "270";
   private static final String VERSION = "005010X279A1";
@@ -97,16 +99,16 @@ public class Inquiries {
   }
 
   private void giveUpInTime(String trace, RuntimeException silent) {
-    Inquiry inquiry = store.byTrace(trace).orElseThrow();
+    Inquiry inquiry = store.byTrace(Kind.ELIGIBILITY, trace, FIRST).orElseThrow();
     if (store.unanswered(inquiry.id(), silent.getMessage(), MOST_TRIES) == MOST_TRIES) {
-      events.answered(inquiry.check(), inquiry.practice(), Findings.failed(Trouble.NO_ANSWER));
+      events.answered(inquiry.subject(), inquiry.practice(), Findings.failed(Trouble.NO_ANSWER));
     }
   }
 
   public Words words(UUID check) {
     Inquiry inquiry =
         transaction
-            .execute(status -> store.byCheck(check))
+            .execute(status -> store.lastOf(Kind.ELIGIBILITY, check))
             .filter(one -> one.state() == State.ANSWERED)
             .orElseThrow(Problems::notFound);
     return reread(inquiry).words();
@@ -115,8 +117,10 @@ public class Inquiries {
   private Findings asked(UUID check, String trace, Supplier<Wish> wish) {
     try {
       Inquiry inquiry =
-          transaction.execute(status -> store.byTrace(trace)).orElseGet(() -> begin(wish.get()));
-      if (!inquiry.check().equals(check)) {
+          transaction
+              .execute(status -> store.byTrace(Kind.ELIGIBILITY, trace, FIRST))
+              .orElseGet(() -> begin(wish.get()));
+      if (!inquiry.subject().equals(check)) {
         throw Problems.notFound();
       }
       return inquiry.state() == State.ANSWERED ? reread(inquiry) : asked(inquiry);
@@ -134,47 +138,50 @@ public class Inquiries {
           Partner partner =
               partners.ofPayer(wish.payer()).orElseThrow(() -> new NotAskable(Trouble.NO_PARTNER));
           store
-              .open(partner.id(), wish.practice(), trace, wish.check())
+              .open(Kind.ELIGIBILITY, partner.id(), wish.practice(), trace, FIRST, wish.check())
               .ifPresent(id -> store.written(id, written(partner, wish.question())));
-          return store.byTrace(trace).orElseThrow();
+          return store.byTrace(Kind.ELIGIBILITY, trace, FIRST).orElseThrow();
         });
   }
 
   private UUID written(Partner partner, EligibilityQuestion question) {
     Instant now = clock.instant();
     int number = partners.take(partner.id(), Counter.ISA, 1).at(0);
-    ByteArrayOutputStream out = new ByteArrayOutputStream();
     try {
-      new EligibilityFileWriter()
-          .write(
-              out,
-              new Envelope(
-                  partner.details().senderId(),
-                  partner.details().receiverId(),
-                  LocalDateTime.ofInstant(now, ZoneOffset.UTC),
-                  number,
-                  false),
-              question);
+      return files
+          .prepare(
+              List.of(
+                  Outgoing.of(
+                      partner,
+                      SET,
+                      number,
+                      now,
+                      List.of(new Reading.Set(number, SET, ONLY_SET, VERSION, true, List.of())),
+                      out ->
+                          new EligibilityFileWriter()
+                              .write(out, envelope(partner, number, now), question))))
+          .getFirst();
     } catch (ContentException notWritable) {
       throw new NotAskable(Trouble.NOT_WRITABLE);
-    } catch (IOException impossible) {
-      throw new UncheckedIOException(impossible);
     }
-    byte[] content = out.toByteArray();
-    return files
-        .prepare(
-            List.of(
-                new FileStore.Outgoing(
-                    partner.id(),
-                    "270-%09d.txt".formatted(number),
-                    StoredContent.sha256().digest(content),
-                    content,
-                    partner.details().senderId(),
-                    partner.details().receiverId(),
-                    number,
-                    now,
-                    List.of(new Reading.Set(number, SET, ONLY_SET, VERSION, true, List.of())))))
-        .getFirst();
+  }
+
+  static Envelope envelope(Partner partner, int number, Instant now) {
+    return new Envelope(
+        partner.details().senderId(),
+        partner.details().receiverId(),
+        LocalDateTime.ofInstant(now, ZoneOffset.UTC),
+        number,
+        false);
+  }
+
+  static String nameOf(String kind, Reading reading) {
+    int number =
+        reading.interchanges().stream()
+            .mapToInt(Reading.Interchange::controlNumber)
+            .findFirst()
+            .orElse(0);
+    return "%s-%09d.txt".formatted(kind, number);
   }
 
   private Findings asked(Inquiry inquiry) {
@@ -193,7 +200,10 @@ public class Inquiries {
     Inquiry now = inquiry;
     do {
       LockSupport.parkNanos(BETWEEN_LOOKS.toNanos());
-      now = transaction.execute(status -> store.byCheck(inquiry.check())).orElseThrow();
+      now =
+          transaction
+              .execute(status -> store.lastOf(Kind.ELIGIBILITY, inquiry.subject()))
+              .orElseThrow();
     } while (now.isBeingAsked() && now.state() != State.ANSWERED);
     if (now.state() == State.ANSWERED) {
       return reread(now);
@@ -220,12 +230,13 @@ public class Inquiries {
         files.keepAnswer(
             FileId.at(clock.instant()),
             partner.id(),
+            nameOf("271", read.reading()),
             answer,
             read.reading(),
             read.trouble().orElse(null));
     if (store.answered(inquiry.id(), stored)) {
       files.answered(inquiry.request());
-      events.answered(inquiry.check(), inquiry.practice(), read.findings());
+      events.answered(inquiry.subject(), inquiry.practice(), read.findings());
     }
   }
 
