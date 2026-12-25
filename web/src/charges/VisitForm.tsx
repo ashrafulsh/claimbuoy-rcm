@@ -5,7 +5,7 @@ import { filled, matches, picked } from '../admin/fields'
 import { ProviderChoice } from '../setup/ProviderChoice'
 import { asFailure, DayInput, FormField, FormList, Input, InputNumber, MoneyInput, Select, StateView, useField, useFill, useSettled } from '../ui'
 import { DiagnosesInput, ProcedureInput } from './CodeInputs'
-import { codeFault, modifierFault, noteText, pointerFault, questionOf, type LineValues, type Question, type VisitValues } from './words'
+import { codeFault, modifierFault, noteText, pointerFault, pricedBy, questionOf, type LineValues, type Question, type VisitValues } from './words'
 
 const MOST_LINES = 50
 
@@ -55,30 +55,42 @@ function useNotes(patientId: string, question: Question | undefined) {
   })
 }
 
-function usePrices(answered: { answer: EncounterNotes; question: Question } | undefined) {
+function usePrices(visit: Partial<VisitValues>, answered: { answer: EncounterNotes; question: Question } | undefined) {
   const { read, write } = useFill()
+  const forget = useEffectEvent(() => {
+    const lines = (read(['lines']) as (LineValues | undefined)[] | undefined) ?? []
+    lines.forEach((line, at) => {
+      if (line?.listedCents === undefined || line.listedFor === pricedBy(visit, line)) return
+      if (line.chargeCents === line.listedCents) write(['lines', at, 'chargeCents'], undefined)
+      write(['lines', at, 'listedCents'], undefined)
+    })
+  })
   const take = useEffectEvent(() => {
     if (!answered) return
     const { answer, question } = answered
     for (const { place, cents } of answer.prices) {
       const at = question.places[place]
-      const asked = question.content.lines[place]
       const now = at === undefined ? undefined : (read(['lines', at]) as LineValues | undefined)
-      if (at === undefined || !now || now.code?.trim().toUpperCase() !== asked?.code || now.units !== asked?.units) continue
+      const pricedFor = question.pricedBy[place]
+      if (at === undefined || !now || pricedBy(visit, now) !== pricedFor) continue
       if (now.chargeCents === undefined || now.chargeCents === now.listedCents) write(['lines', at, 'chargeCents'], cents)
       write(['lines', at, 'listedCents'], cents)
+      write(['lines', at, 'listedFor'], pricedFor)
     }
   })
+  useEffect(() => {
+    forget()
+  }, [visit])
   useEffect(() => {
     take()
   }, [answered])
 }
 
 export function VisitNotes({ patientId }: { patientId: string }) {
-  const visit = useSettled(useVisit())
-  const question = questionOf(visit)
+  const visit = useVisit()
+  const question = questionOf(useSettled(visit))
   const { data, error, isPlaceholderData, refetch } = useNotes(patientId, question)
-  usePrices(isPlaceholderData ? undefined : data)
+  usePrices(visit, isPlaceholderData ? undefined : data)
   const notes = (data?.answer.notes ?? []).flatMap((note) => {
     const isOfADiagnosis = note.kind === 'DIAGNOSIS_NOT_VALID'
     const at = isOfADiagnosis ? undefined : data?.question.places[note.place]

@@ -1,7 +1,7 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { Encounter, EncounterContent } from '../../target/generated/billing'
+import type { Encounter, EncounterContent, Patient } from '../../target/generated/billing'
 import { BILLER, openApp, QFP, refusal, serve, type Call } from '../testing'
 import { contentOf, modifierFault, noteText, pointerFault, questionOf, valuesOf } from './words'
 
@@ -20,8 +20,15 @@ const VISIT: Encounter = {
   serviceDate: '2026-12-20',
   placeOfService: '11',
   diagnoses: ['ZZD01', 'ZZD02'],
-  lines: [{ id: 'l-1', code: 'ZZ101', modifiers: ['25'], units: 1, chargeCents: 7_500, pointers: [2], priceChanged: false, authorized: false }],
+  lines: [{ id: 'l-1', code: 'ZZ101', modifiers: ['25'], units: 1, chargeCents: 7_500, pointers: [2], listedCents: 7_500, priceChanged: false, authorized: false }],
   selfPay: false,
+}
+const PATIENT: Patient = {
+  head: { id: 'w-1', number: 'P00000001', version: 3 },
+  practiceId: QFP.id,
+  practiceCode: 'QFP',
+  details: { firstName: 'Wobble', lastName: 'Testerson', birthDate: '1980-02-29', sex: 'U' },
+  status: 'ACTIVE',
 }
 const coder = { ...BILLER, roles: ['CODER' as const], permissions: ['patient.read', 'encounter.read', 'encounter.write', 'encounter.void.write', 'reference.read'], practices: [QFP] } as typeof BILLER
 
@@ -98,6 +105,65 @@ test('the charge follows the price list until somebody types another one', async
   expect(Number(charge.value)).toBe(80)
 })
 
+test('a price of another number of units or another code is never saved', async () => {
+  const calls = serve({ ...BASE, [`POST ${API}/encounters/notes`]: [200, { prices: [], notes: [] }] })
+  openApp('/encounters/v-1')
+  const first = await line(1)
+  const units = first.getByLabelText('Units')
+  const charge = first.getByLabelText<HTMLInputElement>('Charge')
+  expect(charge.value).toBe('75.00')
+  await userEvent.clear(units)
+  await userEvent.type(units, '4')
+  expect(charge.value).toBe('')
+  await userEvent.click(screen.getByRole('button', { name: 'Save and finalize' }))
+  expect(await screen.findByText('Write an amount.')).toBeTruthy()
+  await userEvent.type(charge, '80')
+  await userEvent.type(first.getByLabelText('Modifiers'), ' LT')
+  expect(Number(charge.value)).toBe(80)
+  expect(sent(calls, 'PUT', 'encounters/v-1')).toHaveLength(0)
+})
+
+test('a charge from a day without a price list stays when a list comes later', async () => {
+  serve({ ...BASE, [`GET ${API}/encounters/v-1`]: [200, { ...VISIT, lines: VISIT.lines.map(({ listedCents, ...kept }) => ({ ...kept, chargeCents: (listedCents ?? 0) + 2_400 })) }] })
+  openApp('/encounters/v-1')
+  const first = await line(1)
+  await screen.findByText('Payers usually pay at most 1 unit of ZZ101.')
+  await new Promise((done) => setTimeout(done, 100))
+  expect(first.getByLabelText<HTMLInputElement>('Charge').value).toBe('99.00')
+})
+
+test('the diagnosis that was picked first stays the first reason', () => {
+  const values = valuesOf(VISIT)
+  expect(contentOf({ ...values, lines: [{ code: 'ZZ101', units: 1, chargeCents: 1, pointers: ['ZZD02', 'ZZD01'] }] }).lines[0]?.pointers).toEqual([2, 1])
+})
+
+test('a late charge starts with the day, the place and the provider of its visit', async () => {
+  const calls = serve({
+    ...BASE,
+    [`GET ${API}/patients/w-1`]: [200, PATIENT],
+    [`GET ${API}/encounters/v-1`]: [200, { ...VISIT, state: 'FINALIZED', placeOfService: '22' }],
+    [`POST ${API}/encounters`]: [201, { id: 'v-1', version: 0, state: 'OPEN', voidAsked: false }],
+  })
+  openApp('/patients/w-1/encounters/new?parent=v-1')
+  await userEvent.click(await screen.findByRole('button', { name: 'Open visit' }))
+
+  await waitFor(() => {
+    expect(sent(calls, 'POST', 'encounters').map(({ body }) => body)).toEqual([
+      { practiceId: QFP.id, patientId: 'w-1', parentId: 'v-1', content: { providerId: 'd-1', serviceDate: '2026-12-20', placeOfService: '22', diagnoses: [], lines: [] } },
+    ])
+  })
+})
+
+test('after a line is removed the next one has the focus', async () => {
+  serve({ ...BASE, [`GET ${API}/encounters/v-1`]: [200, { ...VISIT, lines: ['l-1', 'l-2'].map((id) => ({ ...VISIT.lines[0], id })) }] })
+  openApp('/encounters/v-1')
+  await userEvent.click((await line(1)).getByRole('button', { name: 'Remove' }))
+  expect(screen.queryByRole('group', { name: 'Line 2' })).toBeNull()
+  expect(document.activeElement).toBe((await line(1)).getByLabelText('Code'))
+  await userEvent.click((await line(1)).getByRole('button', { name: 'Remove' }))
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add line' }))
+})
+
 test('Enter adds a line with one unit that points to the main diagnosis', async () => {
   const calls = serve({ ...BASE, [`PUT ${API}/encounters/v-1`]: [200, { id: 'v-1', version: 5, state: 'OPEN', voidAsked: false }] })
   openApp('/encounters/v-1')
@@ -116,6 +182,21 @@ test('Enter adds a line with one unit that points to the main diagnosis', async 
   })
   const [saved] = sent(calls, 'PUT', 'encounters/v-1')
   expect((saved?.body as EncounterContent).lines[1]).toEqual({ code: 'ZZ102', modifiers: [], units: 1, chargeCents: 7_500, pointers: [1] })
+})
+
+test('Enter after a whole code goes on, also when the suggestion for it is open', async () => {
+  serve({ ...BASE, [`GET ${API}/codes?kind=PROCEDURE&q=ZZ102&day=2026-12-20`]: [200, { items: [{ code: 'ZZ102', description: 'Invented visit' }] }] })
+  openApp('/encounters/v-1')
+  const code = (await line(1)).getByLabelText<HTMLInputElement>('Code')
+  await userEvent.clear(code)
+  await userEvent.type(code, 'ZZ102')
+  await waitFor(() => {
+    expect(document.querySelector('.ant-select-item-option')?.textContent).toBe('ZZ102  Invented visit')
+  })
+  await userEvent.keyboard('{Enter}')
+
+  expect(document.activeElement).toBe((await line(2)).getByLabelText('Code'))
+  expect(code.value).toBe('ZZ102')
 })
 
 test('a visit that cannot be final yet stays saved and is saved again with its new version', async () => {

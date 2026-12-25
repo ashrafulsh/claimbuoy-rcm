@@ -107,15 +107,15 @@ function Void({ visit, changed }: { visit: Encounter; changed: () => Promise<unk
       <h2>Was it wrong?</h2>
       <p>Take it back, then write it again.</p>
       <ConfirmAction
-      action="Take back visit"
-      object={visit.patientNumber}
-      effect="All charges of this visit go away and the units of authorizations come back. After the day it was made final, a second person has to agree."
-      askReason
-      onConfirm={async (reason) => {
-        await voidEncounter(id, { reason }, asRead(version))
-        await changed()
-      }}
-    />
+        action="Take back visit"
+        object={visit.patientNumber}
+        effect="All charges of this visit go away and the units of authorizations come back. After the day it was made final, a second person has to agree."
+        askReason
+        onConfirm={async (reason) => {
+          await voidEncounter(id, { reason }, asRead(version))
+          await changed()
+        }}
+      />
     </section>
   )
 }

@@ -259,13 +259,14 @@ class EncounterController implements EncountersApi {
 
   private static KeptChargeLine shown(WantedLine line, KeptLine kept) {
     return new KeptChargeLine(
-        kept.id(),
-        line.code(),
-        line.modifiers(),
-        line.units(),
-        line.chargeCents(),
-        line.pointers(),
-        kept.isPriceChanged(),
-        kept.authorizationLine() != null);
+            kept.id(),
+            line.code(),
+            line.modifiers(),
+            line.units(),
+            line.chargeCents(),
+            line.pointers(),
+            kept.isPriceChanged(line.chargeCents()),
+            kept.authorizationLine() != null)
+        .listedCents(kept.listedCents());
   }
 }

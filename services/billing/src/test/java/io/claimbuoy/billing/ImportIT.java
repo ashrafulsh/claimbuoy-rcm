@@ -94,6 +94,21 @@ class ImportIT {
   }
 
   @Test
+  void aRowWithASignThatNoTextHoldsIsRefusedAlone() {
+    String right = row(1, "ZZD01", "ZZ101", "", "1", "150.00");
+    Answer loaded =
+        load(
+            right,
+            row(2, "ZZD01", "ZZ101", "", "1", "1.00").replace("QFP", "Q\0P"),
+            row(3, "ZZD01", "ZZ101", "", "1", "1.00").replace(patient, "P\0"),
+            row(4, "ZZD01", "ZZ101", "", "1", "1.00").replace("9000000015", "90000\u000000015"));
+
+    assertThat(loaded.body().path("badRows").findValuesAsString("line"))
+        .containsExactly("3", "4", "5");
+    assertThat(counts(loaded)).containsExactly(4, 1, 0, 3);
+  }
+
+  @Test
   void sameFileTwiceAddsNothing() {
     String[] rows =
         IntStream.range(0, 40)

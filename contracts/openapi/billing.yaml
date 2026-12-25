@@ -2957,6 +2957,7 @@ components:
         units: { type: integer, format: int32 }
         chargeCents: { type: integer, format: int64 }
         pointers: { type: array, items: { type: integer, format: int32 } }
+        listedCents: { type: integer, format: int64, description: "What the price list of the practice said when the line was saved, when it said something" }
         priceChanged: { type: boolean, description: "The charge differs from the price list of the practice" }
         authorized: { type: boolean, description: "It uses units of an authorization" }
     EncounterVoid:

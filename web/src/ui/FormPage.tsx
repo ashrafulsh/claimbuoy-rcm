@@ -72,6 +72,17 @@ function Entry({ focusRef, onKeyDown, children }: { focusRef: RefObject<boolean>
   )
 }
 
+function AfterRemoval({ count, whole, goneRef }: { count: number; whole: RefObject<HTMLDivElement | null>; goneRef: RefObject<number | undefined> }) {
+  useEffect(() => {
+    if (goneRef.current === undefined) return
+    const rows = whole.current?.querySelectorAll('[data-entry]') ?? []
+    const next = firstInput(rows[Math.min(goneRef.current, rows.length - 1)]) ?? whole.current?.querySelector<HTMLElement>('button')
+    goneRef.current = undefined
+    next?.focus()
+  }, [count, whole, goneRef])
+  return null
+}
+
 interface FormListProps {
   name: string
   add: string
@@ -84,9 +95,12 @@ interface FormListProps {
 
 export function FormList({ name, add, most, fresh, enterAdds = false, className = 'cb-entries', children }: FormListProps) {
   const focusRef = useRef(false)
+  const whole = useRef<HTMLDivElement>(null)
+  const goneRef = useRef<number>(undefined)
 
   function goOn(event: KeyboardEvent, isLast: boolean, append: () => void) {
-    if (!enterAdds || event.key !== 'Enter' || event.defaultPrevented || !(event.target instanceof HTMLInputElement)) return
+    if (!enterAdds || event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return
+    if (event.defaultPrevented && !event.target.closest('[data-enter-goes-on]')) return
     event.preventDefault()
     if (!isLast) {
       firstInput(event.target.closest('[data-entry]')?.nextElementSibling)?.focus()
@@ -99,7 +113,7 @@ export function FormList({ name, add, most, fresh, enterAdds = false, className 
   return (
     <Form.List name={name}>
       {(entries, { add: append, remove }) => (
-        <div className={className}>
+        <div ref={whole} className={className}>
           {entries.map(({ key, name: at }) => (
             <Entry
               key={key}
@@ -114,6 +128,7 @@ export function FormList({ name, add, most, fresh, enterAdds = false, className 
                 at,
                 <Button
                   onClick={() => {
+                    goneRef.current = at
                     remove(at)
                   }}
                 >
@@ -122,6 +137,7 @@ export function FormList({ name, add, most, fresh, enterAdds = false, className 
               )}
             </Entry>
           ))}
+          <AfterRemoval count={entries.length} whole={whole} goneRef={goneRef} />
           {entries.length < most ? (
             <div>
               <Button

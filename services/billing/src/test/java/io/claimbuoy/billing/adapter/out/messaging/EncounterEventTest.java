@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Test;
 class EncounterEventTest {
 
   private static final LocalDate DAY = LocalDate.of(2026, 12, 25);
-  private static final KeptLine LINE = new KeptLine(UUID.randomUUID(), false, null);
+  private static final KeptLine LINE = new KeptLine(UUID.randomUUID(), null, null);
 
   @Test
   void everyCoverageHasItsPayer() {

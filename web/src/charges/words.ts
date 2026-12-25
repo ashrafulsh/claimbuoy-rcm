@@ -25,6 +25,7 @@ export interface LineValues {
   chargeCents?: number
   pointers?: string[]
   listedCents?: number | undefined
+  listedFor?: string | undefined
 }
 
 export interface VisitValues {
@@ -38,6 +39,10 @@ export interface VisitValues {
 const CODE = /^[A-Z0-9][A-Z0-9.-]{0,19}$/
 const MODIFIER = /^[A-Z0-9]{2}$/
 const MOST = 4
+
+export function pricedBy({ serviceDate = '', placeOfService }: Partial<VisitValues>, { code, modifiers, units }: LineValues) {
+  return [serviceDate, codeOf(placeOfService), codeOf(code), words(modifiers).join(' '), String(units ?? '')].join('|')
+}
 
 const words = (text = '') => text.toUpperCase().split(/[\s,]+/).filter(Boolean)
 
@@ -65,7 +70,7 @@ function lineOf({ code, modifiers, units, chargeCents, pointers = [] }: LineValu
     modifiers: words(modifiers),
     units: units ?? 0,
     chargeCents: chargeCents ?? 0,
-    pointers: pointers.map((one) => diagnoses.indexOf(one) + 1).toSorted((one, other) => one - other),
+    pointers: pointers.map((one) => diagnoses.indexOf(one) + 1),
   }
 }
 
@@ -79,19 +84,16 @@ export function valuesOf({ providerId, serviceDate, placeOfService, diagnoses, l
     serviceDate,
     placeOfService,
     diagnoses,
-    lines: lines.map(({ code, modifiers, units, chargeCents, pointers, priceChanged }) => ({
-      code,
-      modifiers: modifiers.join(' '),
-      units,
-      chargeCents,
-      pointers: pointers.map((place) => diagnoses[place - 1] ?? ''),
-      ...(priceChanged ? {} : { listedCents: chargeCents }),
-    })),
+    lines: lines.map(({ code, modifiers, units, chargeCents, pointers, listedCents }) => {
+      const line = { code, modifiers: modifiers.join(' '), units, chargeCents, pointers: pointers.map((place) => diagnoses[place - 1] ?? '') }
+      return { ...line, ...(listedCents === undefined ? {} : { listedCents, listedFor: pricedBy({ serviceDate, placeOfService }, line) }) }
+    }),
   }
 }
 
 export interface Question {
   places: number[]
+  pricedBy: string[]
   uncharged: number[]
   content: EncounterContent
 }
@@ -105,6 +107,7 @@ export function questionOf(values: Partial<VisitValues>): Question | undefined {
   })
   return {
     places: whole.map(({ place }) => place),
+    pricedBy: whole.map(({ line }) => pricedBy(values, line)),
     uncharged: whole.filter(({ line }) => line.chargeCents === undefined).map(({ place }) => place),
     content: contentOf({ providerId, serviceDate, placeOfService: placeOfService ?? '', diagnoses, lines: whole.map(({ line }) => line) }),
   }

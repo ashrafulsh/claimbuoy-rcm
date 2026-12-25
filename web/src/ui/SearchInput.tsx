@@ -18,8 +18,9 @@ export function SearchInput({ id, value, maxLength, suggestions, onChange }: Sea
   const chosen = useRef(false)
   return (
     <div
+      data-enter-goes-on
       onKeyDown={(event) => {
-        if (event.key === 'Enter' && chosen.current) event.preventDefault()
+        if (event.key === 'Enter' && chosen.current) event.stopPropagation()
         chosen.current = false
       }}
     >
@@ -30,8 +31,8 @@ export function SearchInput({ id, value, maxLength, suggestions, onChange }: Sea
         defaultActiveFirstOption={false}
         popupMatchSelectWidth={360}
         onChange={(typed: string) => onChange?.(maxLength ? typed.slice(0, maxLength) : typed)}
-        onSelect={() => {
-          chosen.current = true
+        onSelect={(picked: string) => {
+          chosen.current = picked.toUpperCase() !== value?.trim().toUpperCase()
         }}
         onInputKeyDown={() => {
           chosen.current = false

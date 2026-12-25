@@ -52,7 +52,12 @@ create table encounter (
   constraint encounter_void_needs_another_person check (void_approved_by <> void_requested_by)
 );
 
-create index encounter_list on encounter (practice_id, state, service_date);
+create index encounter_by_day on encounter (practice_id, service_date, id);
+create index encounter_by_state on encounter (practice_id, state, service_date, id);
+create index encounter_made_final on encounter (practice_id, finalized_at) where state = 'FINALIZED';
+create index encounter_void_asked on encounter (practice_id, service_date, id)
+  where state = 'FINALIZED' and void_requested_by is not null;
+create index encounter_coverage on encounter (coverage_id) where coverage_id is not null;
 create index encounter_of_patient on encounter (patient_id, id desc);
 create index encounter_of_provider on encounter (provider_id, service_date);
 create index encounter_parent on encounter (parent_encounter_id) where parent_encounter_id is not null;
@@ -81,12 +86,14 @@ create table charge_line (
   pointers smallint[] not null default '{}'
     check (cardinality(pointers) <= 4 and 1 <= all (pointers) and 12 >= all (pointers)),
   prior_auth_line_id uuid,
-  price_changed boolean not null default false,
+  listed_cents bigint check (listed_cents >= 0),
   unique (encounter_id, line_no),
   unique (tenant_id, practice_id, id),
   foreign key (tenant_id, practice_id, encounter_id) references encounter (tenant_id, practice_id, id),
   foreign key (tenant_id, practice_id, prior_auth_line_id) references prior_auth_line (tenant_id, practice_id, id)
 );
+
+create index charge_line_prior_auth on charge_line (prior_auth_line_id) where prior_auth_line_id is not null;
 
 create function part_of_an_open_encounter() returns trigger language plpgsql as $$
 declare
@@ -115,6 +122,9 @@ begin
   if old.state = 'OPEN' then
     if new.state = 'VOIDED' then
       raise exception 'an open encounter cannot be voided' using errcode = 'restrict_violation';
+    end if;
+    if new.finalized_at > now() + interval '5 minutes' then
+      raise exception 'an encounter cannot be final in the future' using errcode = 'restrict_violation';
     end if;
     return new;
   end if;

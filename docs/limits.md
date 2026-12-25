@@ -17,6 +17,7 @@ What ClaimBuoy does not do, so that nobody has to find out by surprise.
 - **ClaimBuoy does not choose a code.** It says what stands out about the ones that a person chose.
 - **Charges come by hand or from a CSV file.** There is no HL7 or FHIR import from a health record.
 - A file holds one visit for a patient, provider and day. A second visit on the same day is written by hand.
+- A request to take a visit back can be agreed to, not refused or withdrawn. Until somebody agrees, the visit stays final.
 
 ## Partners
 

@@ -24,6 +24,8 @@ The charge comes from the price list of the practice and follows the units. Anot
 
 The notes beside the lines say what a payer may stumble over: a code or diagnosis that is not valid on the date, a line that charges nothing, more units than are usually paid, two codes that need a modifier or are not paid together, and an authorization that is missing, ended or too small. They inform and block nothing. Only what is listed above blocks a final visit.
 
+The charge follows the price list of the practice until somebody types another one. When the code, the modifiers, the units, the place or the day change, a listed charge goes away until the new one is known, so the price of one code is never saved with another.
+
 ## Taking a visit back
 
 A coder can take back a visit alone on the day it was made final, counted in the time zone of the practice. After that day a billing manager has to agree, and that cannot be the person who asked. Units of an authorization come back.

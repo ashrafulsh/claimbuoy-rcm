@@ -176,7 +176,11 @@ class Desk:
         if loaded["badRows"]:
             raise SystemExit(f"a demo visit was refused: {loaded['badRows'][0]}")
         page = self.visits(practice, "&tab=OPEN")
-        for visit in page["items"][OPEN_ONES:]:
+        visits = page["items"]
+        while "next" in page:
+            page = self.visits(practice, f"&tab=OPEN&cursor={page['next']}")
+            visits += page["items"]
+        for visit in visits[OPEN_ONES:]:
             self.ask("POST", f"{API}/encounters/{visit['id']}/finalize", **{"If-Match": '"0"'})
         return loaded["added"]
 

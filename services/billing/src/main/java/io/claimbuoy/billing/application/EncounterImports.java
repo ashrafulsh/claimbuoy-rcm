@@ -110,12 +110,20 @@ public class EncounterImports {
       return new Loaded(0, 0, 0, 0, List.of(file.broken()));
     }
     List<Wanted> wanted = wanted(right(visits, bad), bad);
-    int added = wanted.isEmpty() ? 0 : store.addOnce(wanted);
-    audit.note(AuditSubject.ENCOUNTER, null, null).with(AuditField.COUNT, added);
+    Set<String> added = wanted.isEmpty() ? Set.of() : store.addOnce(wanted);
+    audit
+        .note(AuditSubject.ENCOUNTER, null, null)
+        .with(AuditField.COUNT, added.size())
+        .with(
+            AuditField.PRICE_CHANGED,
+            wanted.stream()
+                .filter(visit -> added.contains(visit.reference()))
+                .mapToLong(visit -> visit.content().pricesChanged())
+                .sum());
     return new Loaded(
         file.rows(),
-        added,
-        wanted.size() - added,
+        added.size(),
+        wanted.size() - added.size(),
         visits.size() - wanted.size(),
         bad.stream()
             .sorted(Comparator.comparing(BadRow::line))
@@ -135,6 +143,10 @@ public class EncounterImports {
     try {
       require(row.size() == HEADER.size(), "", "This line needs " + HEADER.size() + " columns.");
       require(day != null, "", "Write a day like 2026-07-31, from 3 years ago until today.");
+      require(
+          row.stream().noneMatch(cell -> cell.indexOf('\0') >= 0),
+          "",
+          "This line holds a sign that no text has. Save the file as plain CSV.");
       visit.lines.add(line(row));
     } catch (RowFile.Wrong wrong) {
       visit.isWrong = true;

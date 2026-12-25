@@ -1,11 +1,13 @@
 package io.claimbuoy.billing;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.claimbuoy.billing.Api.Answer;
 import io.claimbuoy.testkit.EventContract;
 import java.time.LocalDate;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -103,6 +105,75 @@ class EncounterIT {
         .filteredOn(status -> status != 200)
         .allMatch(one -> one == 409 || one == 412);
     assertThat(events()).containsExactly("EncounterFinalized");
+  }
+
+  @Test
+  void finalizeTwiceWithAnAuthorizationTakesItsUnitsOnce() {
+    UUID authorization = clinic.approved(3);
+    UUID visit = opened(line("ZZ301", 1, 15_000));
+    String tag = coder.get(VISITS + "/" + visit).tag();
+
+    List<Integer> answers =
+        Api.together(
+            6,
+            () ->
+                coder
+                    .send("POST", VISITS + "/" + visit + "/finalize", "", "If-Match", tag)
+                    .status());
+
+    assertThat(answers).filteredOn(status -> status == 200).hasSize(1);
+    assertThat(answers).filteredOn(status -> status != 200).hasSize(5).containsOnly(412);
+    assertThat(clinic.row(authorization)).isEqualTo("APPROVED ZZA1 3 1");
+    assertThat(events()).containsExactly("EncounterFinalized");
+  }
+
+  @Test
+  void theTrailTellsWhatChangedAndNoFreeText() {
+    priceList("ZZ101", 7_500);
+    UUID visit = opened(line("ZZ101", 1, 7_000));
+    Map<String, Object> next = content(line("ZZ101", 3, 22_500));
+    next.put("diagnoses", List.of("ZZD02", "ZZD01"));
+    next.put("placeOfService", "12");
+    assertThat(put(visit, next).status()).isEqualTo(200);
+    assertThat(act(coder, visit, "finalize", "").status()).isEqualTo(200);
+    assertThat(
+            act(clinic.manager, visit, "void", Map.of("reason", "Meant for Wobble Testerson"))
+                .status())
+        .isEqualTo(200);
+
+    assertThat(trail("ENCOUNTER_ADDED").path("price_changed").asInt()).isEqualTo(1);
+    JsonNode saved = trail("ENCOUNTER_CHANGED");
+    assertThat(saved.path("price_changed").asInt()).isZero();
+    assertThat(saved.path("diagnoses").toString()).contains("ZZD01", "ZZD02 ZZD01");
+    assertThat(saved.path("units").path("old").asString()).isEqualTo("1");
+    assertThat(saved.path("units").path("new").asString()).isEqualTo("3");
+    assertThat(saved.path("place").path("new").asString()).isEqualTo("12");
+    assertThat(trail("ENCOUNTER_VOIDED").path("reason").asString()).isEqualTo("given");
+  }
+
+  @Test
+  void aVisitCannotBeMadeFinalInTheFuture() {
+    opened(line("ZZ101", 1, 15_000));
+
+    assertThatThrownBy(
+            () ->
+                clinic.change(
+                    "update encounter set state = 'FINALIZED', self_pay = true,"
+                        + " finalized_at = now() + interval '1 day'"))
+        .hasMessageContaining("future");
+  }
+
+  @Test
+  void aPageMarkFarOutsideTheCalendarIsRefused() {
+    String mark =
+        Base64.getUrlEncoder()
+            .encodeToString(("+999999999-12-30 " + UUID.randomUUID()).getBytes(UTF_8));
+
+    Answer refused =
+        coder.get(VISITS + "?practiceId=" + clinic.practice + "&tab=ALL&cursor=" + mark);
+
+    assertThat(refused.status()).isEqualTo(400);
+    assertThat(refused.problem()).isEqualTo("cursor-invalid");
   }
 
   @Test
@@ -230,18 +301,16 @@ class EncounterIT {
 
   @Test
   void aChargeThatDiffersFromThePriceListIsMarked() {
-    clinic.change(
-        "with list as (insert into fee_schedule (tenant_id, practice_id, name, version, effective,"
-            + " status) select tenant_id, id, 'CHARGEMASTER', 'v1', '[2020-01-01,)', 'CHECKED'"
-            + " from practice returning tenant_id, id)"
-            + " insert into fee_schedule_line (tenant_id, fee_schedule_id, code, amount_cents)"
-            + " select tenant_id, id, 'ZZ101', 7500 from list");
+    priceList("ZZ101", 7_500);
     UUID visit = opened(line("ZZ101", 2, 15_000), line("ZZ101", 1, 7_000), line("ZZ102", 1, 7_000));
 
     JsonNode lines = coder.get(VISITS + "/" + visit).body().path("lines");
 
     assertThat(lines.valueStream().map(one -> one.path("priceChanged").asBoolean()))
         .containsExactly(false, true, false);
+    assertThat(lines.path(0).path("listedCents").asLong()).isEqualTo(15_000);
+    assertThat(lines.path(1).path("listedCents").asLong()).isEqualTo(7_500);
+    assertThat(lines.path(2).has("listedCents")).isFalse();
   }
 
   @ParameterizedTest
@@ -316,6 +385,27 @@ class EncounterIT {
         coder.send("PUT", VISITS + "/" + visit, content(line("ZZ103", 1, 100)), "If-Match", tag);
 
     assertThat(late.status()).isEqualTo(412);
+  }
+
+  private void priceList(String code, long cents) {
+    clinic.change(
+        "with list as (insert into fee_schedule (tenant_id, practice_id, name, version, effective,"
+            + " status) select tenant_id, id, 'CHARGEMASTER', 'v1', '[2020-01-01,)', 'CHECKED'"
+            + " from practice returning tenant_id, id)"
+            + " insert into fee_schedule_line (tenant_id, fee_schedule_id, code, amount_cents)"
+            + " select tenant_id, id, '%s', %d from list".formatted(code, cents));
+  }
+
+  private JsonNode trail(String action) {
+    return clinic.office.inside(
+        () ->
+            JsonMapper.shared()
+                .readTree(
+                    database
+                        .sql("select detail::text from audit_log where action = :action")
+                        .param("action", action)
+                        .query(String.class)
+                        .single()));
   }
 
   private UUID finishedYesterday() {

@@ -18,6 +18,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -40,7 +41,7 @@ class JdbcEncounterStore implements EncounterStore {
       int units,
       long cents,
       List<Integer> pointers,
-      boolean changed,
+      Long listed,
       UUID authorization) {
 
     WantedLine wanted() {
@@ -48,7 +49,7 @@ class JdbcEncounterStore implements EncounterStore {
     }
 
     KeptLine kept() {
-      return new KeptLine(id, changed, authorization);
+      return new KeptLine(id, listed, authorization);
     }
   }
 
@@ -129,10 +130,11 @@ class JdbcEncounterStore implements EncounterStore {
   }
 
   @Override
-  public int addOnce(List<Wanted> visits) {
+  public Set<String> addOnce(List<Wanted> visits) {
     Map<String, Content> contents =
         visits.stream().collect(Collectors.toMap(Wanted::reference, Wanted::content));
     Map<UUID, Content> added = new HashMap<>();
+    Set<String> references = new HashSet<>();
     database
         .sql(
             """
@@ -164,11 +166,12 @@ class JdbcEncounterStore implements EncounterStore {
         .param("references", visits.stream().map(Wanted::reference).toArray(String[]::new))
         .query(
             row -> {
-              added.put(
-                  row.getObject("id", UUID.class), contents.get(row.getString("external_ref")));
+              String reference = row.getString("external_ref");
+              references.add(reference);
+              added.put(row.getObject("id", UUID.class), contents.get(reference));
             });
     write(added);
-    return added.size();
+    return references;
   }
 
   @Override
@@ -183,7 +186,7 @@ class JdbcEncounterStore implements EncounterStore {
                              jsonb_build_object(
                                'id', id, 'code', code, 'modifiers', modifiers, 'units', units,
                                'cents', charge_cents, 'pointers', pointers,
-                               'changed', price_changed, 'authorization', prior_auth_line_id)
+                               'listed', listed_cents, 'authorization', prior_auth_line_id)
                              order by line_no), '[]')
                       from charge_line where encounter_id = known.id)::text as lines
               from encounter known where known.id = :id
@@ -250,12 +253,12 @@ class JdbcEncounterStore implements EncounterStore {
             """
             insert into charge_line
               (tenant_id, practice_id, encounter_id, line_no, code, modifiers, units, charge_cents,
-               pointers, price_changed)
+               pointers, listed_cents)
             select known.tenant_id, known.practice_id, known.id, place, wanted ->> 'code',
                    array(select jsonb_array_elements_text(wanted -> 'modifiers')),
                    (wanted ->> 'units')::int, (wanted ->> 'cents')::bigint,
                    array(select jsonb_array_elements_text(wanted -> 'pointers')::smallint),
-                   (wanted ->> 'changed')::boolean
+                   (wanted ->> 'listed')::bigint
               from jsonb_each(:visits::jsonb) visit (id, lines)
               join encounter known on known.id = visit.id::uuid
               cross join lateral jsonb_array_elements(visit.lines)
@@ -278,10 +281,25 @@ class JdbcEncounterStore implements EncounterStore {
                   line.units(),
                   line.chargeCents(),
                   line.pointers(),
-                  content.changedPrices().get(at),
+                  content.listedCents().get(at),
                   null);
             })
         .toList();
+  }
+
+  @Override
+  public boolean hold(UUID id, int version) {
+    return database
+        .sql(
+            """
+            select id from encounter
+             where id = :id and version = :version and state = 'OPEN' for update
+            """)
+        .param("id", id)
+        .param("version", version)
+        .query(UUID.class)
+        .optional()
+        .isPresent();
   }
 
   @Override
@@ -363,8 +381,8 @@ class JdbcEncounterStore implements EncounterStore {
           case FINAL_TODAY ->
               """
               known.state = 'FINALIZED'
-                and (known.finalized_at at time zone practice.time_zone)::date
-                    = (cast(:now as timestamptz) at time zone practice.time_zone)::date
+                and known.finalized_at
+                    >= date_trunc('day', cast(:now as timestamptz), practice.time_zone)
               """;
           case VOID_ASKED -> "known.state = 'FINALIZED' and known.void_requested_by is not null";
         };

@@ -10,7 +10,6 @@ import io.claimbuoy.billing.domain.Coverage;
 import io.claimbuoy.billing.domain.Encounter;
 import io.claimbuoy.billing.domain.Encounter.Charges;
 import io.claimbuoy.billing.domain.Encounter.Fault;
-import io.claimbuoy.billing.domain.Encounter.KeptLine;
 import io.claimbuoy.billing.domain.Encounter.State;
 import io.claimbuoy.billing.domain.Encounter.WantedLine;
 import io.claimbuoy.billing.domain.Patient;
@@ -120,7 +119,8 @@ public class Encounters {
     note(encounter)
         .with(AuditField.PATIENT, encounter.patientId())
         .with(AuditField.SERVICE_DATE, charges.serviceDate().toString())
-        .with(AuditField.COUNT, charges.lines().size());
+        .with(AuditField.COUNT, charges.lines().size())
+        .with(AuditField.PRICE_CHANGED, encounter.pricesChanged());
     return encounter;
   }
 
@@ -130,7 +130,7 @@ public class Encounters {
     Encounter known = open(id, ifMatch);
     check(new Faults(), known.practiceId(), provider, charges.faults(), "#");
     if (!store.save(id, known.version(), content(known.practiceId(), provider, charges))) {
-      throw changedMeanwhile();
+      throw EntityTags.stale();
     }
     Encounter saved = found(id);
     note(saved)
@@ -138,11 +138,17 @@ public class Encounters {
             AuditField.SERVICE_DATE,
             known.charges().serviceDate().toString(),
             charges.serviceDate().toString())
+        .changed(AuditField.PROVIDER, known.providerId(), saved.providerId())
+        .changed(AuditField.PLACE, known.charges().place(), charges.place())
+        .changed(
+            AuditField.DIAGNOSES,
+            String.join(" ", known.charges().diagnoses()),
+            String.join(" ", charges.diagnoses()))
         .changed(AuditField.CODE, codesOf(known), codesOf(saved))
+        .changed(AuditField.MODIFIERS, modifiersOf(known), modifiersOf(saved))
+        .changed(AuditField.UNITS, unitsOf(known), unitsOf(saved))
         .changed(AuditField.CHARGE, known.charges().cents(), charges.cents())
-        .with(
-            AuditField.PRICE_CHANGED,
-            saved.lines().stream().filter(KeptLine::isPriceChanged).count());
+        .with(AuditField.PRICE_CHANGED, saved.pricesChanged());
     return saved;
   }
 
@@ -168,12 +174,7 @@ public class Encounters {
         provider,
         charges,
         charges.lines().stream()
-            .map(
-                line -> {
-                  Long listed =
-                      prices.cents(line.code(), line.modifiers(), charges.place(), line.units());
-                  return listed != null && !listed.equals(line.chargeCents());
-                })
+            .map(line -> prices.cents(line.code(), line.modifiers(), charges.place(), line.units()))
             .toList());
   }
 
@@ -181,6 +182,9 @@ public class Encounters {
   @Transactional
   public Encounter finish(UUID id, String ifMatch) {
     Encounter known = open(id, ifMatch);
+    if (!store.hold(id, known.version())) {
+      throw EntityTags.stale();
+    }
     Charges charges = known.charges();
     Instant now = clock.instant();
     LocalDate today = LocalDate.ofInstant(now, zone(known.practiceId()));
@@ -192,7 +196,7 @@ public class Encounters {
     UUID first = coverages.isEmpty() ? null : coverages.getFirst().id();
     AuthTaking taking = first == null ? none(charges) : taking(first, charges);
     if (!store.finish(id, known.version(), first, taking.ofLines(), now)) {
-      throw changedMeanwhile();
+      throw EntityTags.stale();
     }
     store.take(taking.units());
     Encounter done = found(id);
@@ -277,7 +281,7 @@ public class Encounters {
         alone
             ? store.makeVoid(id, known.version(), reason, actor, null)
             : store.askToVoid(id, known.version(), reason);
-    return taken(known, changed, reason);
+    return taken(known, changed);
   }
 
   @Audited(AuditAction.ENCOUNTER_VOIDED)
@@ -298,12 +302,12 @@ public class Encounters {
     boolean changed =
         store.makeVoid(
             id, known.version(), known.voiding().reason(), known.voiding().requestedBy(), actor);
-    return taken(known, changed, known.voiding().reason());
+    return taken(known, changed);
   }
 
-  private Encounter taken(Encounter known, boolean changed, String reason) {
+  private Encounter taken(Encounter known, boolean changed) {
     if (!changed) {
-      throw changedMeanwhile();
+      throw EntityTags.stale();
     }
     Encounter now = found(known.id());
     if (now.state() == State.VOIDED) {
@@ -321,7 +325,7 @@ public class Encounters {
     }
     note(now)
         .with(AuditField.STATUS, now.state())
-        .with(AuditField.REASON, reason)
+        .with(AuditField.REASON, "given")
         .with(AuditField.CHARGE, now.charges().cents());
     return now;
   }
@@ -361,7 +365,11 @@ public class Encounters {
     }
     String[] parts = after.split(" ", 2);
     try {
-      return new Place(LocalDate.parse(parts[0]), UUID.fromString(parts[parts.length - 1]));
+      LocalDate day = LocalDate.parse(parts[0]);
+      if (!Encounter.isInCalendar(day)) {
+        throw Page.wrongCursor();
+      }
+      return new Place(day, UUID.fromString(parts[parts.length - 1]));
     } catch (DateTimeException | IllegalArgumentException wrong) {
       throw Page.wrongCursor();
     }
@@ -393,11 +401,6 @@ public class Encounters {
     return store.find(id).orElseThrow(Problems::notFound);
   }
 
-  private static RuntimeException changedMeanwhile() {
-    return Problems.refusal(
-        HttpStatus.CONFLICT, "changed-meanwhile", "Somebody changed it. Load the page again.");
-  }
-
   private ZoneId zone(UUID practice) {
     Practice known = practices.find(practice).orElseThrow();
     return ZoneId.of(known.timeZone());
@@ -406,6 +409,18 @@ public class Encounters {
   private static String codesOf(Encounter encounter) {
     return encounter.charges().lines().stream()
         .map(WantedLine::code)
+        .collect(Collectors.joining(" "));
+  }
+
+  private static String modifiersOf(Encounter encounter) {
+    return encounter.charges().lines().stream()
+        .map(line -> String.join("+", line.modifiers()))
+        .collect(Collectors.joining(" "));
+  }
+
+  private static String unitsOf(Encounter encounter) {
+    return encounter.charges().lines().stream()
+        .map(line -> line.units().toString())
         .collect(Collectors.joining(" "));
   }
 

@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 
 public record Encounter(
     UUID id,
@@ -47,10 +48,25 @@ public record Encounter(
     }
   }
 
-  public record KeptLine(UUID id, boolean isPriceChanged, UUID authorizationLine) {}
+  public record KeptLine(UUID id, Long listedCents, UUID authorizationLine) {
+
+    public boolean isPriceChanged(long chargeCents) {
+      return listedCents != null && listedCents != chargeCents;
+    }
+  }
 
   public Encounter {
     lines = List.copyOf(lines);
+  }
+
+  public static boolean isInCalendar(LocalDate day) {
+    return day.getYear() >= 1900 && day.getYear() < 2200;
+  }
+
+  public long pricesChanged() {
+    return IntStream.range(0, lines.size())
+        .filter(at -> lines.get(at).isPriceChanged(charges.lines().get(at).chargeCents()))
+        .count();
   }
 
   public record Voiding(String reason, UUID requestedBy, UUID approvedBy) {}
@@ -109,7 +125,7 @@ public record Encounter(
     public List<Fault> faults() {
       List<Fault> found = new ArrayList<>();
       unless(
-          serviceDate != null && serviceDate.getYear() >= 1900 && serviceDate.getYear() < 2200,
+          serviceDate != null && isInCalendar(serviceDate),
           "#/serviceDate",
           "Choose the date of service.",
           found);

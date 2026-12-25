@@ -1,8 +1,8 @@
 import { useNavigate, useParams, useSearchParams } from 'react-router'
-import { addEncounter } from '../../target/generated/billing'
+import { addEncounter, useGetEncounter, type Encounter } from '../../target/generated/billing'
 import { PatientPart } from '../patients/patient'
 import { dayIn } from '../setup/rules'
-import { FormPage, PageHeader } from '../ui'
+import { FormPage, PageHeader, StateView } from '../ui'
 import { VisitFacts } from './VisitForm'
 import { contentOf, type VisitValues } from './words'
 
@@ -10,6 +10,9 @@ export function NewEncounterPage() {
   const { id = '' } = useParams()
   const parentId = useSearchParams()[0].get('parent')
   const navigate = useNavigate()
+  const { data: first, error, isLoading, refetch } = useGetEncounter<Encounter, Error>(parentId ?? '', { query: { enabled: Boolean(parentId) } })
+  if (isLoading) return <StateView kind="loading" shape="form" label="Loading the visit" />
+  if (error) return <StateView kind="error" title="The first visit could not be loaded" failure={error} onRetry={refetch} />
   return (
     <PatientPart id={id}>
       {({ patient }) => (
@@ -20,13 +23,17 @@ export function NewEncounterPage() {
           <FormPage<VisitValues>
             submit="Open visit"
             saved="Visit opened"
-            initial={{ serviceDate: dayIn(Intl.DateTimeFormat().resolvedOptions().timeZone), placeOfService: '11' }}
+            initial={
+              first
+                ? { serviceDate: first.serviceDate, placeOfService: first.placeOfService, providerId: first.providerId }
+                : { serviceDate: dayIn(Intl.DateTimeFormat().resolvedOptions().timeZone), placeOfService: '11' }
+            }
             onSave={async (values) => {
               const added = await addEncounter({ practiceId: patient.practiceId, patientId: id, ...(parentId ? { parentId } : {}), content: contentOf(values) })
               await navigate(`/encounters/${added.id}`)
             }}
           >
-            <VisitFacts practiceId={patient.practiceId} />
+            <VisitFacts practiceId={patient.practiceId} {...(first ? { known: { id: first.providerId, name: first.providerName } } : {})} />
           </FormPage>
         </>
       )}

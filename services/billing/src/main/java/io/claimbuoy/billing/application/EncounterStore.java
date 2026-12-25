@@ -6,11 +6,14 @@ import io.claimbuoy.billing.domain.Encounter.Charges;
 import io.claimbuoy.billing.domain.Patient;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.IntStream;
 
 public interface EncounterStore {
 
@@ -25,9 +28,18 @@ public interface EncounterStore {
 
   record Place(LocalDate day, UUID id) {}
 
-  record Content(UUID provider, Charges charges, List<Boolean> changedPrices) {
+  record Content(UUID provider, Charges charges, List<Long> listedCents) {
     public Content {
-      changedPrices = List.copyOf(changedPrices);
+      listedCents = Collections.unmodifiableList(new ArrayList<>(listedCents));
+    }
+
+    long pricesChanged() {
+      return IntStream.range(0, listedCents.size())
+          .filter(
+              at ->
+                  listedCents.get(at) != null
+                      && !listedCents.get(at).equals(charges.lines().get(at).chargeCents()))
+          .count();
     }
   }
 
@@ -53,11 +65,13 @@ public interface EncounterStore {
 
   List<Known> known(List<Named> names);
 
-  int addOnce(List<Wanted> visits);
+  Set<String> addOnce(List<Wanted> visits);
 
   Optional<Encounter> find(UUID id);
 
   boolean save(UUID id, int version, Content content);
+
+  boolean hold(UUID id, int version);
 
   boolean finish(UUID id, int version, UUID coverage, List<UUID> authorizationLines, Instant now);
 
