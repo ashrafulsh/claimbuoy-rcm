@@ -50,6 +50,15 @@ class JdbcTenantStore implements TenantStore {
   }
 
   @Override
+  public boolean isDemo() {
+    return database
+        .sql("select demo from tenant_registry where id = :id")
+        .param("id", TenantContext.require().tenant())
+        .query(Boolean.class)
+        .single();
+  }
+
+  @Override
   public List<Tenant> after(String name, int most) {
     return database
         .sql(

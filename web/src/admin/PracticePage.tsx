@@ -15,6 +15,7 @@ import { FormField, FormPage, PageHeader, Select, StateView, StatusTag } from '.
 import { asRead, isMissing } from './fields'
 import { PracticeFields } from './PracticeFields'
 import { PRACTICE_STATES } from './PracticesPage'
+import { TaxIdPart } from './TaxIdPart'
 
 const STATES = [
   { value: 'ACTIVE', label: 'Open' },
@@ -81,6 +82,7 @@ export function PracticePage() {
           <dd>{practice.timeZone}</dd>
         </dl>
       )}
+      <TaxIdPart practice={id} writes={may('practice.write')} />
     </>
   )
 }

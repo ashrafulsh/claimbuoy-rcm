@@ -44,7 +44,15 @@ class RoundTripsIT {
   private record Filled(Office office, Worker clerk, UUID[] practices, Api admin) {}
 
   @ParameterizedTest
-  @CsvSource({"me, 2", "practices?limit=100, 2", "users?limit=100, 3"})
+  @CsvSource({
+    "me, 2",
+    "practices?limit=100, 2",
+    "users?limit=100, 3",
+    "providers?limit=100, 2",
+    "payers?limit=100, 2",
+    "adjustment-roles?limit=100, 2",
+    "code-sets?limit=100, 2"
+  })
   void readingManyRowsAsksAsOftenAsReadingOne(String path, int most) {
     assertSameCount(most, filled -> filled.admin().get(ROOT + path));
   }
@@ -117,6 +125,31 @@ class RoundTripsIT {
         IntStream.range(0, rows)
             .mapToObj(number -> office.practice("P" + (100 + number)))
             .toArray(UUID[]::new);
+    office.inside(
+        () ->
+            database
+                .sql(
+                    """
+                    with number as (select generate_series(1, :rows) as n),
+                    one as (
+                      insert into provider (tenant_id, practice_id, npi, first_name, last_name)
+                      select tenant_id, id, npi, 'Ada', 'Demo' from practice),
+                    two as (
+                      insert into payer
+                        (tenant_id, electronic_id, name, kind, claim_filing_indicator)
+                      select :tenant, 'ZZPAY' || n, 'Demo', 'COMMERCIAL', 'ZZ' from number),
+                    three as (
+                      insert into code_set
+                        (tenant_id, kind, name, version, effective, source, licence_attested_by,
+                         licence_attested_at)
+                      select :tenant, 'PROCEDURE', 'Demo', 'v' || n, '[2026-01-01,)', 'Invented',
+                             'Test Person', now() from number)
+                    insert into adjustment_role_map (tenant_id, group_code, reason_code, role)
+                    select :tenant, 'PROVIDER', 'ZZ' || n, 'CONTRACTUAL' from number
+                    """)
+                .param("rows", rows)
+                .param("tenant", office.tenant)
+                .update());
     Worker clerk = null;
     for (int number = 0; number < rows; number++) {
       clerk = office.worker(List.of("BILLER", "CODER"), false, practices);

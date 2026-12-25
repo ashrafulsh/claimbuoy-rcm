@@ -1,0 +1,30 @@
+import { keepPreviousData } from '@tanstack/react-query'
+import { useDeferredValue, useState } from 'react'
+import { useListPayers, type PayerPage } from '../../target/generated/billing'
+import { Select } from '../ui'
+
+interface PayerChoiceProps {
+  id?: string
+  value?: string
+  onChange?: (payer: string | undefined) => void
+}
+
+export function PayerChoice({ id, value, onChange }: PayerChoiceProps) {
+  const [typed, setTyped] = useState('')
+  const q = useDeferredValue(typed.trim())
+  const { data, isFetching } = useListPayers<PayerPage, Error>(q ? { q } : {}, { query: { placeholderData: keepPreviousData } })
+  return (
+    <Select
+      id={id}
+      allowClear
+      showSearch
+      filterOption={false}
+      placeholder="Every payer"
+      notFoundContent={isFetching ? 'Searching' : 'No payer found'}
+      value={value}
+      options={data?.items.map((payer) => ({ value: payer.id, label: `${payer.name} (${payer.electronicId})` })) ?? []}
+      onSearch={setTyped}
+      onChange={(chosen: string | undefined) => onChange?.(chosen)}
+    />
+  )
+}

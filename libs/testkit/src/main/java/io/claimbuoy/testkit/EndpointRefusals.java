@@ -23,6 +23,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.http.MediaType;
 import org.springframework.security.web.FilterChainProxy;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
@@ -226,12 +227,22 @@ public abstract class EndpointRefusals {
     assertThat(problem.path("type").asString()).isEqualTo("urn:claimbuoy:problem:" + code);
   }
 
+  private String contentTypeOf(Operation operation) {
+    return requestMappingHandlerMapping.getHandlerMethods().entrySet().stream()
+        .filter(served -> served.getValue().getMethod().getName().equals(operation.id()))
+        .flatMap(
+            served -> served.getKey().getConsumesCondition().getConsumableMediaTypes().stream())
+        .map(MediaType::toString)
+        .findFirst()
+        .orElse(MediaType.APPLICATION_JSON_VALUE);
+  }
+
   private HttpResponse<String> call(Operation operation, String token, Map<String, String> headers)
       throws IOException, InterruptedException {
     String path = operation.path().replaceAll("\\{[^}]+}", UUID.randomUUID().toString());
     HttpRequest.Builder request =
         HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
-            .header("Content-Type", "application/json")
+            .header("Content-Type", contentTypeOf(operation))
             .header("Idempotency-Key", UUID.randomUUID().toString())
             .method(
                 operation.method(),

@@ -55,6 +55,12 @@ spring:
                 burst-capacity: 60
                 requested-tokens: 6
           routes:
+            - id: code-list
+              uri: http://${BILLING_ADDRESS:127.0.0.1:21410}
+              predicates:
+                - Path=/api/billing/v1/code-sets/{id}/file
+              metadata:
+                response-timeout: 600000
             - id: billing
               uri: http://${BILLING_ADDRESS:127.0.0.1:21410}
               predicates:

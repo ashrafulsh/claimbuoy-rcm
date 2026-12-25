@@ -2,7 +2,7 @@
 
 ClaimBuoy takes a finished patient visit and turns it into money that reconciles to the cent. It is a revenue cycle system for provider groups in the United States and for billing companies that work for many practices: claims, remittances, denials, patient balances, and a double-entry ledger underneath.
 
-**State**: under construction. People can sign in, and an administrator gives them roles and practices. The services tell each other about changes over Kafka and RabbitMQ, and what could not be delivered waits on a page for the operator. The system check sends a message through every service, store and broker and shows which of them answered. The billing features come next. Features arrive one pull request at a time, and [CHANGELOG.md](CHANGELOG.md) says what is there.
+**State**: under construction. People can sign in, and an administrator gives them roles and practices. The services tell each other about changes over Kafka and RabbitMQ, and what could not be delivered waits on a page for the operator. The system check sends a message through every service, store and broker and shows which of them answered. A billing manager sets up providers, payers with their rules, and code lists. The billing features come next. Features arrive one pull request at a time, and [CHANGELOG.md](CHANGELOG.md) says what is there.
 
 Documentation: <https://ashrafulsh.github.io/claimbuoy-rcm/>
 
@@ -78,7 +78,7 @@ Who may do what: [roles and permissions](docs/security/permissions.md). What the
 
 ## Limits
 
-- All data is invented. No real patient, payer, provider number or code list is in this repository.
+- All data is invented. No real patient, payer, provider number or code list is in this repository. A company loads the [code lists](docs/licensing/code-sets.md) it has a licence for.
 - The clearinghouse and the payers are simulated. Nothing is sent to a real one.
 - It has not been audited or certified, for HIPAA or anything else. Do not put real patient data into it.
 

@@ -3,7 +3,7 @@ set -euo pipefail
 shopt -s inherit_errexit
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-[ "${1:-}" = people ] || { echo "usage: scripts/seed.sh people" >&2; exit 64; }
+[[ ${1:-} =~ ^(people|small)$ ]] || { echo "usage: scripts/seed.sh people|small" >&2; exit 64; }
 
 keycloak=http://127.0.0.1:21426
 demo=$root/deploy/demo
@@ -50,7 +50,10 @@ accounts "$known" | curl -sSf -o /dev/null --header 'Content-Type: application/j
   "$keycloak/admin/realms/claimbuoy/partialImport"
 PGPASSWORD=$(<"$secrets_dir/postgres_billing_owner")
 export PGPASSWORD
-sed '/^\\copy person/r '"$demo/people.csv" "$demo/people.sql" |
+in_billing() {
   compose exec -T --env PGPASSWORD postgres psql --no-psqlrc --quiet --set ON_ERROR_STOP=1 \
     --host 127.0.0.1 --username billing_owner --dbname billing >/dev/null
+}
+sed '/^\\copy person/r '"$demo/people.csv" "$demo/people.sql" | in_billing
 echo "demo people are ready, their passwords are in ${logins#"$root/"}"
+[ "$1" = people ] || { in_billing <"$demo/reference.sql"; echo "demo providers, payers and codes are ready"; }

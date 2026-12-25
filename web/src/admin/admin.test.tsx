@@ -27,7 +27,7 @@ const BOOK: RoleBook = {
   neverTogether: [['POSTER', 'FINANCE_MANAGER']],
 }
 const MARROWGATE: Practice = { ...MGO, npi: '9000000023', timeZone: 'America/Chicago', status: 'ACTIVE', version: 7 }
-const BASE = { [ME]: [200, ADMIN], 'GET /api/billing/v1/roles': [200, BOOK], [`GET ${USERS}/${DI.id}`]: [200, DI], [`GET ${PRACTICES}/${MGO.id}`]: [200, MARROWGATE] } satisfies Parameters<typeof serve>[0]
+const BASE = { [ME]: [200, ADMIN], 'GET /api/billing/v1/roles': [200, BOOK], [`GET ${USERS}/${DI.id}`]: [200, DI], [`GET ${PRACTICES}/${MGO.id}`]: [200, MARROWGATE], [`GET ${PRACTICES}/${MGO.id}/tax-id`]: [200, { masked: '*****0042' }] } satisfies Parameters<typeof serve>[0]
 
 beforeEach(() => {
   localStorage.clear()
@@ -232,4 +232,30 @@ test('people who may only read see facts, not a form', async () => {
   openApp(`/admin/users/${DI.id}`)
   expect(await screen.findByText('Payment poster')).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Save roles' })).toBeNull()
+})
+
+test('a tax id is masked until somebody asks for it by name', async () => {
+  const tax = `${PRACTICES}/${MGO.id}/tax-id`
+  const calls = serve({ ...BASE, [`GET ${tax}/full`]: [200, { taxId: '001230042' }], [`PUT ${tax}`]: [200, { masked: '*****0077' }] })
+  openApp(`/admin/practices/${MGO.id}`)
+
+  expect(await screen.findByText('*****0042')).toBeTruthy()
+  expect(calls.some(({ url }) => url.endsWith('/full'))).toBe(false)
+  await userEvent.click(screen.getByRole('button', { name: 'Show all digits' }))
+  expect(await screen.findByText('001230042')).toBeTruthy()
+
+  await userEvent.type(screen.getByLabelText('New tax id'), '001230077')
+  await userEvent.click(screen.getByRole('button', { name: 'Save tax id' }))
+  expect(await screen.findByText('*****0077')).toBeTruthy()
+  expect(screen.queryByText('001230042')).toBeNull()
+  expect(screen.getByLabelText<HTMLInputElement>('New tax id').value).toBe('')
+})
+
+test('who may only read a practice never gets the whole tax id', async () => {
+  serve({ ...BASE, [ME]: [200, { ...ADMIN, permissions: ['practice.read'] }] })
+  openApp(`/admin/practices/${MGO.id}`)
+
+  expect(await screen.findByText('*****0042')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Show all digits' })).toBeNull()
+  expect(screen.queryByLabelText('New tax id')).toBeNull()
 })

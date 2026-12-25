@@ -160,9 +160,11 @@
                 </configOptions>
                 <typeMappings>
                   <typeMapping>OffsetDateTime=Instant</typeMapping>
+                  <typeMapping>file=InputStreamResource</typeMapping>
                 </typeMappings>
                 <importMappings>
                   <importMapping>java.time.OffsetDateTime=java.time.Instant</importMapping>
+                  <importMapping>InputStreamResource=org.springframework.core.io.InputStreamResource</importMapping>
                 </importMappings>
               </configuration>
             </execution>

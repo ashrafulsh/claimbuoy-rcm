@@ -3,6 +3,10 @@ package io.claimbuoy.platform.audit;
 public enum AuditSubject {
   TENANT("tenants"),
   PRACTICE("practices"),
+  PROVIDER("providers"),
+  PAYER("payers"),
+  CODE_SET("code-sets"),
+  ADJUSTMENT_ROLE("adjustment-roles"),
   PERSON("users"),
   SYSTEM_CHECK("system-checks"),
   DEAD_LETTER("dead-letters"),

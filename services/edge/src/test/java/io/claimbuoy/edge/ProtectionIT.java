@@ -89,6 +89,38 @@ class ProtectionIT extends EdgeTest {
   }
 
   @Test
+  void aCodeListMayBeLargeAndTakeItsTime() {
+    Browser browser = signedIn();
+
+    Page loaded = browser.write("POST", Billing.SLOW_FILE, "x".repeat(3 * 1024 * 1024));
+
+    assertThat(loaded.status()).isEqualTo(200);
+    assertThat(loaded.response().body()).isEqualTo("3145728 bytes");
+  }
+
+  @Test
+  void aCodeListIsLimitedToo() throws IOException {
+    Browser browser = signedIn();
+    String request =
+        "POST %s HTTP/1.1\r\nHost: localhost:%d\r\nOrigin: %s\r\nX-CB-CSRF: %s\r\nCookie: %s=%s\r\nContent-Length: %d\r\nConnection: close\r\n\r\n"
+            .formatted(
+                Billing.SLOW_FILE,
+                LocalService.edgePort(),
+                Browser.HOME,
+                browser.csrf(),
+                Browser.SESSION,
+                browser.session(),
+                200L * 1024 * 1024 + 1);
+
+    try (Socket socket = new Socket(InetAddress.getLoopbackAddress(), LocalService.edgePort())) {
+      socket.getOutputStream().write(request.getBytes(StandardCharsets.US_ASCII));
+
+      assertThat(new String(socket.getInputStream().readAllBytes(), StandardCharsets.UTF_8))
+          .startsWith("HTTP/1.1 413");
+    }
+  }
+
+  @Test
   void anotherHostNameFindsNothing() throws IOException {
     try (Socket socket = new Socket(InetAddress.getLoopbackAddress(), LocalService.edgePort())) {
       socket

@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RoleMapChanged",
+  "description": "What one adjustment reason means after a change. A reader keeps the highest version.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "mappingId",
+    "group",
+    "reasonCode",
+    "role",
+    "version"
+  ],
+  "properties": {
+    "mappingId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "payerId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "description": "Null when it counts for every payer"
+    },
+    "group": {
+      "enum": [
+        "PROVIDER",
+        "PATIENT",
+        "OTHER_PAYER"
+      ]
+    },
+    "reasonCode": {
+      "type": "string"
+    },
+    "role": {
+      "enum": [
+        "CONTRACTUAL",
+        "PATIENT_DEDUCTIBLE",
+        "PATIENT_COINSURANCE",
+        "PATIENT_COPAY",
+        "PATIENT_NONCOVERED",
+        "DENIAL",
+        "PRIOR_PAYER",
+        "SEQUESTRATION"
+      ]
+    },
+    "version": {
+      "type": "integer"
+    }
+  }
+}
