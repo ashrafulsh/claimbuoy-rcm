@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
 import { addCodeSet, getListCodeSetsQueryKey, type NewCodeSet } from '../../target/generated/billing'
-import { filled, matches } from '../admin/fields'
+import { filled, matches, picked } from '../admin/fields'
 import { useSession } from '../session/session'
 import { DayInput, FormField, FormPage, Input, PageHeader, Select } from '../ui'
 import { Tick } from './PayerFields'
@@ -24,7 +24,7 @@ export function NewCodeSetPage() {
         <span>Say what the list is and where it comes from. Its file comes in the next step.</span>
       </PageHeader>
       <FormPage<NewCodeSet> submit="Go on to the file" saved="Code list added" initial={{ licenceAttested: false, attestedBy: me.name }} onSave={add}>
-        <FormField name="kind" label="Holds" check={filled('what the list holds')}>
+        <FormField name="kind" label="Holds" check={picked('what the list holds')}>
           <Select placeholder="Pick a kind" options={choices(CODE_KINDS)} />
         </FormField>
         <FormField name="name" label="Name of the list" check={filled('the name')}>

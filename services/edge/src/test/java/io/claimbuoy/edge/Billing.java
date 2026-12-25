@@ -26,14 +26,16 @@ final class Billing {
   private static final Pattern KNOWN =
       Pattern.compile(
           "/api/billing/v1/system-checks(?:/[0-9a-f-]+)?"
-              + "|/api/billing/v1/code-sets/[0-9a-f-]+/file"
+              + "|/api/billing/v1/(?:code-sets|fee-schedules)/[0-9a-f-]+/file"
               + "|/api/(?:edi|ledger|insight)/v1/platform/dead-letters");
 
   static final List<SessionEvent> SESSION_EVENTS = new CopyOnWriteArrayList<>();
   static final AtomicInteger SESSION_EVENT_ANSWER = new AtomicInteger(204);
 
-  static final String SLOW_FILE =
+  static final String SLOW_LIST =
       "/api/billing/v1/code-sets/01941f29-7c00-7000-8000-00000000000c/file";
+  static final String SLOW_FEES =
+      "/api/billing/v1/fee-schedules/01941f29-7c00-7000-8000-00000000000c/file";
 
   record SessionEvent(String subject, String kind, String tenant, String address, String token) {}
 
@@ -46,7 +48,8 @@ final class Billing {
       server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
       server.createContext("/", Billing::echo);
       server.createContext("/internal/v1/session-events", Billing::sessionEvent);
-      server.createContext(SLOW_FILE, Billing::readsSlowly);
+      server.createContext(SLOW_LIST, Billing::readsSlowly);
+      server.createContext(SLOW_FEES, Billing::readsSlowly);
       server.createContext("/api/billing/v1/me", Billing::headers);
       server.createContext("/api/billing/v1/system-checks/hangs-up", HttpExchange::close);
       server.createContext("/api/billing/v1/system-checks/never-answers", exchange -> {});

@@ -26,7 +26,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - Tax id of a practice, sealed in the database and masked on the screen. Showing all digits leaves an entry in the audit trail.
 - Code lists that a company loads itself after it confirmed the licence. Every row is checked, and one switch puts a list in use from its first day on. [Code lists](docs/licensing/code-sets.md), [ADR-011](docs/adr/011-code-lists-of-the-customer.md)
 - The meaning of each adjustment reason, for every payer or for one.
-- Demo payers, providers and invented codes, and a test that refuses codes that look real.
+- Fee schedules, and contracts of a practice with a payer. A contract in use never changes: a new version takes over from its first day, and the old one keeps the days before.
+- The expected price of a claim line, with every step of the sum: the contract, the term, the fee, the reduction of a second procedure, one rounding, and the limit of the charge. A line without a price says why and is never a zero. A page to try prices.
+- Demo payers, providers, contracts and invented codes, and a test that refuses codes that look real.
 - Three dashboards and six alerts in Grafana, each alert with a runbook.
 - `scripts/kafka.sh` and `scripts/rabbit.sh` to look into the brokers; the rights of every service on them come from `contracts/messages.yaml`.
 - Schemas of all events and a check that refuses a change that a reader could not follow.

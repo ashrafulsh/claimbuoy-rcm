@@ -1,5 +1,4 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useId, useState } from 'react'
 import { useParams } from 'react-router'
 import { activateCodeSet, getGetCodeSetQueryKey, getListCodeSetsQueryKey, loadCodeSet, useGetCodeSet, type CodeKind, type CodeSet } from '../../target/generated/billing'
 import { isMissing } from '../admin/fields'
@@ -7,6 +6,7 @@ import { EntryNotFound } from '../session/access'
 import { useSession } from '../session/session'
 import { ActionButton, PageHeader, StateView, StatusTag, When } from '../ui'
 import { SET_STATES } from './CodeSetsPage'
+import { BadRows, FileStep } from './FileStep'
 import { CODE_KINDS } from './words'
 
 const TEXTS = 'code,description,effective_from,effective_to'
@@ -15,53 +15,8 @@ const HEADERS: Partial<Record<CodeKind, string>> = {
   UNIT_EDIT: 'code,max_units,basis',
 }
 
-function FileStep({ set, onLoaded }: { set: CodeSet; onLoaded: (set: CodeSet) => void }) {
-  const [file, setFile] = useState<File>()
-  const id = useId()
-  return (
-    <section>
-      <h2>{set.status === 'UPLOADED' ? 'Load the file' : 'Load another file'}</h2>
-      <div className="cb-field cb-file">
-        <label htmlFor={id}>CSV in UTF-8, up to 200 MB, with this first line:</label>
-        <code>{HEADERS[set.kind] ?? TEXTS}</code>
-        <input
-          id={id}
-          type="file"
-          accept=".csv,text/csv"
-          onChange={({ target }) => {
-            setFile(target.files?.[0])
-          }}
-        />
-      </div>
-      <ActionButton
-        action="Load and check"
-        running="Every row is checked. A list of millions of rows takes a minute."
-        disabled={!file}
-        onAct={async () => {
-          if (file) onLoaded(await loadCodeSet(set.id, file))
-        }}
-      />
-    </section>
-  )
-}
-
 function Result({ set, onActive }: { set: CodeSet; onActive?: ((set: CodeSet) => void) | undefined }) {
-  if (set.status === 'REFUSED') {
-    return (
-      <section>
-        <h2>{set.badRows.length < 100 ? 'These rows are wrong' : 'The first 100 wrong rows'}</h2>
-        <p>Nothing of the file was kept. Repair the rows and load it again.</p>
-        <dl className="cb-facts">
-          {set.badRows.map(({ line, detail }, row) => (
-            <div key={row} className="cb-fact">
-              <dt className="cb-figures">{line ? `Line ${String(line)}` : 'File'}</dt>
-              <dd dir="auto">{detail}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-    )
-  }
+  if (set.status === 'REFUSED') return <BadRows rows={set.badRows} />
   if (set.status !== 'CHECKED' || !onActive) return null
   return (
     <section>
@@ -118,7 +73,16 @@ export function CodeSetPage() {
         </dd>
       </dl>
       <Result set={set} onActive={writes ? changed : undefined} />
-      {writes && set.status !== 'ACTIVE' && set.status !== 'RETIRED' ? <FileStep set={set} onLoaded={changed} /> : null}
+      {writes && set.status !== 'ACTIVE' && set.status !== 'RETIRED' ? (
+        <FileStep
+          isFirst={set.status === 'UPLOADED'}
+          header={HEADERS[set.kind] ?? TEXTS}
+          running="Every row is checked. A list of millions of rows takes a minute."
+          onLoad={async (file) => {
+            changed(await loadCodeSet(set.id, file))
+          }}
+        />
+      ) : null}
     </>
   )
 }

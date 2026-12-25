@@ -23,6 +23,8 @@ tags:
     description: Who bills, who pays, the rules of each payer and what its reasons mean
   - name: CodeSets
     description: Code lists that the customer brings under its own licence
+  - name: Contracts
+    description: What each payer agreed to pay, and the price that follows from it
   - name: Users
     description: People of a tenant, their roles and their practices
   - name: Tenants
@@ -562,6 +564,219 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Code" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/contracts:
+    get:
+      tags: [Contracts]
+      operationId: listContracts
+      summary: Contracts with payers, the newest first
+      x-permission: contract.read
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+        - { name: practiceId, in: query, description: "Only contracts of this practice", schema: { type: string, format: uuid } }
+        - { name: payerId, in: query, description: "Only contracts with this payer", schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContractPage" }
+        default: { $ref: "#/components/responses/Refused" }
+    post:
+      tags: [Contracts]
+      operationId: addContract
+      summary: Write a contract, or the next version of one, as a draft
+      x-permission: contract.write
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewContract" }
+      responses:
+        "201":
+          description: Added as a draft
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Contract" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/contracts/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Contracts]
+      operationId: getContract
+      summary: One contract with its terms
+      x-permission: contract.read
+      responses:
+        "200":
+          description: The contract
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Contract" }
+        default: { $ref: "#/components/responses/Refused" }
+    put:
+      tags: [Contracts]
+      operationId: changeContract
+      summary: Change a draft. A contract that was in use never changes.
+      x-permission: contract.write
+      parameters:
+        - { $ref: "#/components/parameters/IfMatch" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ContractContent" }
+      responses:
+        "200":
+          description: Changed
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Contract" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/contracts/{id}/activate:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Contracts]
+      operationId: activateContract
+      summary: Use a draft from its first day on. The version before keeps the days before.
+      x-permission: contract.write
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+        - { $ref: "#/components/parameters/IfMatch" }
+      responses:
+        "200":
+          description: In use
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Contract" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/contracts/{id}/end:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Contracts]
+      operationId: endContract
+      summary: Give a contract its last day
+      x-permission: contract.write
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+        - { $ref: "#/components/parameters/IfMatch" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ContractEnd" }
+      responses:
+        "200":
+          description: It has an end
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Contract" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/fee-schedules:
+    get:
+      tags: [Contracts]
+      operationId: listFeeSchedules
+      summary: Fee schedules, the newest first
+      x-permission: feeschedule.read
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+        - { name: payerId, in: query, description: "Only schedules of this payer", schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FeeSchedulePage" }
+        default: { $ref: "#/components/responses/Refused" }
+    post:
+      tags: [Contracts]
+      operationId: addFeeSchedule
+      summary: Announce a fee schedule
+      x-permission: feeschedule.write
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewFeeSchedule" }
+      responses:
+        "201":
+          description: Added. Its file comes next.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FeeSchedule" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/fee-schedules/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Contracts]
+      operationId: getFeeSchedule
+      summary: One fee schedule with the result of its load
+      x-permission: feeschedule.read
+      responses:
+        "200":
+          description: The fee schedule
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FeeSchedule" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/fee-schedules/{id}/file:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Contracts]
+      operationId: loadFeeSchedule
+      summary: Load the file of a fee schedule. A repeated load replaces the one before, until a contract uses the schedule.
+      x-permission: feeschedule.write
+      x-repeatable: true
+      requestBody:
+        description: The file. An empty one is refused like any other wrong file.
+        content:
+          text/csv:
+            schema: { type: string, format: binary }
+      responses:
+        "200":
+          description: CHECKED when every row is right, otherwise REFUSED with the first 100 wrong rows
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FeeSchedule" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/pricing/quote:
+    post:
+      tags: [Contracts]
+      operationId: quotePrices
+      summary: What a payer should pay for lines of one claim, with every step of the sum
+      x-permission: contract.read
+      x-repeatable: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PriceQuestion" }
+      responses:
+        "200":
+          description: A price or a reason for every line, in the order asked
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PriceQuote" }
         default: { $ref: "#/components/responses/Refused" }
   /api/billing/v1/roles:
     get:
@@ -1264,6 +1479,166 @@ components:
         source: { type: string, minLength: 1, maxLength: 200, pattern: '^[^\x00]+$' }
         licenceAttested: { type: boolean, description: "My organisation holds the licence for this list" }
         attestedBy: { type: string, minLength: 1, maxLength: 120, pattern: '^[^\x00]+$', description: "Name of the person who confirms the licence" }
+    ContractStatus:
+      type: string
+      enum: [DRAFT, ACTIVE, ENDED]
+    PriceMethod:
+      type: string
+      enum: [FEE_SCHEDULE, PERCENT_OF_CHARGE, FLAT]
+    ContractTerm:
+      type: object
+      required: [priority, codes, method, lesserOfCharge]
+      properties:
+        priority: { type: integer, format: int32, minimum: 1, maximum: 9999, description: "The first term that covers a code counts" }
+        codes:
+          type: array
+          minItems: 1
+          maxItems: 200
+          description: Codes, beginnings of codes such as ZZ3*, or * for all
+          items: { type: string, pattern: "^([A-Z0-9.-]{1,20}|[A-Z0-9.-]{0,19}\\*)$" }
+        method: { $ref: "#/components/schemas/PriceMethod" }
+        feeScheduleId: { type: string, format: uuid, description: "Only with FEE_SCHEDULE" }
+        percent: { type: string, pattern: "^[0-9]{1,3}(\\.[0-9]{1,4})?$", description: "Of the fee or of the charge, missing with FLAT", example: "110" }
+        flatCents: { type: integer, format: int64, minimum: 0, maximum: 9999999999, description: "Only with FLAT, per unit" }
+        lesserOfCharge: { type: boolean, description: "Never more than the charge" }
+        multipleProcedureGroup: { type: string, pattern: "^[A-Z0-9]{1,10}$", description: "Lines of one group on one day are reduced from the second on" }
+    ContractContent:
+      type: object
+      required: [name, firstDay, reductions, terms]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60, pattern: '^[^\x00]+$' }
+        firstDay: { type: string, format: date }
+        lastDay: { type: string, format: date, description: "Last valid day, missing while there is no end" }
+        reductions:
+          type: array
+          minItems: 1
+          maxItems: 5
+          description: Percent of the first, second and later procedure of a group, each from 0 to 100
+          items: { type: string, pattern: "^[0-9]{1,3}(\\.[0-9]{1,4})?$" }
+        terms: { type: array, maxItems: 200, items: { $ref: "#/components/schemas/ContractTerm" }, description: "All terms together hold up to 2000 codes" }
+    NewContract:
+      allOf:
+        - $ref: "#/components/schemas/ContractContent"
+        - type: object
+          required: [practiceId, payerId]
+          properties:
+            practiceId: { type: string, format: uuid }
+            payerId: { type: string, format: uuid }
+    ContractEnd:
+      type: object
+      required: [lastDay]
+      properties:
+        lastDay: { type: string, format: date, description: "Last day of service that this contract pays" }
+    ContractHead:
+      type: object
+      required: [id, practiceId, practiceCode, payerId, payerName, name, version, firstDay, status, revision]
+      properties:
+        id: { type: string, format: uuid }
+        practiceId: { type: string, format: uuid }
+        practiceCode: { type: string }
+        payerId: { type: string, format: uuid }
+        payerName: { type: string }
+        name: { type: string }
+        version: { type: integer, format: int32, description: "Counts the contracts of this practice with this payer" }
+        firstDay: { type: string, format: date }
+        lastDay: { type: string, format: date, description: "Last valid day, missing while there is no end" }
+        status: { $ref: "#/components/schemas/ContractStatus" }
+        revision: { type: integer, format: int32, description: "The number in the ETag" }
+    ContractPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ContractHead" }
+        next: { type: string }
+    Contract:
+      type: object
+      required: [head, reductions, terms, feeScheduleNames]
+      properties:
+        head: { $ref: "#/components/schemas/ContractHead" }
+        reductions: { type: array, items: { type: string } }
+        terms: { type: array, items: { $ref: "#/components/schemas/ContractTerm" } }
+        feeScheduleNames: { type: object, additionalProperties: { type: string }, description: "Name and version of each fee schedule in the terms, by its id" }
+    FeeScheduleStatus:
+      type: string
+      enum: [UPLOADED, CHECKED, ACTIVE, REFUSED]
+    NewFeeSchedule:
+      type: object
+      required: [payerId, name, version, firstDay]
+      properties:
+        payerId: { type: string, format: uuid }
+        name: { type: string, minLength: 1, maxLength: 60, pattern: '^[^\x00]+$' }
+        version: { type: string, pattern: "^[A-Za-z0-9._-]{1,30}$" }
+        firstDay: { type: string, format: date }
+        lastDay: { type: string, format: date, description: "Last valid day, missing while there is no end" }
+    FeeSchedule:
+      type: object
+      required: [id, payerId, payerName, name, version, firstDay, status, rows, badRows]
+      properties:
+        id: { type: string, format: uuid }
+        payerId: { type: string, format: uuid }
+        payerName: { type: string }
+        name: { type: string }
+        version: { type: string }
+        firstDay: { type: string, format: date }
+        lastDay: { type: string, format: date, description: "Last valid day, missing while there is no end" }
+        status: { $ref: "#/components/schemas/FeeScheduleStatus" }
+        rows: { type: integer, format: int64 }
+        badRows: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/BadRow" } }
+    FeeSchedulePage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/FeeSchedule" }
+        next: { type: string }
+    QuestionLine:
+      type: object
+      required: [code, units, chargeCents]
+      properties:
+        code: { type: string, pattern: "^[A-Z0-9][A-Z0-9.-]{0,19}$" }
+        modifiers: { type: array, maxItems: 4, items: { type: string, pattern: "^[A-Z0-9]{2}$" } }
+        placeOfService: { type: string, pattern: "^[A-Z0-9]{2}$" }
+        units: { type: integer, format: int32, minimum: 1, maximum: 9999 }
+        chargeCents: { type: integer, format: int64, minimum: 0, maximum: 9999999999 }
+    PriceQuestion:
+      type: object
+      required: [practiceId, payerId, serviceDate, lines]
+      properties:
+        practiceId: { type: string, format: uuid }
+        payerId: { type: string, format: uuid }
+        serviceDate: { type: string, format: date }
+        lines: { type: array, minItems: 1, maxItems: 100, items: { $ref: "#/components/schemas/QuestionLine" } }
+    PriceStepKind:
+      type: string
+      enum: [CONTRACT, TERM, FEE, BASE, REDUCTION, ROUNDED, CHARGE]
+    PriceStep:
+      type: object
+      required: [kind, inputs]
+      description: One step of the sum. The inputs, worked out again, give the result.
+      properties:
+        kind: { $ref: "#/components/schemas/PriceStepKind" }
+        inputs: { type: array, items: { type: string } }
+        result: { type: string }
+    NoPriceReason:
+      type: string
+      enum: [NO_CONTRACT, NO_TERM, NO_FEE]
+    PricedLine:
+      type: object
+      required: [steps]
+      description: Either an amount or a reason, never a zero that means nothing was found
+      properties:
+        expectedCents: { type: integer, format: int64 }
+        reason: { $ref: "#/components/schemas/NoPriceReason" }
+        steps: { type: array, items: { $ref: "#/components/schemas/PriceStep" } }
+    PriceQuote:
+      type: object
+      required: [lines]
+      properties:
+        contractId: { type: string, format: uuid, description: "Missing when no contract is valid on the day" }
+        lines: { type: array, items: { $ref: "#/components/schemas/PricedLine" } }
     Code:
       type: object
       required: [code, description]

@@ -44,8 +44,6 @@ public record CodeSet(
     REFUSED
   }
 
-  public record BadRow(Long line, String detail) {}
-
   public CodeSet {
     badRows = List.copyOf(badRows);
   }

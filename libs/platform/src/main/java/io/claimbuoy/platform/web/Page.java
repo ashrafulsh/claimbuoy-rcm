@@ -3,6 +3,7 @@ package io.claimbuoy.platform.web;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.List;
+import java.util.UUID;
 import java.util.function.Function;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.ErrorResponseException;
@@ -26,6 +27,15 @@ public record Page<T>(List<T> items, String next) {
       return cursor == null
           ? ""
           : new String(Base64.getUrlDecoder().decode(cursor), StandardCharsets.UTF_8);
+    } catch (IllegalArgumentException wrong) {
+      throw wrongCursor();
+    }
+  }
+
+  public static UUID afterId(String cursor) {
+    String after = after(cursor);
+    try {
+      return after.isEmpty() ? null : UUID.fromString(after);
     } catch (IllegalArgumentException wrong) {
       throw wrongCursor();
     }

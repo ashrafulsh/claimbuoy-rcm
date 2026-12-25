@@ -6,10 +6,11 @@ import { Select } from '../ui'
 interface PayerChoiceProps {
   id?: string
   value?: string
+  placeholder?: string
   onChange?: (payer: string | undefined) => void
 }
 
-export function PayerChoice({ id, value, onChange }: PayerChoiceProps) {
+export function PayerChoice({ id, value, placeholder = 'Every payer', onChange }: PayerChoiceProps) {
   const [typed, setTyped] = useState('')
   const q = useDeferredValue(typed.trim())
   const { data, isFetching } = useListPayers<PayerPage, Error>(q ? { q } : {}, { query: { placeholderData: keepPreviousData } })
@@ -19,7 +20,7 @@ export function PayerChoice({ id, value, onChange }: PayerChoiceProps) {
       allowClear
       showSearch
       filterOption={false}
-      placeholder="Every payer"
+      placeholder={placeholder}
       notFoundContent={isFetching ? 'Searching' : 'No payer found'}
       value={value}
       options={data?.items.map((payer) => ({ value: payer.id, label: `${payer.name} (${payer.electronicId})` })) ?? []}

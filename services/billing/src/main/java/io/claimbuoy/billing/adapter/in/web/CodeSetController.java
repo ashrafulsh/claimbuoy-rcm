@@ -14,9 +14,6 @@ import io.claimbuoy.billing.application.CodeSets;
 import io.claimbuoy.billing.application.Codes;
 import io.claimbuoy.platform.web.Page;
 import io.claimbuoy.platform.web.Problems;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.UncheckedIOException;
 import java.time.LocalDate;
 import java.util.UUID;
 import org.springframework.core.io.InputStreamResource;
@@ -26,8 +23,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 class CodeSetController implements CodeSetsApi {
-
-  private static final long LARGEST_FILE = 200L * 1024 * 1024;
 
   private final CodeSets sets;
   private final Codes codes;
@@ -69,16 +64,9 @@ class CodeSetController implements CodeSetsApi {
 
   @Override
   public ResponseEntity<CodeSet> loadCodeSet(UUID id, InputStreamResource body) {
-    try (InputStream content =
-        body == null ? InputStream.nullInputStream() : body.getInputStream()) {
-      try {
-        return ResponseEntity.ok(shown(sets.load(id, content)));
-      } finally {
-        content.skip(LARGEST_FILE);
-      }
-    } catch (IOException broken) {
-      throw new UncheckedIOException(broken);
-    }
+    io.claimbuoy.billing.domain.CodeSet loaded =
+        SentFile.read(body, content -> sets.load(id, content));
+    return ResponseEntity.ok(shown(loaded));
   }
 
   @Override

@@ -114,7 +114,7 @@ public class Payers {
     audit
         .note(AuditSubject.PAYER, payer, null)
         .with(AuditField.RULE, added.id())
-        .with(AuditField.EFFECTIVE, days(added))
+        .with(AuditField.EFFECTIVE, added.effective().text())
         .with(AuditField.TERMS, terms.toString());
     announced(store.save(known));
     return added;
@@ -141,7 +141,7 @@ public class Payers {
     audit
         .note(AuditSubject.PAYER, payer, null)
         .with(AuditField.RULE, rule)
-        .changed(AuditField.EFFECTIVE, days(before), days(changed))
+        .changed(AuditField.EFFECTIVE, before.effective().text(), changed.effective().text())
         .changed(AuditField.TERMS, before.terms().toString(), terms.toString());
     announced(store.save(known));
     return changed;
@@ -174,11 +174,6 @@ public class Payers {
     return payer;
   }
 
-  private static String days(PayerRule rule) {
-    Days days = rule.effective();
-    return days.first() + " to " + (days.last() == null ? "open" : days.last());
-  }
-
   private static Faults check(Faults faults, Details wanted) {
     return faults
         .text(wanted.name(), "#/name", 1, 60)
@@ -192,11 +187,7 @@ public class Payers {
 
   private static void check(LocalDate first, LocalDate last, PayerRule.Terms terms) {
     new Faults()
-        .unless(first != null, "#/firstDay", "Choose the first day.")
-        .unless(
-            first == null || Days.areInOrder(first, last),
-            "#/lastDay",
-            "The last day is before the first day.")
+        .days(first, last)
         .unless(terms.filingUnit() != null, "#/filingUnit", "Choose days or years.")
         .unless(isUsual(terms.filingValue()), "#/filingValue", "Write a number from 1 to 3650.")
         .unless(

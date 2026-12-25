@@ -18,6 +18,7 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
@@ -41,7 +42,15 @@ class RoundTripsIT {
   @Autowired private RoundTrips trips;
   @Autowired private SystemChecks checks;
 
-  private record Filled(Office office, Worker clerk, UUID[] practices, Api admin) {}
+  private record Filled(
+      Office office,
+      Worker clerk,
+      UUID[] practices,
+      Api admin,
+      Api manager,
+      UUID contract,
+      UUID practice,
+      UUID payer) {}
 
   @ParameterizedTest
   @CsvSource({
@@ -55,6 +64,12 @@ class RoundTripsIT {
   })
   void readingManyRowsAsksAsOftenAsReadingOne(String path, int most) {
     assertSameCount(most, filled -> filled.admin().get(ROOT + path));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"contracts?limit=100", "fee-schedules?limit=100"})
+  void readingManyContractsAsksAsOftenAsReadingOne(String path) {
+    assertSameCount(2, filled -> filled.manager().get(ROOT + path));
   }
 
   @Test
@@ -75,6 +90,36 @@ class RoundTripsIT {
                     Map.of("allPractices", false, "practiceIds", List.of(filled.practices())),
                     "If-Match",
                     "\"0\""));
+  }
+
+  @Test
+  void contractWithManyTermsIsReadAsOneWithFew() {
+    assertSameCount(2, filled -> filled.manager().get(ROOT + "contracts/" + filled.contract()));
+  }
+
+  @Test
+  void manyLinesArePricedAsOneIs() {
+    assertSameCount(
+        3,
+        filled ->
+            filled
+                .manager()
+                .send(
+                    "POST",
+                    ROOT + "pricing/quote",
+                    Map.of(
+                        "practiceId",
+                        filled.practice(),
+                        "payerId",
+                        filled.payer(),
+                        "serviceDate",
+                        "2026-07-01",
+                        "lines",
+                        IntStream.rangeClosed(1, filled.practices().length)
+                            .mapToObj(
+                                number ->
+                                    Map.of("code", "ZZ" + number, "units", 1, "chargeCents", 20000))
+                            .toList())));
   }
 
   @Test
@@ -137,7 +182,29 @@ class RoundTripsIT {
                     two as (
                       insert into payer
                         (tenant_id, electronic_id, name, kind, claim_filing_indicator)
-                      select :tenant, 'ZZPAY' || n, 'Demo', 'COMMERCIAL', 'ZZ' from number),
+                      select :tenant, 'ZZPAY' || n, 'Demo', 'COMMERCIAL', 'ZZ' from number
+                      returning id),
+                    contracts as (
+                      insert into contract
+                        (tenant_id, practice_id, payer_id, name, version, effective, mpr_percents,
+                         status)
+                      select :tenant, (select min(id::text)::uuid from practice), id, 'Demo', 1,
+                             '[2026-01-01,)', '{100,50}', 'ACTIVE' from two
+                      returning id, practice_id, payer_id),
+                    schedules as (
+                      insert into fee_schedule (tenant_id, payer_id, name, version, effective)
+                      select :tenant, id, 'Demo', 'v1', '[2026-01-01,)' from two
+                      returning id, payer_id),
+                    fees as (
+                      insert into fee_schedule_line (tenant_id, fee_schedule_id, code, amount_cents)
+                      select :tenant, id, 'ZZ' || n, 10000 from schedules, number),
+                    terms as (
+                      insert into contract_term
+                        (tenant_id, practice_id, contract_id, priority, code_match, method,
+                         fee_schedule_id, percent, lesser_of_charge)
+                      select :tenant, practice_id, contracts.id, n, jsonb_build_array('ZZ' || n),
+                             'FEE_SCHEDULE', schedules.id, 110, true
+                        from contracts join schedules using (payer_id), number),
                     three as (
                       insert into code_set
                         (tenant_id, kind, name, version, effective, source, licence_attested_by,
@@ -155,8 +222,22 @@ class RoundTripsIT {
       clerk = office.worker(List.of("BILLER", "CODER"), false, practices);
     }
     Filled filled =
-        new Filled(office, clerk, practices, new Api(port, office.with("TENANT_ADMIN").token()));
+        new Filled(
+            office,
+            clerk,
+            practices,
+            new Api(port, office.with("TENANT_ADMIN").token()),
+            new Api(port, office.with("BILLING_MANAGER").token()),
+            first(office, "contract"),
+            first(office, "practice"),
+            first(office, "payer"));
     filled.admin().get(ROOT + "me");
+    filled.manager().get(ROOT + "me");
     return trips.during(() -> assertThat(call.apply(filled).status()).isEqualTo(200));
+  }
+
+  private UUID first(Office office, String table) {
+    return office.inside(
+        () -> database.sql("select min(id::text)::uuid from " + table).query(UUID.class).single());
   }
 }

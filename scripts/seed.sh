@@ -56,4 +56,8 @@ in_billing() {
 }
 sed '/^\\copy person/r '"$demo/people.csv" "$demo/people.sql" | in_billing
 echo "demo people are ready, their passwords are in ${logins#"$root/"}"
-[ "$1" = people ] || { in_billing <"$demo/reference.sql"; echo "demo providers, payers and codes are ready"; }
+[ "$1" = people ] || {
+  in_billing <"$demo/reference.sql"
+  in_billing <"$demo/contracts.sql"
+  echo "demo providers, payers, codes and contracts are ready"
+}

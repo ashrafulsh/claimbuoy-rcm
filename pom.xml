@@ -122,6 +122,9 @@
             <targetClasses>
               <param>io.claimbuoy.*.domain.*</param>
             </targetClasses>
+            <targetTests>
+              <param>io.claimbuoy.*.domain.*</param>
+            </targetTests>
             <mutationThreshold>${mutation.minimum}</mutationThreshold>
             <failWhenNoMutations>false</failWhenNoMutations>
             <timestampedReports>false</timestampedReports>

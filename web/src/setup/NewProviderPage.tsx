@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
 import { addProvider, getListProvidersQueryKey, type NewProvider } from '../../target/generated/billing'
-import { filled, matches } from '../admin/fields'
+import { matches, picked } from '../admin/fields'
 import { usePracticeInView } from '../session/PracticeSwitch'
 import { useSession } from '../session/session'
 import { FormField, FormPage, Input, PageHeader, Select } from '../ui'
@@ -25,7 +25,7 @@ export function NewProviderPage() {
     <>
       <PageHeader title="Add provider" />
       <FormPage<NewProvider> submit="Add provider" saved="Provider added" initial={practice ? { practiceId: practice.id } : {}} onSave={add}>
-        <FormField name="practiceId" label="Practice, stays for good" check={filled('the practice')}>
+        <FormField name="practiceId" label="Practice, stays for good" check={picked('the practice')}>
           <Select placeholder="Pick a practice" optionFilterProp="label" showSearch options={me.practices.map(({ id, name }) => ({ value: id, label: name }))} />
         </FormField>
         <FormField name="npi" label="NPI, stays for good" check={matches(/^\d{10}$/, 'Write the 10 digits of the NPI.')}>

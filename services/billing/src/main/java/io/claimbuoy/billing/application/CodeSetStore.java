@@ -1,8 +1,8 @@
 package io.claimbuoy.billing.application;
 
+import io.claimbuoy.billing.domain.BadRow;
 import io.claimbuoy.billing.domain.CodeRow;
 import io.claimbuoy.billing.domain.CodeSet;
-import io.claimbuoy.billing.domain.CodeSet.BadRow;
 import io.claimbuoy.billing.domain.Days;
 import java.time.LocalDate;
 import java.util.List;

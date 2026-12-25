@@ -1,30 +1,17 @@
 package io.claimbuoy.billing.application;
 
+import static io.claimbuoy.billing.application.RowFile.require;
+
 import io.claimbuoy.billing.domain.CodeRow;
 import io.claimbuoy.billing.domain.CodeSet;
-import io.claimbuoy.billing.domain.CodeSet.BadRow;
 import io.claimbuoy.billing.domain.Days;
 import java.io.InputStream;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
 final class CodeFile {
-
-  private static final class Wrong extends RuntimeException {
-    private static final long serialVersionUID = 1L;
-
-    Wrong(String detail) {
-      super(detail, null, false, false);
-    }
-  }
-
-  static final int MOST_BAD_ROWS = 100;
-  static final long MOST_BYTES = 200L * 1024 * 1024;
-  static final int SLICE = 20_000;
 
   private static final Pattern CODE = Pattern.compile("[A-Z0-9][A-Z0-9.-]{0,19}");
   private static final Pattern UNITS = Pattern.compile("[0-9]{1,5}");
@@ -32,90 +19,33 @@ final class CodeFile {
   private static final Pattern HIDDEN = Pattern.compile("[\\p{Cc}\\p{Cf}&&[^\\n\\r\\t]]");
   private static final int LONGEST_DESCRIPTION = 500;
 
-  private final CodeSet.Kind kind;
-  private final CsvFile file;
-  private final List<BadRow> bad = new ArrayList<>();
-  private long rows;
+  private CodeFile() {}
 
-  CodeFile(CodeSet.Kind kind, InputStream content) {
-    this.kind = kind;
-    this.file = new CsvFile(content, MOST_BYTES);
+  static RowFile<CodeRow> of(CodeSet.Kind kind, InputStream content) {
+    return new RowFile<>(header(kind), (line, row) -> read(kind, line, row), content);
   }
 
-  long rows() {
-    return rows;
+  private static CodeRow read(CodeSet.Kind kind, long line, List<String> row) {
+    return switch (kind) {
+      case PAIR_EDIT ->
+          new CodeRow.Pair(
+              line,
+              code(row.get(0), "column_one"),
+              code(row.get(1), "column_two"),
+              flag(row.get(2)),
+              days(row.get(3), row.get(4)));
+      case UNIT_EDIT ->
+          new CodeRow.Units(line, code(row.get(0), "code"), units(row.get(1)), basis(row.get(2)));
+      default ->
+          new CodeRow.Entry(
+              line,
+              code(row.get(0), "code"),
+              description(row.get(1)),
+              days(row.get(2), row.get(3)));
+    };
   }
 
-  List<BadRow> bad() {
-    return bad;
-  }
-
-  void refuse(List<BadRow> more) {
-    more.stream().limit((long) MOST_BAD_ROWS - bad.size()).forEach(bad::add);
-  }
-
-  void read(Consumer<List<CodeRow>> slices) {
-    try {
-      List<String> header = file.row();
-      if (!header().equals(header)) {
-        bad.add(new BadRow(1L, "The first line has to be " + String.join(",", header()) + "."));
-        return;
-      }
-      List<CodeRow> slice = new ArrayList<>(SLICE);
-      for (List<String> row = file.row(); row != null; row = file.row()) {
-        CodeRow read = checked(row);
-        if (bad.size() == MOST_BAD_ROWS) {
-          return;
-        }
-        if (bad.isEmpty()) {
-          slice.add(read);
-        }
-        if (slice.size() == SLICE) {
-          slices.accept(List.copyOf(slice));
-          slice.clear();
-        }
-      }
-      if (rows == 0) {
-        bad.add(new BadRow(1L, "The file has no rows."));
-      } else if (bad.isEmpty() && !slice.isEmpty()) {
-        slices.accept(List.copyOf(slice));
-      }
-    } catch (CsvFile.Unreadable broken) {
-      bad.add(new BadRow(broken.line(), broken.getMessage()));
-    }
-  }
-
-  private CodeRow checked(List<String> row) {
-    rows++;
-    try {
-      if (row.size() != header().size()) {
-        throw new Wrong("This line needs " + header().size() + " columns.");
-      }
-      return switch (kind) {
-        case PAIR_EDIT ->
-            new CodeRow.Pair(
-                file.line(),
-                code(row.get(0), "column_one"),
-                code(row.get(1), "column_two"),
-                flag(row.get(2)),
-                days(row.get(3), row.get(4)));
-        case UNIT_EDIT ->
-            new CodeRow.Units(
-                file.line(), code(row.get(0), "code"), units(row.get(1)), basis(row.get(2)));
-        default ->
-            new CodeRow.Entry(
-                file.line(),
-                code(row.get(0), "code"),
-                description(row.get(1)),
-                days(row.get(2), row.get(3)));
-      };
-    } catch (Wrong wrong) {
-      bad.add(new BadRow(file.line(), wrong.getMessage()));
-      return null;
-    }
-  }
-
-  private List<String> header() {
+  private static List<String> header(CodeSet.Kind kind) {
     return switch (kind) {
       case PAIR_EDIT ->
           List.of("column_one", "column_two", "modifier_allowed", "effective_from", "effective_to");
@@ -124,7 +54,7 @@ final class CodeFile {
     };
   }
 
-  private static String code(String text, String column) {
+  static String code(String text, String column) {
     return require(
         CODE.matcher(text).matches(),
         text,
@@ -168,14 +98,7 @@ final class CodeFile {
     try {
       return LocalDate.parse(require(DAY.matcher(text).matches(), text, detail));
     } catch (DateTimeParseException wrong) {
-      throw new Wrong(detail);
+      throw new RowFile.Wrong(detail);
     }
-  }
-
-  private static String require(boolean right, String value, String detail) {
-    if (!right) {
-      throw new Wrong(detail);
-    }
-    return value;
   }
 }

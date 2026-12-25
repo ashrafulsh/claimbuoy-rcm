@@ -16,9 +16,9 @@ import reactor.core.publisher.Mono;
 class Limits {
 
   private static final long LARGEST_BODY = 1024 * 1024;
-  private static final long LARGEST_CODE_LIST = 200 * LARGEST_BODY;
-  private static final Pattern CODE_LIST =
-      Pattern.compile("/api/billing/v1/code-sets/[0-9a-f-]{36}/file");
+  private static final long LARGEST_FILE = 200 * LARGEST_BODY;
+  private static final Pattern FILE =
+      Pattern.compile("/api/billing/v1/(code-sets|fee-schedules)/[0-9a-f-]{36}/file");
   private static final Set<HttpMethod> WITH_BODY =
       Set.of(HttpMethod.POST, HttpMethod.PUT, HttpMethod.PATCH);
 
@@ -54,14 +54,12 @@ class Limits {
 
   private static void checkSize(ServerHttpRequest request) {
     long length = request.getHeaders().getContentLength();
-    boolean codeList = CODE_LIST.matcher(request.getPath().value()).matches();
-    if (length > (codeList ? LARGEST_CODE_LIST : LARGEST_BODY)) {
+    boolean file = FILE.matcher(request.getPath().value()).matches();
+    if (length > (file ? LARGEST_FILE : LARGEST_BODY)) {
       throw Problems.refusal(
           HttpStatus.CONTENT_TOO_LARGE,
           "body-too-large",
-          codeList
-              ? "A code list has at most 200 megabytes."
-              : "Send at most one megabyte at a time.");
+          file ? "A file has at most 200 megabytes." : "Send at most one megabyte at a time.");
     }
     if (length < 0
         && WITH_BODY.contains(request.getMethod())
