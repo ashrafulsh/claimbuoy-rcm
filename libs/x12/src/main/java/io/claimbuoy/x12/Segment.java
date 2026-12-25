@@ -1,5 +1,6 @@
 package io.claimbuoy.x12;
 
+import java.math.BigDecimal;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -7,11 +8,14 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.ResolverStyle;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 
 final class Segment {
   private static final DateTimeFormatter DATE =
       DateTimeFormatter.ofPattern("uuuuMMdd").withResolverStyle(ResolverStyle.STRICT);
+
+  private static final Pattern SHARE = Pattern.compile("0?\\.[0-9]{1,8}|0|1(?:\\.0{1,8})?");
 
   static final class ValueException extends RuntimeException {
     private static final long serialVersionUID = 1L;
@@ -129,6 +133,48 @@ final class Segment {
     try {
       return Cents.parse(text);
     } catch (ArithmeticException e) {
+      throw wrong(element);
+    }
+  }
+
+  List<String> all(int element) {
+    List<String> found = new ArrayList<>(texts(element, element));
+    for (Repeat repeat : repeats) {
+      if (repeat.element() == element && repeat.component() <= 1 && !repeat.text().isEmpty()) {
+        found.add(repeat.text());
+      }
+    }
+    return found;
+  }
+
+  BigDecimal share(int element) {
+    String text = text(element);
+    if (text.isEmpty()) {
+      return null;
+    }
+    if (!SHARE.matcher(text).matches()) {
+      throw wrong(element);
+    }
+    return new BigDecimal(text);
+  }
+
+  LocalDate from(int element) {
+    return day(element, 0);
+  }
+
+  LocalDate to(int element) {
+    return day(element, text(element).indexOf('-') + 1);
+  }
+
+  private LocalDate day(int element, int at) {
+    String text = text(element);
+    boolean two = text.length() == 17 && text.charAt(8) == '-';
+    if (!two && text.length() != 8) {
+      throw wrong(element);
+    }
+    try {
+      return LocalDate.parse(text.substring(at, at + 8), DATE);
+    } catch (DateTimeException e) {
       throw wrong(element);
     }
   }

@@ -315,7 +315,6 @@ public final class X12Reader {
       transactionGood = true;
       loops.clear();
       lines = 0;
-      levels = new LevelTracker();
       type = segment.text(1);
       setControl = segment.text(2);
       String version = group == null ? "" : group.text(8);
@@ -327,11 +326,14 @@ public final class X12Reader {
         return;
       }
       reader.setTransactionSchema(pack.schema());
+      levels = new LevelTracker(pack.parentOf());
       assembler =
           switch (pack.id()) {
             case "837P" -> new ClaimAssembler(handler);
             case "835" -> new RemitAssembler(handler);
             case "999" -> new SyntaxAnswerAssembler(handler);
+            case "270" -> new EligibilityQuestionAssembler(handler);
+            case "271" -> new EligibilityAnswerAssembler(handler);
             default -> new ClaimAnswerAssembler(handler);
           };
       if (!setControls.add(setControl)) {

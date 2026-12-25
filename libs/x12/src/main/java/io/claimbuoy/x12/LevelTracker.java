@@ -7,13 +7,19 @@ import java.util.Map;
 import java.util.Set;
 
 final class LevelTracker {
-  private static final Map<String, String> PARENT_OF =
+  static final Map<String, String> OF_CLAIMS =
       Map.of("22", "20", "23", "22", "21", "20", "19", "21", "PT", "19");
+  static final Map<String, String> OF_ELIGIBILITY = Map.of("21", "20", "22", "21", "23", "22");
 
   private record Level(String id, String kind) {}
 
+  private final Map<String, String> parentOf;
   private final Deque<Level> open = new ArrayDeque<>();
   private final Set<String> seen = new HashSet<>();
+
+  LevelTracker(Map<String, String> parentOf) {
+    this.parentOf = parentOf;
+  }
 
   boolean accepts(Segment level) {
     String id = level.text(1);
@@ -22,7 +28,7 @@ final class LevelTracker {
     if (id.isEmpty() || !seen.add(id)) {
       return false;
     }
-    String wanted = PARENT_OF.get(kind);
+    String wanted = parentOf.get(kind);
     if (parent.isEmpty()) {
       open.clear();
     } else {

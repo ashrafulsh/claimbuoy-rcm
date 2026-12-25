@@ -1,5 +1,6 @@
 package io.claimbuoy.x12;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -18,7 +19,9 @@ public sealed interface X12Event
         X12Event.RemitProviderAdjustments,
         X12Event.AckTransaction,
         X12Event.AckGroup,
-        X12Event.AckClaim {
+        X12Event.AckClaim,
+        X12Event.EligibilityAsked,
+        X12Event.EligibilityAnswer {
 
   record InterchangeStart(Envelope envelope) implements X12Event {}
 
@@ -145,4 +148,50 @@ public sealed interface X12Event
   }
 
   record ClaimStatus(String category, String status, String entity, String lineId) {}
+
+  record EligibilityAsked(EligibilityQuestion question) implements X12Event {}
+
+  record EligibilityAnswer(
+      String level,
+      List<String> traces,
+      String memberId,
+      List<Period> periods,
+      List<String> refusals,
+      List<Benefit> benefits)
+      implements X12Event {
+    public EligibilityAnswer {
+      traces = List.copyOf(traces);
+      periods = List.copyOf(periods);
+      refusals = List.copyOf(refusals);
+      benefits = List.copyOf(benefits);
+    }
+
+    @Override
+    public String toString() {
+      return "EligibilityAnswer[level=" + level + ", benefits=" + benefits.size() + "]";
+    }
+  }
+
+  record Benefit(
+      String kind,
+      List<String> serviceTypes,
+      String period,
+      Long cents,
+      BigDecimal share,
+      String procedure,
+      List<Period> periods,
+      List<String> messages) {
+    public Benefit {
+      serviceTypes = List.copyOf(serviceTypes);
+      periods = List.copyOf(periods);
+      messages = List.copyOf(messages);
+    }
+
+    @Override
+    public String toString() {
+      return "Benefit[kind=" + kind + "]";
+    }
+  }
+
+  record Period(String kind, LocalDate from, LocalDate to) {}
 }
