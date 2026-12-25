@@ -20,6 +20,9 @@ public record AuthTaking(List<UUID> ofLines, Map<UUID, Integer> units) {
   }
 
   public AuthTaking {
+    if (units.values().stream().anyMatch(one -> one < 1)) {
+      throw new IllegalArgumentException("at least one unit is taken or given back");
+    }
     ofLines = Collections.unmodifiableList(new ArrayList<>(ofLines));
     units = Map.copyOf(units);
   }

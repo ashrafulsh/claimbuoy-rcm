@@ -20,7 +20,7 @@ public record AuthNeed(Result result, UUID authorization, Integer unitsLeft) {
 
   public record Granted(UUID authorization, String code, int approved, int used, Days valid) {
 
-    int left() {
+    public int left() {
       return approved - used;
     }
 

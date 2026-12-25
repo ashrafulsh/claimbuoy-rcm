@@ -31,6 +31,12 @@ public interface EncounterStore {
     }
   }
 
+  record Named(long line, String practice, String patient, String npi, LocalDate day) {}
+
+  record Known(long line, UUID practice, UUID patient, UUID provider, UUID prices) {}
+
+  record Wanted(UUID practice, UUID patient, String reference, Content content) {}
+
   record Shown(
       UUID id,
       LocalDate serviceDate,
@@ -44,6 +50,10 @@ public interface EncounterStore {
       long cents) {}
 
   UUID add(UUID practice, UUID patient, UUID parent, Content content);
+
+  List<Known> known(List<Named> names);
+
+  int addOnce(List<Wanted> visits);
 
   Optional<Encounter> find(UUID id);
 

@@ -28,11 +28,13 @@ import io.claimbuoy.platform.web.EntityTags;
 import io.claimbuoy.platform.web.Faults;
 import io.claimbuoy.platform.web.Page;
 import io.claimbuoy.platform.web.Problems;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -60,6 +62,7 @@ public class Encounters {
   private final FeeScheduleStore schedules;
   private final Codes codes;
   private final EncounterEvents events;
+  private final MeterRegistry metrics;
   private final Audit audit;
   private final Clock clock;
 
@@ -71,6 +74,7 @@ public class Encounters {
       FeeScheduleStore schedules,
       Codes codes,
       EncounterEvents events,
+      MeterRegistry metrics,
       Audit audit,
       Clock clock) {
     this.store = store;
@@ -80,6 +84,7 @@ public class Encounters {
     this.schedules = schedules;
     this.codes = codes;
     this.events = events;
+    this.metrics = metrics;
     this.audit = audit;
     this.clock = clock;
   }
@@ -129,7 +134,10 @@ public class Encounters {
     }
     Encounter saved = found(id);
     note(saved)
-        .changed(AuditField.SERVICE_DATE, known.charges().serviceDate().toString(), charges.serviceDate().toString())
+        .changed(
+            AuditField.SERVICE_DATE,
+            known.charges().serviceDate().toString(),
+            charges.serviceDate().toString())
         .changed(AuditField.CODE, codesOf(known), codesOf(saved))
         .changed(AuditField.CHARGE, known.charges().cents(), charges.cents())
         .with(
@@ -151,7 +159,10 @@ public class Encounters {
   }
 
   private Content content(UUID practice, UUID provider, Charges charges) {
-    PriceList prices = prices(practice, charges);
+    return content(provider, charges, prices(practice, charges));
+  }
+
+  static Content content(UUID provider, Charges charges, PriceList prices) {
     return new Content(
         provider,
         charges,
@@ -198,6 +209,10 @@ public class Encounters {
     Patient patient = patients.find(done.patientId()).orElseThrow();
     events.finalized(
         done, coverages, patient.estimate() == null ? null : patient.estimate().cents());
+    metrics.counter("cb.encounter.finalized").increment();
+    metrics
+        .summary("cb.charge.lag.days")
+        .record(ChronoUnit.DAYS.between(charges.serviceDate(), today));
     note(done)
         .with(AuditField.STATUS, done.state())
         .with(AuditField.COVERAGE, first)

@@ -28,8 +28,8 @@ public record Encounter(
 
   public static final int MOST_DIAGNOSES = 12;
   public static final int MOST_LINES = 50;
+  public static final int MOST_POINTERS = 4;
 
-  private static final int MOST_POINTERS = 4;
   private static final int MOST_MODIFIERS = 4;
   private static final int MOST_UNITS = 9_999;
   private static final long MOST_CENTS = 9_999_999_999L;
@@ -108,7 +108,11 @@ public record Encounter(
 
     public List<Fault> faults() {
       List<Fault> found = new ArrayList<>();
-      unless(serviceDate != null, "#/serviceDate", "Choose the date of service.", found);
+      unless(
+          serviceDate != null && serviceDate.getYear() >= 1900 && serviceDate.getYear() < 2200,
+          "#/serviceDate",
+          "Choose the date of service.",
+          found);
       unless(
           place != null && PAIR.matcher(place).matches(),
           "#/placeOfService",

@@ -1,22 +1,32 @@
 package io.claimbuoy.billing.adapter.in.web;
 
+import io.claimbuoy.billing.adapter.in.web.generated.BadRow;
 import io.claimbuoy.billing.adapter.in.web.generated.ChargeLine;
 import io.claimbuoy.billing.adapter.in.web.generated.Encounter;
 import io.claimbuoy.billing.adapter.in.web.generated.EncounterContent;
 import io.claimbuoy.billing.adapter.in.web.generated.EncounterHead;
+import io.claimbuoy.billing.adapter.in.web.generated.EncounterNote;
+import io.claimbuoy.billing.adapter.in.web.generated.EncounterNotes;
 import io.claimbuoy.billing.adapter.in.web.generated.EncounterPage;
+import io.claimbuoy.billing.adapter.in.web.generated.EncounterQuestion;
 import io.claimbuoy.billing.adapter.in.web.generated.EncounterRow;
 import io.claimbuoy.billing.adapter.in.web.generated.EncounterState;
 import io.claimbuoy.billing.adapter.in.web.generated.EncounterTab;
 import io.claimbuoy.billing.adapter.in.web.generated.EncounterVoid;
 import io.claimbuoy.billing.adapter.in.web.generated.EncounterVoidReason;
 import io.claimbuoy.billing.adapter.in.web.generated.EncountersApi;
+import io.claimbuoy.billing.adapter.in.web.generated.EncountersLoaded;
 import io.claimbuoy.billing.adapter.in.web.generated.KeptChargeLine;
+import io.claimbuoy.billing.adapter.in.web.generated.ListedPrice;
 import io.claimbuoy.billing.adapter.in.web.generated.NewEncounter;
+import io.claimbuoy.billing.adapter.in.web.generated.OftenUsedCodes;
+import io.claimbuoy.billing.adapter.in.web.generated.OftenUsedCodesItemsInner;
+import io.claimbuoy.billing.application.EncounterImports;
 import io.claimbuoy.billing.application.EncounterStore.Filter;
 import io.claimbuoy.billing.application.EncounterStore.Shown;
 import io.claimbuoy.billing.application.EncounterStore.Tab;
 import io.claimbuoy.billing.application.Encounters;
+import io.claimbuoy.billing.domain.ChargeNote;
 import io.claimbuoy.billing.domain.Encounter.Charges;
 import io.claimbuoy.billing.domain.Encounter.KeptLine;
 import io.claimbuoy.billing.domain.Encounter.State;
@@ -28,6 +38,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.IntStream;
+import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
@@ -38,9 +49,16 @@ class EncounterController implements EncountersApi {
   private static final String NO_GAPS = "Send a list without empty places.";
 
   private final Encounters encounters;
+  private final EncounterImports imports;
+  private final io.claimbuoy.billing.application.EncounterNotes notes;
 
-  EncounterController(Encounters encounters) {
+  EncounterController(
+      Encounters encounters,
+      EncounterImports imports,
+      io.claimbuoy.billing.application.EncounterNotes notes) {
     this.encounters = encounters;
+    this.imports = imports;
+    this.notes = notes;
   }
 
   @Override
@@ -98,6 +116,48 @@ class EncounterController implements EncountersApi {
   @Override
   public ResponseEntity<EncounterHead> approveEncounterVoid(UUID id, String ifMatch) {
     return head(HttpStatus.OK, encounters.agreeToVoid(id, ifMatch));
+  }
+
+  @Override
+  public ResponseEntity<EncounterNotes> noteEncounter(EncounterQuestion wanted) {
+    EncounterContent content = checked(wanted.getContent(), "#/content");
+    var seen = notes.of(wanted.getPatientId(), charges(content));
+    return ResponseEntity.ok(
+        new EncounterNotes(
+                IntStream.range(0, seen.listed().size())
+                    .filter(at -> seen.listed().get(at) != null)
+                    .mapToObj(at -> new ListedPrice(at, seen.listed().get(at)))
+                    .toList(),
+                seen.notes().stream().map(EncounterController::shown).toList())
+            .payerName(seen.payer()));
+  }
+
+  @Override
+  public ResponseEntity<OftenUsedCodes> listOftenUsedCodes(UUID providerId) {
+    return ResponseEntity.ok(
+        new OftenUsedCodes(
+            notes.often(providerId).stream()
+                .map(one -> new OftenUsedCodesItemsInner(one.code(), one.description()))
+                .toList()));
+  }
+
+  @Override
+  public ResponseEntity<EncountersLoaded> loadEncounters(InputStreamResource body) {
+    EncounterImports.Loaded loaded = SentFile.read(body, imports::load);
+    return ResponseEntity.ok(
+        new EncountersLoaded(
+            loaded.rows(),
+            loaded.added(),
+            loaded.known(),
+            loaded.refused(),
+            loaded.bad().stream().map(row -> new BadRow(row.detail()).line(row.line())).toList()));
+  }
+
+  private static EncounterNote shown(ChargeNote note) {
+    return new EncounterNote(
+            EncounterNote.KindEnum.valueOf(note.kind().name()), note.place(), note.code())
+        .other(note.other())
+        .limit(note.limit());
   }
 
   private static EncounterContent checked(EncounterContent content, String at) {

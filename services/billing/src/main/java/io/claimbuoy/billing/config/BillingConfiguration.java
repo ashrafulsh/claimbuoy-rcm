@@ -18,6 +18,8 @@ import io.claimbuoy.billing.application.CoverageRules;
 import io.claimbuoy.billing.application.EligibilityChecks;
 import io.claimbuoy.billing.application.EligibilityStore;
 import io.claimbuoy.billing.application.EncounterEvents;
+import io.claimbuoy.billing.application.EncounterImports;
+import io.claimbuoy.billing.application.EncounterNotes;
 import io.claimbuoy.billing.application.EncounterStore;
 import io.claimbuoy.billing.application.Encounters;
 import io.claimbuoy.billing.application.FeeScheduleStore;
@@ -242,10 +244,32 @@ class BillingConfiguration {
       FeeScheduleStore schedules,
       Codes codes,
       EncounterEvents events,
+      MeterRegistry metrics,
       Audit audit,
       Clock clock) {
     return new Encounters(
-        store, patients, practices, providers, schedules, codes, events, audit, clock);
+        store, patients, practices, providers, schedules, codes, events, metrics, audit, clock);
+  }
+
+  @Bean
+  EncounterImports encounterImports(
+      EncounterStore store, FeeScheduleStore schedules, Audit audit, Clock clock) {
+    return new EncounterImports(store, schedules, audit, clock);
+  }
+
+  @Bean
+  EncounterNotes encounterNotes(
+      EncounterStore store,
+      PatientStore patients,
+      ProviderStore providers,
+      PayerStore payers,
+      PriorAuthStore authorizations,
+      CodeSetStore codes,
+      FeeScheduleStore schedules,
+      Audit audit,
+      Clock clock) {
+    return new EncounterNotes(
+        store, patients, providers, payers, authorizations, codes, schedules, audit, clock);
   }
 
   @Bean

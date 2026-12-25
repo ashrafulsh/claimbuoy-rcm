@@ -1358,6 +1358,63 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/EncounterHead" }
         default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/encounters/imports:
+    post:
+      tags: [Encounters]
+      operationId: loadEncounters
+      summary: Load open visits from a file, one row for each line
+      description: >-
+        The columns are practice, patient_number, provider_npi, service_date, diagnoses, code, modifiers, units and
+        charge, with a space between two diagnoses or modifiers, and at most 5,000 rows. The rows of one patient, provider
+        and day are one visit. A wrong row refuses its visit and no other one. A visit that a file brought before is left alone.
+      x-permission: encounter.write
+      x-repeatable: true
+      requestBody:
+        description: The file. An empty one is answered like any other wrong file.
+        content:
+          text/csv:
+            schema: { type: string, format: binary }
+      responses:
+        "200":
+          description: What was added and what was not
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EncountersLoaded" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/encounters/notes:
+    post:
+      tags: [Encounters]
+      operationId: noteEncounter
+      summary: What a coder should know about lines that are being typed. Nothing is stored and nothing is refused.
+      x-permission: encounter.read
+      x-repeatable: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EncounterQuestion" }
+      responses:
+        "200":
+          description: The notes and the prices of the practice
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EncounterNotes" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/encounters/often:
+    get:
+      tags: [Encounters]
+      operationId: listOftenUsedCodes
+      summary: The codes that a provider used most in the last 90 days
+      x-permission: encounter.read
+      parameters:
+        - { name: providerId, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Up to 10 codes, the most used first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OftenUsedCodes" }
+        default: { $ref: "#/components/responses/Refused" }
   /api/billing/v1/encounters/{id}:
     parameters:
       - { $ref: "#/components/parameters/Id" }
@@ -2836,6 +2893,55 @@ components:
         patientId: { type: string, format: uuid }
         parentId: { type: string, format: uuid, description: "The final visit that this late charge belongs to" }
         content: { $ref: "#/components/schemas/EncounterContent" }
+    EncountersLoaded:
+      type: object
+      required: [rows, added, known, refused, badRows]
+      properties:
+        rows: { type: integer, format: int32 }
+        added: { type: integer, format: int32, description: Visits that are new }
+        known: { type: integer, format: int32, description: Visits that a file brought before }
+        refused: { type: integer, format: int32, description: Visits with a wrong row }
+        badRows: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/BadRow" } }
+    EncounterQuestion:
+      type: object
+      required: [patientId, content]
+      properties:
+        patientId: { type: string, format: uuid }
+        content: { $ref: "#/components/schemas/EncounterContent" }
+    EncounterNote:
+      type: object
+      required: [kind, place, code]
+      properties:
+        kind: { type: string, enum: [CODE_NOT_VALID, DIAGNOSIS_NOT_VALID, NOTHING_CHARGED, TOO_MANY_UNITS, MODIFIER_NEEDED, NOT_TOGETHER, AUTHORIZATION_MISSING, AUTHORIZATION_EXPIRED, AUTHORIZATION_SHORT] }
+        place: { type: integer, format: int32, description: "Place of the line, or of the diagnosis with DIAGNOSIS_NOT_VALID, from 0" }
+        code: { type: string }
+        other: { type: string, description: "The code that it does not go with" }
+        limit: { type: integer, format: int32, description: "Most units, or the units that are left" }
+    ListedPrice:
+      type: object
+      required: [place, cents]
+      properties:
+        place: { type: integer, format: int32, description: "Place of the line, from 0" }
+        cents: { type: integer, format: int64 }
+    EncounterNotes:
+      type: object
+      required: [prices, notes]
+      properties:
+        payerName: { type: string, description: "Who pays first on that day, missing when the patient pays" }
+        prices: { type: array, items: { $ref: "#/components/schemas/ListedPrice" } }
+        notes: { type: array, items: { $ref: "#/components/schemas/EncounterNote" } }
+    OftenUsedCodes:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [code, description]
+            properties:
+              code: { type: string }
+              description: { type: string }
     EncounterVoidReason:
       type: object
       required: [reason]

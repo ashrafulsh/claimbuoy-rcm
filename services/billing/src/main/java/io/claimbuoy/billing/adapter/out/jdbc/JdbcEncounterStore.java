@@ -17,12 +17,14 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -82,8 +84,91 @@ class JdbcEncounterStore implements EncounterStore {
             .param("actor", TenantContext.require().actor())
             .query(UUID.class)
             .single();
-    write(added, content);
+    write(Map.of(added, content));
     return added;
+  }
+
+  @Override
+  public List<Known> known(List<Named> names) {
+    return database
+        .sql(
+            """
+            select given.line, practice.id as practice, patient.id as patient,
+                   provider.id as provider, list.id as prices
+              from unnest(:lines::bigint[], :practices::text[], :patients::text[], :npis::text[],
+                          :days::date[]) as given (line, practice, patient, npi, day)
+              left join practice
+                on practice.code = given.practice and practice.status = 'ACTIVE'
+              left join patient
+                on patient.practice_id = practice.id and patient.number = given.patient
+               and patient.status = 'ACTIVE'
+              left join provider
+                on provider.practice_id = practice.id and provider.npi = given.npi::char(10)
+               and length(given.npi) = 10 and provider.status = 'ACTIVE'
+              left join lateral (
+                select id from fee_schedule
+                 where practice_id = practice.id and status in ('CHECKED', 'ACTIVE')
+                   and effective @> given.day
+                 order by lower(effective) desc, id desc limit 1) list on true
+             order by given.line limit 5000
+            """)
+        .param("lines", names.stream().map(Named::line).toArray(Long[]::new))
+        .param("practices", names.stream().map(Named::practice).toArray(String[]::new))
+        .param("patients", names.stream().map(Named::patient).toArray(String[]::new))
+        .param("npis", names.stream().map(Named::npi).toArray(String[]::new))
+        .param("days", names.stream().map(name -> name.day().toString()).toArray(String[]::new))
+        .query(
+            (row, number) ->
+                new Known(
+                    row.getLong("line"),
+                    row.getObject("practice", UUID.class),
+                    row.getObject("patient", UUID.class),
+                    row.getObject("provider", UUID.class),
+                    row.getObject("prices", UUID.class)))
+        .list();
+  }
+
+  @Override
+  public int addOnce(List<Wanted> visits) {
+    Map<String, Content> contents =
+        visits.stream().collect(Collectors.toMap(Wanted::reference, Wanted::content));
+    Map<UUID, Content> added = new HashMap<>();
+    database
+        .sql(
+            """
+            insert into encounter
+              (tenant_id, practice_id, patient_id, provider_id, service_date, place_of_service,
+               external_ref, created_by)
+            select :tenant, practice, patient, provider, day, place, reference, :actor
+              from unnest(:practices::uuid[], :patients::uuid[], :providers::uuid[], :days::date[],
+                          :places::text[], :references::text[])
+                   as wanted (practice, patient, provider, day, place, reference)
+             order by reference
+            on conflict (practice_id, external_ref) do nothing
+            returning id, external_ref
+            """)
+        .param("tenant", TenantContext.require().tenant())
+        .param("actor", TenantContext.require().actor())
+        .param("practices", visits.stream().map(Wanted::practice).toArray(UUID[]::new))
+        .param("patients", visits.stream().map(Wanted::patient).toArray(UUID[]::new))
+        .param(
+            "providers", visits.stream().map(one -> one.content().provider()).toArray(UUID[]::new))
+        .param(
+            "days",
+            visits.stream()
+                .map(one -> one.content().charges().serviceDate().toString())
+                .toArray(String[]::new))
+        .param(
+            "places",
+            visits.stream().map(one -> one.content().charges().place()).toArray(String[]::new))
+        .param("references", visits.stream().map(Wanted::reference).toArray(String[]::new))
+        .query(
+            row -> {
+              added.put(
+                  row.getObject("id", UUID.class), contents.get(row.getString("external_ref")));
+            });
+    write(added);
+    return added.size();
   }
 
   @Override
@@ -133,46 +218,51 @@ class JdbcEncounterStore implements EncounterStore {
         .param("id", id)
         .update();
     database.sql("delete from charge_line where encounter_id = :id").param("id", id).update();
-    write(id, content);
+    write(Map.of(id, content));
     return true;
   }
 
-  private void write(UUID id, Content content) {
-    Charges charges = content.charges();
-    if (!charges.diagnoses().isEmpty()) {
-      database
-          .sql(
-              """
-              insert into encounter_diagnosis (encounter_id, tenant_id, practice_id, position, code)
-              select known.id, known.tenant_id, known.practice_id, place, wanted.code
-                from encounter known,
-                     unnest(:codes::text[]) with ordinality wanted (code, place)
-               where known.id = :id
-              """)
-          .param("id", id)
-          .param("codes", charges.diagnoses().toArray(String[]::new))
-          .update();
-    }
-    if (!charges.lines().isEmpty()) {
-      database
-          .sql(
-              """
-              insert into charge_line
-                (tenant_id, practice_id, encounter_id, line_no, code, modifiers, units, charge_cents,
-                 pointers, price_changed)
-              select known.tenant_id, known.practice_id, known.id, place, wanted ->> 'code',
-                     array(select jsonb_array_elements_text(wanted -> 'modifiers')),
-                     (wanted ->> 'units')::int, (wanted ->> 'cents')::bigint,
-                     array(select jsonb_array_elements_text(wanted -> 'pointers')::smallint),
-                     (wanted ->> 'changed')::boolean
-                from encounter known,
-                     jsonb_array_elements(:lines::jsonb) with ordinality given (wanted, place)
-               where known.id = :id
-              """)
-          .param("id", id)
-          .param("lines", json.writeValueAsString(rows(content)))
-          .update();
-    }
+  private void write(Map<UUID, Content> visits) {
+    String diagnoses =
+        json.writeValueAsString(
+            visits.entrySet().stream()
+                .collect(
+                    Collectors.toMap(
+                        Map.Entry::getKey, visit -> visit.getValue().charges().diagnoses())));
+    database
+        .sql(
+            """
+            insert into encounter_diagnosis (encounter_id, tenant_id, practice_id, position, code)
+            select known.id, known.tenant_id, known.practice_id, wanted.place, wanted.code
+              from jsonb_each(:visits::jsonb) visit (id, codes)
+              join encounter known on known.id = visit.id::uuid
+              cross join lateral jsonb_array_elements_text(visit.codes)
+                with ordinality wanted (code, place)
+            """)
+        .param("visits", diagnoses)
+        .update();
+    String lines =
+        json.writeValueAsString(
+            visits.entrySet().stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, visit -> rows(visit.getValue()))));
+    database
+        .sql(
+            """
+            insert into charge_line
+              (tenant_id, practice_id, encounter_id, line_no, code, modifiers, units, charge_cents,
+               pointers, price_changed)
+            select known.tenant_id, known.practice_id, known.id, place, wanted ->> 'code',
+                   array(select jsonb_array_elements_text(wanted -> 'modifiers')),
+                   (wanted ->> 'units')::int, (wanted ->> 'cents')::bigint,
+                   array(select jsonb_array_elements_text(wanted -> 'pointers')::smallint),
+                   (wanted ->> 'changed')::boolean
+              from jsonb_each(:visits::jsonb) visit (id, lines)
+              join encounter known on known.id = visit.id::uuid
+              cross join lateral jsonb_array_elements(visit.lines)
+                with ordinality given (wanted, place)
+            """)
+        .param("visits", lines)
+        .update();
   }
 
   private static List<Row> rows(Content content) {

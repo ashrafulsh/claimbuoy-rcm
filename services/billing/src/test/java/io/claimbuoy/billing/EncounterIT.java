@@ -270,6 +270,43 @@ class EncounterIT {
   }
 
   @Test
+  void notesTellWhatIsMissingAndStoreNothing() {
+    clinic.listEdits();
+    Map<String, Object> content =
+        content(line("ZZ101", 3, 0), line("ZZ102", 1, 100), line("ZZ301", 1, 100));
+
+    Answer notes =
+        coder.send(
+            "POST", VISITS + "/notes", Map.of("patientId", clinic.patient, "content", content));
+
+    assertThat(notes.status()).as("%s", notes.body()).isEqualTo(200);
+    assertThat(
+            notes
+                .body()
+                .path("notes")
+                .valueStream()
+                .map(one -> one.path("place").asInt() + " " + one.path("kind").asString()))
+        .containsExactly(
+            "0 NOTHING_CHARGED",
+            "0 TOO_MANY_UNITS",
+            "1 MODIFIER_NEEDED",
+            "2 AUTHORIZATION_MISSING");
+    assertThat(notes.body().path("payerName").asString()).isNotEmpty();
+    assertThat(clinic.office.count("encounter")).isZero();
+  }
+
+  @Test
+  void theCodesOfAProviderComeMostUsedFirst() {
+    finished(line("ZZ102", 1, 100), line("ZZ102", 1, 100), line("ZZ101", 1, 100));
+    opened(line("ZZ103", 1, 100));
+
+    Answer often = coder.get(VISITS + "/often?providerId=" + clinic.provider);
+
+    assertThat(often.body().path("items").findValuesAsString("code"))
+        .containsExactly("ZZ102", "ZZ101");
+  }
+
+  @Test
   void twoCodersOnOneVisitDoNotOverwriteEachOther() {
     UUID visit = opened(line("ZZ101", 1, 100));
     String tag = coder.get(VISITS + "/" + visit).tag();

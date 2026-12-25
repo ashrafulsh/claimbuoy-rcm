@@ -38,10 +38,7 @@ public class PlannedVisits {
     }
   }
 
-  static final int MOST_ROWS = 5_000;
-
   private static final List<String> HEADER = List.of("practice", "patient_number", "visit_date");
-  private static final long MOST_BYTES = 1024 * 1024;
   private static final int NIGHT = 1;
   private static final int DAYS_KEPT = 30;
   private static final String DAY = "Choose a day from today to one year from now.";
@@ -129,36 +126,20 @@ public class PlannedVisits {
   @Audited(AuditAction.VISITS_LOADED)
   @Transactional
   public Loaded load(InputStream content) {
-    CsvFile file = new CsvFile(content, MOST_BYTES);
     List<Row> right = new ArrayList<>();
     List<BadRow> bad = new ArrayList<>();
-    int rows = 0;
-    try {
-      if (!HEADER.equals(file.row())) {
-        audit.unchanged();
-        return Loaded.nothing(
-            new BadRow(1L, "The first line has to be " + String.join(",", HEADER) + "."));
-      }
-      for (List<String> row = file.row(); row != null; row = file.row()) {
-        if (++rows > MOST_ROWS) {
-          audit.unchanged();
-          return Loaded.nothing(
-              new BadRow(file.line(), "A file has at most 5,000 rows. Nothing was planned."));
-        }
-        read(file.line(), row, right, bad);
-      }
-    } catch (CsvFile.Unreadable broken) {
+    SmallFile file = SmallFile.read(content, HEADER, (line, row) -> read(line, row, right, bad));
+    if (file.broken() != null) {
       audit.unchanged();
-      return Loaded.nothing(
-          new BadRow(broken.line(), broken.getMessage() + " Nothing was planned."));
+      return Loaded.nothing(file.broken());
     }
     PlannedVisit.Loaded loaded = store.load(right);
     bad.addAll(loaded.bad());
     audit.note(AuditSubject.PLANNED_VISIT, null, null).with(AuditField.COUNT, loaded.planned());
     return new Loaded(
-        rows,
+        file.rows(),
         loaded.planned(),
-        rows - loaded.planned() - bad.size(),
+        file.rows() - loaded.planned() - bad.size(),
         bad.size(),
         bad.stream()
             .sorted(Comparator.comparing(BadRow::line))
