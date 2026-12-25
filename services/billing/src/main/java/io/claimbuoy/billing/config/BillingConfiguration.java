@@ -24,12 +24,10 @@ import io.claimbuoy.platform.web.GrantsSource;
 import io.claimbuoy.platform.web.Permissions;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
-import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.task.VirtualThreadTaskExecutor;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -84,14 +82,8 @@ class BillingConfiguration {
   }
 
   @Bean
-  TenantWalk tenantWalk(JdbcClient database, MeterRegistry metrics) {
-    return new TenantWalk(
-        () ->
-            database
-                .sql("select id from tenant_registry where status = 'ACTIVE' order by id")
-                .query(UUID.class)
-                .list(),
-        metrics);
+  TenantWalk tenantWalk(TenantWalk.ActiveTenants tenants, MeterRegistry metrics) {
+    return new TenantWalk(tenants, metrics);
   }
 
   @Bean

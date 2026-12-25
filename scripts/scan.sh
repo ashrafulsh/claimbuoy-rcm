@@ -19,7 +19,7 @@ semgrep() {
 }
 
 rules() {
-  local examples=config/semgrep/examples own=(--config config/semgrep/performance.yaml --config config/semgrep/logs.yaml) bad rule found
+  local examples=config/semgrep/examples own=(--config config/semgrep/performance.yaml --config config/semgrep/logs.yaml --config config/semgrep/crypto.yaml) bad rule found
   found=$(semgrep --quiet --vim "${own[@]}" "$examples")
   ! grep -F .good.java <<<"$found" || refuse "a rule refuses its good example"
   while read -r rule; do
@@ -34,6 +34,7 @@ rules() {
 code() {
   rules
   semgrep --error --severity ERROR --severity WARNING --exclude mvnw --exclude "/config/semgrep/examples" \
+    --exclude-rule java.lang.security.audit.crypto.ecb-cipher.ecb-cipher \
     --config p/java --config p/typescript --config p/dockerfile --config p/github-actions --config p/secrets .
 }
 

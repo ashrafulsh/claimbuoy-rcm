@@ -33,7 +33,8 @@ for name in ledger insight; do
   made=$(openssl base64 -A -d -in "$CLAIMBUOY_SECRETS_DIR/transit_private_key_$name" | openssl pkey -inform DER -pubout -outform DER | openssl base64 -A)
   [ "$made" = "$(cat "$CLAIMBUOY_SECRETS_DIR/transit_public_key_$name")" ] || { echo "FAIL the transit keys of $name are no pair"; exit 1; }
   [ "${#made}" -eq 564 ] || { echo "FAIL the transit key of $name has not 3072 bits"; exit 1; }
-  openssl base64 -A -d -in "$CLAIMBUOY_SECRETS_DIR/transit_private_key_$name" | openssl asn1parse -inform DER | grep -q rsaEncryption || { echo "FAIL the transit key of $name is not in the form that Java reads (PKCS 8)"; exit 1; }
+  form=$(openssl base64 -A -d -in "$CLAIMBUOY_SECRETS_DIR/transit_private_key_$name" | openssl asn1parse -inform DER)
+  [[ $form == *rsaEncryption* ]] || { echo "FAIL the transit key of $name is not in the form that Java reads (PKCS 8)"; exit 1; }
 done
 echo "PASS each service has its own master key and each reader its own key pair"
 

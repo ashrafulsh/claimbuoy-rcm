@@ -1,0 +1,12 @@
+rules:
+  - id: block-cipher-in-ecb
+    languages: [java]
+    severity: ERROR
+    message: ECB shows which blocks are the same and does not notice a change. Use AES/GCM/NoPadding.
+    metadata:
+      replaces: java.lang.security.audit.crypto.ecb-cipher.ecb-cipher, which also refuses RSA/ECB/OAEPPadding. That is only the Java name for RSA with OAEP on one single block.
+    patterns:
+      - pattern: Cipher.getInstance($NAME, ...)
+      - metavariable-regex:
+          metavariable: $NAME
+          regex: (?i)^"(?!RSA/ECB/OAEP)([^/"]+/ECB/.*|AES|DES|DESede|Blowfish|RC2|RSA)"$
