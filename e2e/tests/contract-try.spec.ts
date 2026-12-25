@@ -1,14 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
 import { seriousFindings } from './axe.ts'
 import { sessionOf } from './people.ts'
+import { pick } from './pick.ts'
 
 const FILE = new URL('../files/demo-fees.csv', import.meta.url).pathname
 const own = Date.now().toString(36).toUpperCase()
-
-async function pick(page: Page, label: string, option: string) {
-  await page.getByRole('combobox', { name: label }).click()
-  await page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option', { hasText: option }).click()
-}
 
 async function fillLine(page: Page, number: number, code: string, units: string, charge: string) {
   const line = page.getByRole('group', { name: `Line ${String(number)}` })

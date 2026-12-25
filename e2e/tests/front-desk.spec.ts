@@ -1,15 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
 import { seriousFindings } from './axe.ts'
 import { sessionOf } from './people.ts'
+import { pick } from './pick.ts'
 
 const own = Date.now().toString()
 const member = `ZZM${own.slice(-7)}`
 const lastName = `Testerson ${Array.from(own.slice(-6), (digit) => 'abcdefghij'[Number(digit)]).join('')}`
-
-async function pick(page: Page, label: string, option: string, group = page.locator('form')) {
-  await group.getByRole('combobox', { name: label }).click()
-  await page.locator('.ant-select-dropdown:visible .ant-select-item-option', { hasText: option }).click()
-}
 
 async function fillPerson(page: Page) {
   await page.getByLabel('First name', { exact: true }).fill('Zoë-Ann')
