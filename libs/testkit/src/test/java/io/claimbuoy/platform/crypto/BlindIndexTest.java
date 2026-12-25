@@ -24,6 +24,13 @@ class BlindIndexTest {
     assertThat(index.of("name", "Zoe")).isNotEqualTo(index.of("name", "Zoë"));
   }
 
+  @ParameterizedTest
+  @ValueSource(
+      strings = {"O\u2019Sample", "O\u2018Sample", "O\u02BCSample", "O`Sample", "o'sample"})
+  void everyApostropheIsOne(String written) {
+    assertThat(index.of("name", written)).isEqualTo(index.of("name", "O'Sample"));
+  }
+
   @Test
   void anotherTenantHasAnotherValue() {
     assertThat(ofAnotherTenant.of("name", "Smith")).isNotEqualTo(index.of("name", "Smith"));

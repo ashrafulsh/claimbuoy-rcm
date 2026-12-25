@@ -124,6 +124,17 @@ public abstract class TenantIsolation {
                 .param(tenant)
                 .update();
           }
+          if (tables.ofTenants().contains("patient_account")) {
+            client
+                .sql(
+                    """
+                    insert into patient_account
+                      (tenant_id, practice_id, patient_id, number, status, version)
+                    values (?, gen_random_uuid(), gen_random_uuid(), 'P00000001', 'ACTIVE', 0)
+                    """)
+                .param(tenant)
+                .update();
+          }
           if (tables.ofTenants().contains("audit_copy")) {
             client
                 .sql(

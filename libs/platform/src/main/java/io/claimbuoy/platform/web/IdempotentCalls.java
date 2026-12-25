@@ -1,5 +1,6 @@
 package io.claimbuoy.platform.web;
 
+import io.claimbuoy.platform.crypto.BlindIndex;
 import io.claimbuoy.platform.tenancy.TenantContext;
 import io.claimbuoy.platform.tenancy.TenantScope;
 import jakarta.servlet.http.HttpServletRequest;
@@ -13,8 +14,10 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -49,11 +52,17 @@ final class IdempotentCalls {
   private final JdbcClient database;
   private final PlatformTransactionManager transactions;
   private final Clock clock;
+  private final Supplier<BlindIndex> index;
 
-  IdempotentCalls(JdbcClient database, PlatformTransactionManager transactions, Clock clock) {
+  IdempotentCalls(
+      JdbcClient database,
+      PlatformTransactionManager transactions,
+      Clock clock,
+      Supplier<BlindIndex> index) {
     this.database = database;
     this.transactions = transactions;
     this.clock = clock;
+    this.index = index;
   }
 
   ModelAndView handle(HttpServletRequest request, HttpServletResponse response, Handling handling)
@@ -71,10 +80,11 @@ final class IdempotentCalls {
           HttpStatus.CONTENT_TOO_LARGE, "request-too-large", "This request is too large.");
     }
     ContentCachingResponseWrapper answer = new ContentCachingResponseWrapper(response);
+    byte[] requestHash = sealed(hash(request, body));
     TransactionStatus transaction = transactions.getTransaction(new DefaultTransactionDefinition());
     ModelAndView result;
     try {
-      result = once(key, hash(request, body), new ReplayedRequest(request, body), answer, handling);
+      result = once(key, requestHash, new ReplayedRequest(request, body), answer, handling);
       if (!isDone(answer)) {
         transaction.setRollbackOnly();
       }
@@ -198,6 +208,10 @@ final class IdempotentCalls {
         HttpStatus.CONFLICT,
         "in-progress",
         "The same request is still running. Ask again in a moment.");
+  }
+
+  private byte[] sealed(byte[] hash) {
+    return index.get().of("idempotency.request", HexFormat.of().formatHex(hash));
   }
 
   private static byte[] hash(HttpServletRequest request, byte[] body) {

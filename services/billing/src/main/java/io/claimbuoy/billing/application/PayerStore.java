@@ -4,7 +4,9 @@ import io.claimbuoy.billing.domain.Days;
 import io.claimbuoy.billing.domain.Payer;
 import io.claimbuoy.billing.domain.PayerRule;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 public interface PayerStore {
@@ -17,6 +19,8 @@ public interface PayerStore {
       boolean supportsAttachments);
 
   Optional<Payer> find(UUID id);
+
+  Map<UUID, String> names(Set<UUID> ids);
 
   Payer save(Payer changed);
 

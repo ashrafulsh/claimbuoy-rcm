@@ -115,6 +115,7 @@ export function TryPricePage() {
       <FormPage<Question>
         submit="Show the price"
         saved="The price is shown below"
+        refused="No price was asked for"
         initial={initial}
         onSave={async ({ serviceDate, lines }) => {
           const asked = lines.map(asLine)

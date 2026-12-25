@@ -123,6 +123,55 @@ class RoundTripsIT {
   }
 
   @Test
+  void manyPatientsAreFoundAsOneIs() {
+    Office office = new Office(database, transactions);
+    UUID practice = office.practice("QFP");
+    UUID payer =
+        new Api(port, office.with("BILLING_MANAGER").token())
+            .post(ROOT + "payers", PayerRuleIT.payer("ZZPAY01"))
+            .id();
+    Api desk = new Api(port, office.with("FRONT_DESK").token());
+    Map<String, String> question = Map.of("memberId", "ZZM0000001");
+
+    register(desk, practice, payer, 1);
+    int first = registering(desk, practice, payer, 1);
+    int one = trips.during(() -> desk.send("POST", ROOT + "patients/lookup", question));
+    int second = registering(desk, practice, payer, 3);
+    IntStream.range(0, 47).forEach(number -> register(desk, practice, payer, 1));
+    int many = trips.during(() -> desk.send("POST", ROOT + "patients/lookup", question));
+
+    assertThat(second).as("%s", String.join("\n", trips.seen())).isEqualTo(first);
+    assertThat(many)
+        .as("%s", String.join("\n", trips.seen()))
+        .isEqualTo(one)
+        .isLessThanOrEqualTo(3 + AUDIT);
+  }
+
+  private int registering(Api desk, UUID practice, UUID payer, int coverages) {
+    return trips.during(() -> register(desk, practice, payer, coverages));
+  }
+
+  private static void register(Api desk, UUID practice, UUID payer, int coverages) {
+    Answer added =
+        desk.post(
+            ROOT + "patients",
+            Map.of(
+                "practiceId",
+                practice,
+                "details",
+                PatientIT.details("Wobble", "Testerson", "1980-02-29"),
+                "anywayBecause",
+                "a test",
+                "coverages",
+                IntStream.rangeClosed(1, coverages)
+                    .mapToObj(
+                        order ->
+                            CoverageIT.coverage(payer, order, "ZZM0000001", "2026-01-01", null))
+                    .toList()));
+    assertThat(added.status()).as("%s", added.body()).isEqualTo(201);
+  }
+
+  @Test
   void manyTenantsAreReadAsOneIs() {
     Api platform = new Api(port, SignedTokens.LOCAL.platformAdmin());
     IntStream.range(0, 50).forEach(number -> new Office(database, transactions));

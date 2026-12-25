@@ -355,6 +355,13 @@ body {
 .cb-choice-notes p {
   margin: var(--cb-space-2) 0 0;
 }
+.cb-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--cb-space-3);
+}
 .cb-facts-line {
   display: flex;
   flex-wrap: wrap;

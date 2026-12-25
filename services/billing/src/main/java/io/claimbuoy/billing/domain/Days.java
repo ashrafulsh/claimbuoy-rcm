@@ -18,6 +18,10 @@ public record Days(LocalDate first, LocalDate last) {
     return first + " to " + (last == null ? "open" : last);
   }
 
+  public boolean overlaps(Days other) {
+    return contains(other.first) || other.contains(first);
+  }
+
   public boolean contains(LocalDate day) {
     return !day.isBefore(first) && (last == null || !day.isAfter(last));
   }

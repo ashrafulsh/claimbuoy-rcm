@@ -16,7 +16,7 @@ export const filingLimit = ({ filingUnit, filingValue }: PayerRuleTerms) =>
 
 export type RulePhase = 'past' | 'now' | 'later'
 
-export function phaseOf({ firstDay, lastDay }: PayerRule, today: string): RulePhase {
+export function phaseOf({ firstDay, lastDay }: Pick<PayerRule, 'firstDay' | 'lastDay'>, today: string): RulePhase {
   if (firstDay > today) return 'later'
   return lastDay && lastDay < today ? 'past' : 'now'
 }

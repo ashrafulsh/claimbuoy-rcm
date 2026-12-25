@@ -45,12 +45,16 @@ public final class Faults {
   }
 
   public Faults days(LocalDate first, LocalDate last) {
-    return unless(first != null, "#/firstDay", "Choose the first day.")
-        .unless(isUsual(first), "#/firstDay", USUAL_DAYS)
-        .unless(isUsual(last), "#/lastDay", USUAL_DAYS)
+    return days(first, last, "#");
+  }
+
+  public Faults days(LocalDate first, LocalDate last, String at) {
+    return unless(first != null, at + "/firstDay", "Choose the first day.")
+        .unless(isUsual(first), at + "/firstDay", USUAL_DAYS)
+        .unless(isUsual(last), at + "/lastDay", USUAL_DAYS)
         .unless(
             first == null || last == null || !last.isBefore(first),
-            "#/lastDay",
+            at + "/lastDay",
             "The last day is before the first day.");
   }
 

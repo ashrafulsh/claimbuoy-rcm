@@ -10,8 +10,11 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -83,6 +86,17 @@ class JdbcPayerStore implements PayerStore {
         .param("id", id)
         .query(Payer.class)
         .optional();
+  }
+
+  @Override
+  public Map<UUID, String> names(Set<UUID> ids) {
+    return database
+        .sql("select id, name from payer where id = any (:ids)")
+        .param("ids", ids.toArray(UUID[]::new))
+        .query((row, number) -> Map.entry(row.getObject("id", UUID.class), row.getString("name")))
+        .list()
+        .stream()
+        .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
   }
 
   @Override

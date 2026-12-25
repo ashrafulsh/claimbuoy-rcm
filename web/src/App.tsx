@@ -49,6 +49,22 @@ export const routes: RouteObject[] = [
           { path: '/', element: <StartPage /> },
           { path: '/no-access', element: <NoAccessPage /> },
           {
+            element: <OnlyWith permission="patient.read" />,
+            children: [
+              { path: '/patients', lazy: async () => ({ Component: (await import('./patients/PatientsPage')).PatientsPage }) },
+              { path: '/patients/:id', lazy: async () => ({ Component: (await import('./patients/PatientPage')).PatientPage }) },
+              { path: '/patients/:id/coverages/:coverageId', lazy: async () => ({ Component: (await import('./patients/CoveragePage')).CoveragePage }) },
+            ],
+          },
+          {
+            element: <OnlyWith permission="patient.write" />,
+            children: [{ path: '/patients/new', lazy: async () => ({ Component: (await import('./patients/NewPatientPage')).NewPatientPage }) }],
+          },
+          {
+            element: <OnlyWith permission="coverage.write" />,
+            children: [{ path: '/patients/:id/coverages/new', lazy: async () => ({ Component: (await import('./patients/NewCoveragePage')).NewCoveragePage }) }],
+          },
+          {
             element: <OnlyWith permission="platform.queue.read" />,
             children: [
               { path: '/system-check', lazy: async () => ({ Component: (await import('./system-check/SystemCheckPage')).SystemCheckPage }) },

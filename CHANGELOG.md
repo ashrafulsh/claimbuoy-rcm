@@ -16,7 +16,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - Pages for users and practices, and a choice of the client in view in the header, which the lists of claims will follow.
 - Repeated calls with the same `Idempotency-Key` get the first answer again; changes need the version they were made from.
 - Limits at the edge: 20 requests a second for a person, 10 sign-ins a minute for an address.
-- Eleven invented people of two invented companies, made by `scripts/seed.sh people`.
+- Twelve invented people of two invented companies, made by `scripts/seed.sh people`.
 - Messages between the services: saved with the change they tell about, sent in order, applied once, repeated when they fail, and kept for a person when they keep failing. Changes of companies and practices reach the other services this way. [ADR-007](docs/adr/007-delivery-between-services.md)
 - Page for messages that could not be handled, where the platform operator replays or discards them.
 - One trace from the browser over the brokers to the last reader. Logs and traces show only fields on a list, with e-mail addresses, member ids and tax ids masked.
@@ -29,6 +29,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - Fee schedules, and contracts of a practice with a payer. A contract in use never changes: a new version takes over from its first day, and the old one keeps the days before.
 - The expected price of a claim line, with every step of the sum: the contract, the term, the fee, the reduction of a second procedure, one rounding, and the limit of the charge. A line without a price says why and is never a zero. A page to try prices.
 - Demo payers, providers, contracts and invented codes, and a test that refuses codes that look real.
+- Patients with names, birth dates, addresses and member ids sealed in the database. A look-up by number, member id, or last name with birth date finds them by a keyed hash. Somebody who looks known is created only with a reason. [Data inventory](docs/security/data.md)
+- Coverages with an order, days, and the person who holds the insurance. One place in the order is taken once on a day, and a new member id begins a new coverage. Hints show a missing first payer and the birthday rule, and decide nothing.
+- Good faith estimate for a patient who pays alone.
+- 400 invented patients with 520 coverages, registered through the pages' own interface.
 - Three dashboards and six alerts in Grafana, each alert with a runbook.
 - `scripts/kafka.sh` and `scripts/rabbit.sh` to look into the brokers; the rights of every service on them come from `contracts/messages.yaml`.
 - Schemas of all events and a check that refuses a change that a reader could not follow.

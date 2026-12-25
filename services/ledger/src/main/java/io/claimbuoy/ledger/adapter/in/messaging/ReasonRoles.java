@@ -30,10 +30,12 @@ class ReasonRoles implements EventReader {
   @Override
   public void apply(List<Event> events) {
     List<ReasonRole> changed =
-        events.stream()
-            .filter(event -> event.eventType().equals("RoleMapChanged"))
-            .map(event -> event.payload(ReasonRole.class))
-            .toList();
+        EventReader.newest(
+            events,
+            "RoleMapChanged",
+            event -> event.payload(ReasonRole.class),
+            ReasonRole::mappingId,
+            ReasonRole::version);
     if (!changed.isEmpty()) {
       roles.keepNewest(changed);
     }
