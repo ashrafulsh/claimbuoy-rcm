@@ -7,6 +7,8 @@ public enum AuditSubject {
   PAYER("payers"),
   CODE_SET("code-sets"),
   ADJUSTMENT_ROLE("adjustment-roles"),
+  CONTRACT("contracts"),
+  FEE_SCHEDULE("fee-schedules"),
   PERSON("users"),
   SYSTEM_CHECK("system-checks"),
   DEAD_LETTER("dead-letters"),

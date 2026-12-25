@@ -9,6 +9,11 @@ import io.claimbuoy.billing.application.CodeCache;
 import io.claimbuoy.billing.application.CodeSetStore;
 import io.claimbuoy.billing.application.CodeSets;
 import io.claimbuoy.billing.application.Codes;
+import io.claimbuoy.billing.application.ContractStore;
+import io.claimbuoy.billing.application.Contracts;
+import io.claimbuoy.billing.application.FeeScheduleStore;
+import io.claimbuoy.billing.application.FeeSchedules;
+import io.claimbuoy.billing.application.FileLoad;
 import io.claimbuoy.billing.application.GrantsCache;
 import io.claimbuoy.billing.application.PayerStore;
 import io.claimbuoy.billing.application.Payers;
@@ -16,6 +21,8 @@ import io.claimbuoy.billing.application.People;
 import io.claimbuoy.billing.application.PersonStore;
 import io.claimbuoy.billing.application.PracticeStore;
 import io.claimbuoy.billing.application.Practices;
+import io.claimbuoy.billing.application.PriceCache;
+import io.claimbuoy.billing.application.Prices;
 import io.claimbuoy.billing.application.ProviderStore;
 import io.claimbuoy.billing.application.Providers;
 import io.claimbuoy.billing.application.ReferenceEvents;
@@ -90,7 +97,58 @@ class BillingConfiguration {
       MeterRegistry metrics,
       PlatformTransactionManager transactions) {
     return new CodeSets(
-        store, audit, clock, metrics.timer("cb.code.load"), new TransactionTemplate(transactions));
+        store,
+        audit,
+        clock,
+        loads("cb.code.load", metrics, transactions),
+        new TransactionTemplate(transactions));
+  }
+
+  private static FileLoad loads(
+      String timer, MeterRegistry metrics, PlatformTransactionManager transactions) {
+    return new FileLoad(metrics.timer(timer), new TransactionTemplate(transactions));
+  }
+
+  @Bean
+  FeeSchedules feeSchedules(
+      FeeScheduleStore store,
+      PayerStore payers,
+      Audit audit,
+      MeterRegistry metrics,
+      PlatformTransactionManager transactions) {
+    return new FeeSchedules(
+        store,
+        payers,
+        audit,
+        loads("cb.fee.load", metrics, transactions),
+        new TransactionTemplate(transactions));
+  }
+
+  @Bean
+  Contracts contracts(
+      ContractStore store,
+      FeeScheduleStore schedules,
+      PracticeStore practices,
+      PayerStore payers,
+      Audit audit) {
+    return new Contracts(store, schedules, practices, payers, audit);
+  }
+
+  @Bean
+  Prices prices(
+      ContractStore contracts,
+      FeeScheduleStore schedules,
+      PriceCache cache,
+      MeterRegistry metrics,
+      PlatformTransactionManager transactions) {
+    TransactionTemplate reads = new TransactionTemplate(transactions);
+    reads.setReadOnly(true);
+    return new Prices(
+        contracts,
+        schedules,
+        cache,
+        reason -> metrics.counter("cb.price.missing", "reason", reason.name()).increment(),
+        reads);
   }
 
   @Bean

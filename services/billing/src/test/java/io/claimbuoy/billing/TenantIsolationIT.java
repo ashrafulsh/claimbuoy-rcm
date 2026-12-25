@@ -70,7 +70,23 @@ class TenantIsolationIT extends TenantIsolation {
                       select :tenant, id, 'ZZ101', 'ZZ201', true, '[2026-01-01,)' from four),
                     seven as (
                       insert into code_unit_edit (tenant_id, code_set_id, code, max_units, basis)
-                      select :tenant, id, 'ZZ101', 2, 'DAY' from four)
+                      select :tenant, id, 'ZZ101', 2, 'DAY' from four),
+                    eight as (
+                      insert into fee_schedule (tenant_id, payer_id, name, version, effective)
+                      select :tenant, id, 'Demo', 'v1', '[2026-01-01,)' from two returning id),
+                    nine as (
+                      insert into fee_schedule_line (tenant_id, fee_schedule_id, code, amount_cents)
+                      select :tenant, id, 'ZZ101', 10000 from eight),
+                    ten as (
+                      insert into contract
+                        (tenant_id, practice_id, payer_id, name, version, effective, mpr_percents)
+                      select :tenant, practice.id, two.id, 'Demo', 1, '[2026-01-01,)', '{100}'
+                        from practice, two returning id, practice_id),
+                    eleven as (
+                      insert into contract_term
+                        (tenant_id, practice_id, contract_id, priority, code_match, method,
+                         flat_cents, lesser_of_charge)
+                      select :tenant, practice_id, id, 10, '["*"]', 'FLAT', 100, false from ten)
                     insert into adjustment_role_map (tenant_id, group_code, reason_code, role)
                     values (:tenant, 'PROVIDER', 'ZZ001', 'CONTRACTUAL')
                     """)

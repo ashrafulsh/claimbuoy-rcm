@@ -48,13 +48,15 @@ class StoredCodes implements CodeCache {
         key,
         () -> {
           List<Listed> found = stored.get();
-          fromRedis(
-              () -> {
-                redis
-                    .opsForValue()
-                    .set(key, json.writeValueAsString(new Kept(tenant, found)), KEPT);
-                return key;
-              });
+          if (!found.isEmpty()) {
+            fromRedis(
+                () -> {
+                  redis
+                      .opsForValue()
+                      .set(key, json.writeValueAsString(new Kept(tenant, found)), KEPT);
+                  return key;
+                });
+          }
           return found;
         });
   }

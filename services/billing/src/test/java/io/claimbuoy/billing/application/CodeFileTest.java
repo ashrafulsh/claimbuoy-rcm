@@ -4,8 +4,8 @@ import static java.nio.charset.StandardCharsets.ISO_8859_1;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.claimbuoy.billing.domain.BadRow;
 import io.claimbuoy.billing.domain.CodeRow;
-import io.claimbuoy.billing.domain.CodeSet.BadRow;
 import io.claimbuoy.billing.domain.CodeSet.Kind;
 import io.claimbuoy.billing.domain.Days;
 import java.io.ByteArrayInputStream;
@@ -26,7 +26,7 @@ class CodeFileTest {
 
   @Test
   void aMarkQuotesAndLineEndsAreUnderstood() {
-    CodeFile file =
+    RowFile<CodeRow> file =
         read(
             "\uFEFF"
                 + HEADER.replace("\n", "\r\n")
@@ -43,7 +43,7 @@ class CodeFileTest {
 
   @Test
   void everyBadRowIsNamedWithItsLine() {
-    CodeFile file =
+    RowFile<CodeRow> file =
         read(
             HEADER
                 + "ZZ101,Demo,2026-01-01,\n"
@@ -60,7 +60,7 @@ class CodeFileTest {
 
   @Test
   void theListOfBadRowsEndsAtOneHundred() {
-    CodeFile file = read(HEADER + "bad,row\n".repeat(500));
+    RowFile<CodeRow> file = read(HEADER + "bad,row\n".repeat(500));
 
     assertThat(file.bad()).hasSize(100);
   }
@@ -96,7 +96,7 @@ class CodeFileTest {
           }
         };
 
-    CodeFile file =
+    RowFile<CodeRow> file =
         read(new SequenceInputStream(new ByteArrayInputStream(HEADER.getBytes(UTF_8)), endless));
 
     assertThat(file.bad()).containsExactly(new BadRow(2L, "A field of this line is too long."));
@@ -108,8 +108,8 @@ class CodeFileTest {
     StringBuilder text = new StringBuilder(HEADER);
     IntStream.rangeClosed(1, 45_000)
         .forEach(number -> text.append("ZZ").append(number).append(",Demo,2026-01-01,\n"));
-    CodeFile file =
-        new CodeFile(Kind.PROCEDURE, new ByteArrayInputStream(text.toString().getBytes(UTF_8)));
+    RowFile<CodeRow> file =
+        CodeFile.of(Kind.PROCEDURE, new ByteArrayInputStream(text.toString().getBytes(UTF_8)));
 
     file.read(slice -> slices.add(slice.size()));
 
@@ -119,14 +119,14 @@ class CodeFileTest {
 
   @Test
   void pairsAndUnitsHaveTheirOwnColumns() {
-    CodeFile pairs =
-        new CodeFile(
+    RowFile<CodeRow> pairs =
+        CodeFile.of(
             Kind.PAIR_EDIT,
             text(
                 "column_one,column_two,modifier_allowed,effective_from,effective_to\n"
                     + "ZZ101,ZZ201,1,2026-01-01,\nZZ101,ZZ301,2,2026-01-01,\n"));
-    CodeFile units =
-        new CodeFile(Kind.UNIT_EDIT, text("code,max_units,basis\nZZ101,2,DAY\nZZ102,2,WEEK\n"));
+    RowFile<CodeRow> units =
+        CodeFile.of(Kind.UNIT_EDIT, text("code,max_units,basis\nZZ101,2,DAY\nZZ102,2,WEEK\n"));
 
     pairs.read(rows::addAll);
     units.read(rows::addAll);
@@ -135,12 +135,12 @@ class CodeFileTest {
     assertThat(units.bad()).containsExactly(new BadRow(3L, "basis is LINE or DAY."));
   }
 
-  private CodeFile read(String content) {
+  private RowFile<CodeRow> read(String content) {
     return read(text(content));
   }
 
-  private CodeFile read(InputStream content) {
-    CodeFile file = new CodeFile(Kind.PROCEDURE, content);
+  private RowFile<CodeRow> read(InputStream content) {
+    RowFile<CodeRow> file = CodeFile.of(Kind.PROCEDURE, content);
     file.read(rows::addAll);
     return file;
   }

@@ -1,7 +1,8 @@
 package io.claimbuoy.billing.application;
 
+import io.claimbuoy.billing.domain.BadRow;
+import io.claimbuoy.billing.domain.CodeRow;
 import io.claimbuoy.billing.domain.CodeSet;
-import io.claimbuoy.billing.domain.CodeSet.BadRow;
 import io.claimbuoy.billing.domain.CodeSet.Status;
 import io.claimbuoy.billing.domain.Days;
 import io.claimbuoy.platform.audit.Audit;
@@ -13,7 +14,6 @@ import io.claimbuoy.platform.audit.NotAudited;
 import io.claimbuoy.platform.web.Faults;
 import io.claimbuoy.platform.web.Page;
 import io.claimbuoy.platform.web.Problems;
-import io.micrometer.core.instrument.Timer;
 import java.io.InputStream;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -41,11 +41,15 @@ public class CodeSets {
   private final CodeSetStore store;
   private final Audit audit;
   private final Clock clock;
-  private final Timer loads;
+  private final FileLoad loads;
   private final TransactionTemplate transaction;
 
   public CodeSets(
-      CodeSetStore store, Audit audit, Clock clock, Timer loads, TransactionTemplate transaction) {
+      CodeSetStore store,
+      Audit audit,
+      Clock clock,
+      FileLoad loads,
+      TransactionTemplate transaction) {
     this.store = store;
     this.audit = audit;
     this.clock = clock;
@@ -63,11 +67,7 @@ public class CodeSets {
             VERSION,
             "#/version",
             "Write 1 to 30 letters, digits, dots, dashes or underscores.")
-        .unless(wanted.first() != null, "#/firstDay", "Choose the first day.")
-        .unless(
-            wanted.first() == null || Days.areInOrder(wanted.first(), wanted.last()),
-            "#/lastDay",
-            "The last day is before the first day.")
+        .days(wanted.first(), wanted.last())
         .text(wanted.source(), "#/source", 1, 200)
         .unless(
             wanted.attested(),
@@ -104,39 +104,44 @@ public class CodeSets {
   @Audited(AuditAction.CODE_SET_LOADED)
   public CodeSet load(UUID id, InputStream content) {
     CodeSet set = get(id);
-    UUID load = UUID.randomUUID();
-    if (!transaction.execute(status -> store.beginLoad(id, load))) {
-      throw refused("load-not-possible", "This list is loading right now or was loaded before.");
-    }
-    Timer.Sample begun = Timer.start();
-    try {
-      transaction.executeWithoutResult(status -> store.clear(set, load));
-      CodeFile file = new CodeFile(set.kind(), content);
-      file.read(slice -> file.refuse(transaction.execute(status -> store.store(set, load, slice))));
-      if (file.bad().isEmpty()) {
-        file.refuse(transaction.execute(status -> store.overlaps(set)));
-      }
-      return end(set, load, file.rows(), file.bad());
-    } catch (RuntimeException | Error broken) {
-      transaction.executeWithoutResult(status -> store.abandonLoad(id, load));
-      throw broken;
-    } finally {
-      begun.stop(loads);
-    }
-  }
+    return loads.run(
+        CodeFile.of(set.kind(), content),
+        new FileLoad.Target<CodeRow, CodeSet>() {
+          @Override
+          public boolean begin(UUID load) {
+            audit.note(AuditSubject.CODE_SET, id, null).with(AuditField.STATUS, Status.UPLOADED);
+            return store.beginLoad(id, load);
+          }
 
-  private CodeSet end(CodeSet set, UUID load, long rows, List<BadRow> bad) {
-    Status reached = bad.isEmpty() ? Status.CHECKED : Status.REFUSED;
-    return transaction.execute(
-        status -> {
-          if (reached == Status.REFUSED) {
+          @Override
+          public void clear(UUID load) {
             store.clear(set, load);
           }
-          audit
-              .note(AuditSubject.CODE_SET, set.id(), null)
-              .with(AuditField.STATUS, reached)
-              .with(AuditField.COUNT, rows);
-          return store.endLoad(set.id(), load, reached, rows, bad);
+
+          @Override
+          public List<BadRow> store(UUID load, List<CodeRow> slice) {
+            return store.store(set, load, slice);
+          }
+
+          @Override
+          public List<BadRow> overlaps() {
+            return store.overlaps(set);
+          }
+
+          @Override
+          public CodeSet end(UUID load, boolean right, long rows, List<BadRow> bad) {
+            Status reached = right ? Status.CHECKED : Status.REFUSED;
+            audit
+                .note(AuditSubject.CODE_SET, id, null)
+                .with(AuditField.STATUS, reached)
+                .with(AuditField.COUNT, rows);
+            return store.endLoad(id, load, reached, rows, bad);
+          }
+
+          @Override
+          public void abandon(UUID load) {
+            store.abandonLoad(id, load);
+          }
         });
   }
 
@@ -175,13 +180,7 @@ public class CodeSets {
 
   public Page<CodeSet> page(String cursor, Integer limit) {
     int size = Page.size(limit);
-    String after = Page.after(cursor);
-    UUID last;
-    try {
-      last = after.isEmpty() ? null : UUID.fromString(after);
-    } catch (IllegalArgumentException wrong) {
-      throw Page.wrongCursor();
-    }
+    UUID last = Page.afterId(cursor);
     return Page.of(
         transaction.execute(status -> store.before(last, size + 1)),
         size,

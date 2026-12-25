@@ -88,23 +88,25 @@ class ProtectionIT extends EdgeTest {
     assertThat(endless.problem()).isEqualTo("length-missing");
   }
 
-  @Test
-  void aCodeListMayBeLargeAndTakeItsTime() {
+  @ParameterizedTest
+  @ValueSource(strings = {Billing.SLOW_LIST, Billing.SLOW_FEES})
+  void aFileMayBeLargeAndTakeItsTime(String path) {
     Browser browser = signedIn();
 
-    Page loaded = browser.write("POST", Billing.SLOW_FILE, "x".repeat(3 * 1024 * 1024));
+    Page loaded = browser.write("POST", path, "x".repeat(3 * 1024 * 1024));
 
     assertThat(loaded.status()).isEqualTo(200);
     assertThat(loaded.response().body()).isEqualTo("3145728 bytes");
   }
 
-  @Test
-  void aCodeListIsLimitedToo() throws IOException {
+  @ParameterizedTest
+  @ValueSource(strings = {Billing.SLOW_LIST, Billing.SLOW_FEES})
+  void aFileIsLimitedToo(String path) throws IOException {
     Browser browser = signedIn();
     String request =
         "POST %s HTTP/1.1\r\nHost: localhost:%d\r\nOrigin: %s\r\nX-CB-CSRF: %s\r\nCookie: %s=%s\r\nContent-Length: %d\r\nConnection: close\r\n\r\n"
             .formatted(
-                Billing.SLOW_FILE,
+                path,
                 LocalService.edgePort(),
                 Browser.HOME,
                 browser.csrf(),

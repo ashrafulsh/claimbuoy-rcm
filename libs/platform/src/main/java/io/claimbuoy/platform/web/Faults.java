@@ -1,11 +1,14 @@
 package io.claimbuoy.platform.web;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
 public final class Faults {
+
+  private static final String USUAL_DAYS = "Choose a day from 1990 to 2199.";
 
   private final List<Problems.Fault> found = new ArrayList<>();
 
@@ -39,6 +42,20 @@ public final class Faults {
 
   public Faults matches(String value, Pattern form, String pointer, String detail) {
     return unless(value != null && form.matcher(value).matches(), pointer, detail);
+  }
+
+  public Faults days(LocalDate first, LocalDate last) {
+    return unless(first != null, "#/firstDay", "Choose the first day.")
+        .unless(isUsual(first), "#/firstDay", USUAL_DAYS)
+        .unless(isUsual(last), "#/lastDay", USUAL_DAYS)
+        .unless(
+            first == null || last == null || !last.isBefore(first),
+            "#/lastDay",
+            "The last day is before the first day.");
+  }
+
+  private static boolean isUsual(LocalDate day) {
+    return day == null || (day.getYear() >= 1990 && day.getYear() <= 2199);
   }
 
   public Faults list(List<?> values, String pointer, int fewest, int most) {
