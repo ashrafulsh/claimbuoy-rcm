@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 public record SentEnvelope(
     String sender,
@@ -76,6 +77,6 @@ public record SentEnvelope(
   }
 
   private static String quoted(char separator) {
-    return "\\Q" + separator + "\\E";
+    return Pattern.quote(String.valueOf(separator));
   }
 }
