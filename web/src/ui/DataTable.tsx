@@ -26,7 +26,8 @@ interface ColumnBase {
 export type Column<Row> = ColumnBase &
   (
     | { type: 'text'; to?: (row: Row) => string; value: (row: Row) => string | null | undefined }
-    | { type: 'time' | 'id'; value: (row: Row) => string | null | undefined }
+    | { type: 'time'; to?: (row: Row) => string; value: (row: Row) => string | null | undefined }
+    | { type: 'id'; value: (row: Row) => string | null | undefined }
     | { type: 'amount'; value: (row: Row) => number | null | undefined }
     | { type: 'number'; unit: string; value: (row: Row) => number | null | undefined }
     | { type: 'state'; value: (row: Row) => string | null | undefined; states: StateMap }
@@ -92,7 +93,13 @@ function cell<Row>(column: Column<Row>, row: Row): ReactNode {
   if (value === null || value === undefined || value === '') return NOTHING
   switch (column.type) {
     case 'time':
-      return <When at={value} plain />
+      return column.to ? (
+        <Link to={column.to(row)}>
+          <When at={value} plain />
+        </Link>
+      ) : (
+        <When at={value} plain />
+      )
     case 'id':
       return <IdText id={value} />
     case 'state':

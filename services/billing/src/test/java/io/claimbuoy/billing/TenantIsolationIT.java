@@ -135,6 +135,29 @@ class TenantIsolationIT extends TenantIsolation {
                     """)
                 .param("tenant", owner.tenant)
                 .update());
+    writeAVisit();
+  }
+
+  private void writeAVisit() {
+    for (String sql :
+        List.of(
+            """
+            insert into encounter
+              (tenant_id, practice_id, patient_id, provider_id, service_date, place_of_service)
+            select patient.tenant_id, patient.practice_id, patient.id, provider.id, '2026-07-31', '11'
+              from patient, provider
+            """,
+            """
+            insert into encounter_diagnosis (encounter_id, tenant_id, practice_id, position, code)
+            select id, tenant_id, practice_id, 1, 'ZZD01' from encounter
+            """,
+            """
+            insert into charge_line
+              (tenant_id, practice_id, encounter_id, line_no, code, units, charge_cents)
+            select tenant_id, practice_id, id, 1, 'ZZ101', 1, 10000 from encounter
+            """)) {
+      owner.inside(() -> database.sql(sql).update());
+    }
   }
 
   @Override

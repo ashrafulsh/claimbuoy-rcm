@@ -84,6 +84,20 @@ export const routes: RouteObject[] = [
             children: [{ path: '/patients/:id/prior-auths/new', lazy: async () => ({ Component: (await import('./authorizations/NewPriorAuthPage')).NewPriorAuthPage }) }],
           },
           {
+            element: <OnlyWith permission="encounter.read" />,
+            children: [
+              { path: '/encounters', lazy: async () => ({ Component: (await import('./charges/EncountersPage')).EncountersPage }) },
+              { path: '/encounters/:id', lazy: async () => ({ Component: (await import('./charges/EncounterPage')).EncounterPage }) },
+            ],
+          },
+          {
+            element: <OnlyWith permission="encounter.write" />,
+            children: [
+              { path: '/encounters/load', lazy: async () => ({ Component: (await import('./charges/LoadVisitsPage')).LoadVisitsPage }) },
+              { path: '/patients/:id/encounters/new', lazy: async () => ({ Component: (await import('./charges/NewEncounterPage')).NewEncounterPage }) },
+            ],
+          },
+          {
             element: <OnlyWith permission="platform.queue.read" />,
             children: [
               { path: '/system-check', lazy: async () => ({ Component: (await import('./system-check/SystemCheckPage')).SystemCheckPage }) },

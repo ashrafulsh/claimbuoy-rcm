@@ -124,6 +124,7 @@ class ImportIT {
 
   @Test
   void aLargeFileAsksAsOftenAsASmallOne() {
+    load(row(501, "ZZD01", "ZZ101", "", "1", "150.00"));
     int one = trips.during(() -> load(row(500, "ZZD01", "ZZ101", "", "1", "150.00")));
     int many =
         trips.during(

@@ -26,7 +26,7 @@ export function FeeSchedulePage() {
       <PageHeader title={schedule.name}>
         <p className="cb-facts-line">
           <StatusTag state={schedule.status} states={SET_STATES} />
-          <span>{schedule.payerName}</span>
+          <span>{schedule.payerName ?? schedule.practiceName}</span>
           <span>Version {schedule.version}</span>
         </p>
       </PageHeader>
@@ -39,7 +39,7 @@ export function FeeSchedulePage() {
         <dd className="cb-figures">{schedule.rows.toLocaleString('en-US')}</dd>
       </dl>
       {schedule.status === 'REFUSED' ? <BadRows rows={schedule.badRows} /> : null}
-      {schedule.status === 'CHECKED' ? <p>Every fee is right. It counts as soon as a contract that names it is in use.</p> : null}
+      {schedule.status === 'CHECKED' ? <p>{schedule.practiceId ? 'Every price is right. New charges of the practice begin with them.' : 'Every fee is right. It counts as soon as a contract that names it is in use.'}</p> : null}
       {schedule.status === 'ACTIVE' ? <p>A contract pays by these fees, so they do not change any more. Add the next version for new amounts.</p> : null}
       {writes && schedule.status !== 'ACTIVE' ? (
         <FileStep

@@ -6,7 +6,7 @@ import { SET_STATES } from './CodeSetsPage'
 const COLUMNS: Column<FeeSchedule>[] = [
   { name: 'name', title: 'Fee schedule', type: 'text', value: ({ name }) => name, to: ({ id }) => `/setup/fee-schedules/${id}` },
   { name: 'version', title: 'Version', type: 'text', width: 110, value: ({ version }) => version },
-  { name: 'payer', title: 'Payer', type: 'text', value: ({ payerName }) => payerName },
+  { name: 'payer', title: 'Of', type: 'text', value: ({ payerName, practiceName }) => payerName ?? practiceName },
   { name: 'first', title: 'From', type: 'time', width: 130, value: ({ firstDay }) => firstDay },
   { name: 'last', title: 'To', type: 'time', width: 130, value: ({ lastDay }) => lastDay },
   { name: 'rows', title: 'Fees', type: 'number', unit: '', width: 110, value: ({ rows }) => rows },
@@ -20,7 +20,7 @@ export function FeeSchedulesPage() {
   return (
     <>
       <PageHeader title="Fee schedules" action={writes ? <ButtonLink to="/setup/fee-schedules/new">Add fee schedule</ButtonLink> : undefined}>
-        <span>The amounts a payer publishes. A contract pays a percent of them.</span>
+        <span>The amounts a payer publishes, and the prices of each practice. A contract pays a percent of the first, a new charge begins with the second.</span>
       </PageHeader>
       <DataTable
         name="fee-schedules"

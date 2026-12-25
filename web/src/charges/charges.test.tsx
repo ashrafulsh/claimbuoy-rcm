@@ -1,0 +1,171 @@
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import type { Encounter, EncounterContent } from '../../target/generated/billing'
+import { BILLER, openApp, QFP, refusal, serve, type Call } from '../testing'
+import { contentOf, modifierFault, noteText, pointerFault, questionOf, valuesOf } from './words'
+
+const API = '/api/billing/v1'
+const VISIT: Encounter = {
+  id: 'v-1',
+  version: 4,
+  state: 'OPEN',
+  practiceId: QFP.id,
+  patientId: 'w-1',
+  patientNumber: 'P00000001',
+  firstName: 'Wobble',
+  lastName: 'Testerson',
+  providerId: 'd-1',
+  providerName: 'Mira Quillfeather',
+  serviceDate: '2026-12-20',
+  placeOfService: '11',
+  diagnoses: ['ZZD01', 'ZZD02'],
+  lines: [{ id: 'l-1', code: 'ZZ101', modifiers: ['25'], units: 1, chargeCents: 7_500, pointers: [2], priceChanged: false, authorized: false }],
+  selfPay: false,
+}
+const coder = { ...BILLER, roles: ['CODER' as const], permissions: ['patient.read', 'encounter.read', 'encounter.write', 'encounter.void.write', 'reference.read'], practices: [QFP] } as typeof BILLER
+
+function prices({ body }: Call): [number, unknown] {
+  const { content } = body as { content: EncounterContent }
+  return [200, { payerName: 'Zorblatt Mutual (DEMO)', prices: content.lines.map(({ units }, place) => ({ place, cents: 7_500 * units })), notes: [{ kind: 'TOO_MANY_UNITS', place: 0, code: 'ZZ101', limit: 1 }] }]
+}
+
+const BASE = {
+  [`GET ${API}/me`]: [200, coder],
+  [`GET ${API}/encounters/v-1`]: [200, VISIT],
+  [`GET ${API}/providers?practiceId=${QFP.id}`]: [200, { items: [] }],
+  [`GET ${API}/encounters/often?providerId=d-1`]: [200, { items: [{ code: 'ZZ102', description: 'Invented visit' }] }],
+  [`POST ${API}/encounters/notes`]: prices,
+} satisfies Parameters<typeof serve>[0]
+
+const sent = (calls: Call[], method: string, path: string) => calls.filter((call) => call.method === method && call.url === `${API}/${path}`)
+const line = async (place: number) => within(await screen.findByRole('group', { name: `Line ${String(place)}` }))
+
+beforeEach(() => {
+  localStorage.clear()
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+test('a line points to a diagnosis and not to a place', () => {
+  const values = valuesOf(VISIT)
+  expect(contentOf(values).lines[0]?.pointers).toEqual([2])
+  expect(contentOf({ ...values, diagnoses: ['ZZD03', 'ZZD01', 'ZZD02'] }).lines[0]?.pointers).toEqual([3])
+  expect(pointerFault(['ZZD02'], ['ZZD01'])).toContain('not on the visit')
+  expect(pointerFault(undefined, undefined)).toBeUndefined()
+})
+
+test('modifiers are read as people write them', () => {
+  expect(contentOf({ ...valuesOf(VISIT), lines: [{ code: ' zz101 ', modifiers: '25, lt', units: 1, chargeCents: 1 }] }).lines[0]).toMatchObject({ code: 'ZZ101', modifiers: ['25', 'LT'] })
+  expect(modifierFault('25 25')).toBeDefined()
+  expect(modifierFault('A1 A2 A3 A4 A5')).toBeDefined()
+  expect(modifierFault('')).toBeUndefined()
+})
+
+test('only whole lines are asked about and keep their place', () => {
+  const values = valuesOf(VISIT)
+  const question = questionOf({ ...values, lines: [{ code: 'Z Z' }, { code: 'ZZ101', units: 1 }] })
+  expect(question?.places).toEqual([1])
+  expect(question?.uncharged).toEqual([1])
+  expect(questionOf({ ...values, serviceDate: '' })).toBeUndefined()
+})
+
+test('a note says what to do in words', () => {
+  expect(noteText({ kind: 'AUTHORIZATION_SHORT', place: 0, code: 'ZZ301', limit: 1 })).toBe('The authorization for ZZ301 has only 1 unit left.')
+})
+
+test('the charge follows the price list until somebody types another one', async () => {
+  serve(BASE)
+  openApp('/encounters/v-1')
+  const first = await line(1)
+  const units = first.getByLabelText('Units')
+  const charge = first.getByLabelText<HTMLInputElement>('Charge')
+  await userEvent.clear(units)
+  await userEvent.type(units, '3')
+  await waitFor(() => {
+    expect(charge.value).toBe('225.00')
+  })
+  expect(screen.getByText('Payers usually pay at most 1 unit of ZZ101.')).toBeTruthy()
+
+  await userEvent.clear(charge)
+  await userEvent.type(charge, '80')
+  await userEvent.clear(units)
+  await userEvent.type(units, '2')
+  await new Promise((done) => setTimeout(done, 700))
+  expect(Number(charge.value)).toBe(80)
+})
+
+test('Enter adds a line with one unit that points to the main diagnosis', async () => {
+  const calls = serve({ ...BASE, [`PUT ${API}/encounters/v-1`]: [200, { id: 'v-1', version: 5, state: 'OPEN', voidAsked: false }] })
+  openApp('/encounters/v-1')
+  await userEvent.type((await line(1)).getByLabelText('Code'), '{Enter}')
+  const second = await line(2)
+  expect(document.activeElement).toBe(second.getByLabelText('Code'))
+  await userEvent.keyboard('zz102')
+  await waitFor(() => {
+    expect(second.getByLabelText<HTMLInputElement>('Charge').value).toBe('75.00')
+  })
+  expect(sent(calls, 'PUT', 'encounters/v-1')).toHaveLength(0)
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  await waitFor(() => {
+    expect(sent(calls, 'PUT', 'encounters/v-1')).toHaveLength(1)
+  })
+  const [saved] = sent(calls, 'PUT', 'encounters/v-1')
+  expect((saved?.body as EncounterContent).lines[1]).toEqual({ code: 'ZZ102', modifiers: [], units: 1, chargeCents: 7_500, pointers: [1] })
+})
+
+test('a visit that cannot be final yet stays saved and is saved again with its new version', async () => {
+  let version = 4
+  const calls = serve({
+    ...BASE,
+    [`PUT ${API}/encounters/v-1`]: () => [200, { id: 'v-1', version: ++version, state: 'OPEN', voidAsked: false }],
+    [`POST ${API}/encounters/v-1/finalize`]: refusal(422, 'not-valid', 'Some fields are wrong.', [{ pointer: '#/lines/0/code', detail: 'This code is not valid on the date of service.' }]),
+  })
+  openApp('/encounters/v-1')
+  await line(1)
+  await userEvent.click(screen.getByRole('button', { name: 'Save and finalize' }))
+  expect((await screen.findAllByText('This code is not valid on the date of service.')).length).toBeGreaterThan(0)
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+  await waitFor(() => {
+    expect(sent(calls, 'PUT', 'encounters/v-1').map(({ headers }) => headers.get('If-Match'))).toEqual(['"4"', '"5"'])
+  })
+  expect(sent(calls, 'POST', 'encounters/v-1/finalize').map(({ headers }) => headers.get('If-Match'))).toEqual(['"5"'])
+})
+
+test('a final visit is read only and can be taken back with a reason', async () => {
+  const calls = serve({
+    ...BASE,
+    [`GET ${API}/encounters/v-1`]: [200, { ...VISIT, state: 'FINALIZED', finalizedAt: '2026-12-20T12:00:00Z' }],
+    [`POST ${API}/encounters/v-1/void`]: [200, { id: 'v-1', version: 5, state: 'VOIDED', voidAsked: false }],
+  })
+  openApp('/encounters/v-1')
+  await userEvent.click(await screen.findByRole('button', { name: 'Take back visit' }))
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+  expect(screen.getByRole('link', { name: 'Add a late charge' }).getAttribute('href')).toBe('/patients/w-1/encounters/new?parent=v-1')
+  const dialog = within(await screen.findByRole('dialog'))
+  await userEvent.type(dialog.getByRole('textbox'), 'Wrong patient')
+  await userEvent.click(dialog.getByRole('button', { name: 'Take back visit' }))
+
+  await waitFor(() => {
+    expect(sent(calls, 'POST', 'encounters/v-1/void').map(({ body }) => body)).toEqual([{ reason: 'Wrong patient' }])
+  })
+})
+
+test('the one who asked for a void cannot agree to it', async () => {
+  const manager = { ...coder, permissions: ['encounter.read', 'encounter.void.write', 'encounter.void.approve'] } as typeof BILLER
+  const asked = (askedByMe: boolean) => ({ ...VISIT, state: 'FINALIZED', voiding: { reason: 'Billed twice', askedByMe } })
+  serve({ ...BASE, [`GET ${API}/me`]: [200, manager], [`GET ${API}/encounters/v-1`]: [200, asked(true)] })
+  openApp('/encounters/v-1')
+  expect(await screen.findByText(/You asked for it yourself/)).toBeTruthy()
+  expect(screen.queryByRole('button', { name: /take back/i })).toBeNull()
+  cleanup()
+
+  serve({ ...BASE, [`GET ${API}/me`]: [200, manager], [`GET ${API}/encounters/v-1`]: [200, asked(false)] })
+  openApp('/encounters/v-1')
+  expect(await screen.findByRole('button', { name: 'Agree and take back' })).toBeTruthy()
+})
