@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import {
   cancelPriorAuth,
@@ -18,7 +18,7 @@ import { EntryNotFound } from '../session/access'
 import { useSession } from '../session/session'
 import { ActionButton, ConfirmAction, DataTable, PageHeader, StateView, StatusTag, When, type Column } from '../ui'
 import { RecordAnswer } from './RecordAnswer'
-import { AUTH_STATES, isOpen, meaningOf, ROUTES, shownState, URGENCIES } from './words'
+import { AUTH_STATES, isOpen, mayAskAgain, meaningOf, ROUTES, shownState, URGENCIES } from './words'
 
 const BETWEEN_READS = 5_000
 const MOST_READS = 24
@@ -83,7 +83,7 @@ function Facts({ request }: { request: PriorAuth }) {
   )
 }
 
-function Steps({ request, changed }: { request: PriorAuth; changed: () => Promise<unknown> }) {
+function Steps({ request, changed, asked }: { request: PriorAuth; changed: () => Promise<unknown>; asked: () => void }) {
   const { id, state, sentBy, version, number } = request
   if (state === 'APPROVED' || state === 'PARTIAL') {
     return (
@@ -98,13 +98,14 @@ function Steps({ request, changed }: { request: PriorAuth; changed: () => Promis
       />
     )
   }
-  if (sentBy === 'MANUAL' || (state !== 'DRAFT' && !isOpen(request))) return null
+  if (state === 'DRAFT' ? sentBy === 'MANUAL' : !mayAskAgain(request)) return null
   return (
     <ActionButton
       action={state === 'DRAFT' ? 'Send' : 'Ask again now'}
       running="Handing it over"
       onAct={async () => {
         await sendPriorAuth(id)
+        asked()
         await changed()
       }}
     />
@@ -115,8 +116,15 @@ export function PriorAuthPage() {
   const { id = '' } = useParams()
   const { may } = useSession()
   const client = useQueryClient()
+  const [asked, setAsked] = useState({ version: -1, reads: 0 })
   const { data, error, isPending, refetch } = useGetPriorAuth<PriorAuthDetail, Error>(id, {
-    query: { refetchInterval: ({ state }) => (!state.error && state.dataUpdateCount < MOST_READS && state.data?.request.state === 'SENT' ? BETWEEN_READS : false) },
+    query: {
+      refetchInterval: ({ state }) => {
+        const request = state.data?.request
+        const waits = request?.state === 'SENT' || (request?.state === 'PENDED' && request.version === asked.version)
+        return !state.error && waits && state.dataUpdateCount < asked.reads + MOST_READS ? BETWEEN_READS : false
+      },
+    },
   })
   if (isPending) return <StateView kind="loading" shape="form" label="Loading the request" />
   if (!data) {
@@ -128,6 +136,9 @@ export function PriorAuthPage() {
   }
   const { request, answers } = data
   const writes = may('priorauth.write')
+  const noteAsked = () => {
+    setAsked({ version: request.version, reads: client.getQueryState(getGetPriorAuthQueryKey(id))?.dataUpdateCount ?? 0 })
+  }
   const changed = () => client.invalidateQueries({ queryKey: getGetPriorAuthQueryKey(id) })
   return (
     <>
@@ -149,7 +160,7 @@ export function PriorAuthPage() {
         <p>{meaningOf(request)}</p>
         {request.texts ? <Words key={request.version} id={id} /> : null}
         <Facts request={request} />
-        {writes ? <Steps request={request} changed={changed} /> : null}
+        {writes ? <Steps request={request} changed={changed} asked={noteAsked} /> : null}
       </section>
       <section>
         <h2>Services</h2>

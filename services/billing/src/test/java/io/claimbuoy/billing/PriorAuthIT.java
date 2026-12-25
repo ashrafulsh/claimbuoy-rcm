@@ -166,6 +166,29 @@ class PriorAuthIT {
   }
 
   @Test
+  void anApprovalAfterAFailureInOneReadingStillCountsForAPendedRequest() {
+    UUID request = clinic.sent(2);
+    clinic.tell(readers, clinic.answer(request, "PENDED", null, null));
+
+    clinic.tell(
+        readers,
+        clinic.answer(request, "FAILED", null, null),
+        clinic.answer(request, "APPROVED", "ZZA5", 2));
+
+    assertThat(clinic.row(request)).isEqualTo("APPROVED ZZA5 2 0");
+    assertThat(clinic.history(request))
+        .containsExactly("PENDED true", "FAILED false", "APPROVED true");
+  }
+
+  @Test
+  void aLineWithoutACodeIsNamed() {
+    Map<String, Object> line = clinic.line("ZZ301", 1);
+    line.remove("code");
+
+    assertThat(clinic.desk.post(AUTHS, clinic.wanted(line)).status()).isIn(400, 422);
+  }
+
+  @Test
   void aPayerWithoutARouteIsAskedByPhone() {
     AuthOffice phone = new AuthOffice(database, transactions, port, "NONE");
     UUID request = phone.written(2);
@@ -360,6 +383,18 @@ class PriorAuthIT {
                         .query(String.class)
                         .list()))
         .contains("AUTHORIZATION_ADDED", "AUTHORIZATION_SENT", "AUTHORIZATION_VIEWED");
+    assertThat(need("ZZ301", 1, 0)).isEqualTo("MISSING");
+    assertThat(
+            clinic.office.inside(
+                () ->
+                    database
+                        .sql(
+                            "select count(*) from audit_log where entity_id = ?"
+                                + " and action = 'AUTHORIZATION_VIEWED'")
+                        .param(clinic.coverage)
+                        .query(Integer.class)
+                        .single()))
+        .isEqualTo(1);
   }
 
   private Answer page(String tab, String more) {

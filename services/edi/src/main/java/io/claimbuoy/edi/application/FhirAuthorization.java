@@ -16,6 +16,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
 import java.util.stream.IntStream;
@@ -39,6 +40,7 @@ final class FhirAuthorization {
   private static final int LONGEST_NUMBER = 40;
   private static final int LONGEST_SHOWN = 1_000;
   private static final int NO_UNITS = -1;
+  private static final Set<String> NOT_IN_FORCE = Set.of("cancelled", "draft", "entered-in-error");
 
   private static final JsonMapper JSON =
       JsonMapper.builder(
@@ -282,7 +284,8 @@ final class FhirAuthorization {
                 .flatMap(
                     issue ->
                         Stream.of(
-                            text(issue, "diagnostics"), text(issue.path("details"), "text")))));
+                            text(issue, "diagnostics"), text(issue.path("details"), "text")))),
+        null);
   }
 
   private static List<String> codes(byte[] question) {
@@ -298,11 +301,14 @@ final class FhirAuthorization {
 
   private static Said said(JsonNode response, List<String> asked) {
     List<JsonNode> items = response.path("item").valueStream().toList();
-    List<Service> services = items.stream().map(item -> service(item, response, asked)).toList();
+    List<Service> services = items.stream().map(item -> service(item, asked)).toList();
     List<JsonNode> actions = items.stream().map(FhirAuthorization::action).toList();
     String number = text(response, "preAuthRef");
+    boolean counts =
+        !NOT_IN_FORCE.contains(text(response, "status"))
+            && !text(response, "outcome").equals("error");
     return new Said(
-        whole(text(response, "outcome"), !number.isEmpty(), services, asked),
+        counts ? whole(text(response, "outcome"), !number.isEmpty(), services, asked) : null,
         Stream.concat(Stream.of(number), actions.stream().map(one -> value(one, "number")))
             .filter(Predicate.not(String::isBlank))
             .toList(),
@@ -310,7 +316,7 @@ final class FhirAuthorization {
             .map(one -> code(extension(one, "reasonCode").path("valueCodeableConcept")))
             .filter(Predicate.not(String::isEmpty))
             .toList(),
-        services,
+        counts ? services : List.of(),
         response.path("error").valueStream().map(error -> code(error.path("code"))).toList(),
         texts(
             Stream.concat(
@@ -320,7 +326,8 @@ final class FhirAuthorization {
                 response
                     .path("error")
                     .valueStream()
-                    .map(error -> text(error.path("code"), "text")))));
+                    .map(error -> text(error.path("code"), "text")))),
+        period(response.path("preAuthPeriod")));
   }
 
   private static String whole(
@@ -339,25 +346,20 @@ final class FhirAuthorization {
     return spokeOfEach || onlyOfTheWhole ? AuthorizationFindings.IN_FULL : null;
   }
 
-  private static Service service(JsonNode item, JsonNode response, List<String> asked) {
+  private static Service service(JsonNode item, List<String> asked) {
     int sequence = item.path("itemSequence").asInt(0);
     JsonNode detail = extension(item, GUIDE + "itemAuthorizedDetail");
     JsonNode quantity = extension(detail, "quantity").path("valueQuantity").path("value");
     JsonNode period = extension(item, GUIDE + "itemPreAuthPeriod").path("valuePeriod");
-    if (period.isMissingNode()) {
-      period = response.path("preAuthPeriod");
-    }
-    LocalDate first = day(period, "start");
-    LocalDate last = day(period, "end");
-    boolean isBroken = (first == null) != text(period, "start").isEmpty();
+    AuthorizationFindings.Period days = period(period);
     String action =
         code(extension(action(item), GUIDE + "reviewActionCode").path("valueCodeableConcept"));
     return new Service(
         new Line(
-            sequence >= 1 && sequence <= asked.size() && !isBroken ? asked.get(sequence - 1) : "",
+            sequence >= 1 && sequence <= asked.size() ? asked.get(sequence - 1) : "",
             quantity.isMissingNode() ? null : units(quantity),
-            first,
-            last),
+            days == null ? null : days.first(),
+            days == null ? null : days.last()),
         action.isEmpty() ? null : action);
   }
 
@@ -369,12 +371,21 @@ final class FhirAuthorization {
     }
   }
 
+  private static AuthorizationFindings.Period period(JsonNode period) {
+    LocalDate first = day(period, "start");
+    LocalDate last = day(period, "end");
+    return AuthorizationFindings.Period.of(first, last);
+  }
+
   private static LocalDate day(JsonNode period, String part) {
     String text = text(period, part);
-    try {
-      return text.length() < 10 ? null : LocalDate.parse(text.substring(0, 10));
-    } catch (DateTimeParseException wrong) {
+    if (text.isEmpty()) {
       return null;
+    }
+    try {
+      return LocalDate.parse(text.substring(0, Math.min(10, text.length())));
+    } catch (DateTimeParseException wrong) {
+      return LocalDate.MIN;
     }
   }
 

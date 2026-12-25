@@ -97,7 +97,8 @@ public record PriorAuth(
       String reasonCode,
       Trouble trouble,
       boolean texts,
-      List<Granted> lines) {
+      List<Granted> lines,
+      Days valid) {
 
     public Answer {
       lines = List.copyOf(lines);
@@ -114,22 +115,39 @@ public record PriorAuth(
     }
     Map<String, Granted> given =
         said.lines().stream().collect(Collectors.toMap(Granted::code, one -> one));
+    Set<String> asked = lines.stream().map(line -> line.asked().code()).collect(Collectors.toSet());
+    if (!asked.containsAll(given.keySet())) {
+      return unclear(said);
+    }
     List<Granted> all = lines.stream().map(line -> granted(line.asked(), said, given)).toList();
     if (said.state() == State.DENIED) {
       return with(State.DENIED, said, all);
     }
     if (all.stream().allMatch(one -> one.units() == 0)) {
-      return new Answer(
-          State.FAILED, null, said.reasonCode(), Trouble.UNCLEAR, said.texts(), List.of());
+      return unclear(said);
     }
-    boolean isWhole =
+    boolean hasAllUnits =
         IntStream.range(0, all.size())
             .allMatch(at -> all.get(at).units() >= lines.get(at).asked().units());
-    return with(isWhole ? said.state() : State.PARTIAL, said, all);
+    boolean hasAllDays =
+        IntStream.range(0, all.size())
+            .allMatch(at -> isWithin(lines.get(at).asked().days(), all.get(at).valid()));
+    boolean isWhole = hasAllUnits && (said.state() == State.APPROVED || hasAllDays);
+    return with(isWhole ? State.APPROVED : State.PARTIAL, said, all);
+  }
+
+  private static boolean isWithin(Days asked, Days given) {
+    return given != null && given.contains(asked.first()) && given.contains(asked.last());
+  }
+
+  private static Answer unclear(Answer said) {
+    return new Answer(
+        State.FAILED, null, said.reasonCode(), Trouble.UNCLEAR, said.texts(), List.of(), null);
   }
 
   private static Answer with(State state, Answer said, List<Granted> lines) {
-    return new Answer(state, said.number(), said.reasonCode(), said.trouble(), said.texts(), lines);
+    return new Answer(
+        state, said.number(), said.reasonCode(), said.trouble(), said.texts(), lines, null);
   }
 
   private static Granted granted(Asked asked, Answer said, Map<String, Granted> given) {
@@ -139,8 +157,9 @@ public record PriorAuth(
     if (!isGiven || units == 0) {
       return new Granted(asked.code(), 0, null);
     }
+    Days ofTheAnswer = said.valid() == null ? asked.days() : said.valid();
     return new Granted(
-        asked.code(), units, known == null || known.valid() == null ? asked.days() : known.valid());
+        asked.code(), units, known == null || known.valid() == null ? ofTheAnswer : known.valid());
   }
 
   public boolean isLate(Instant now) {

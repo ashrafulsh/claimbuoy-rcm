@@ -28,6 +28,7 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -191,13 +192,19 @@ public class Authorizations {
         transaction.execute(status -> files.chunk(inquiry.request(), 0)).orElseThrow();
     byte[] answer =
         route == Route.FHIR
-            ? exchange.askFhir(line, round == 0 ? SUBMIT : INQUIRE, question)
+            ? exchange.askFhir(line, wasAnswered(inquiry) ? INQUIRE : SUBMIT, question)
             : exchange.ask(line, question);
     Read read =
         route == Route.FHIR
             ? fhir(inquiry.trace(), round, question, answer)
             : x12(partner, inquiry.trace(), answer);
     transaction.executeWithoutResult(status -> keep(inquiry, partner, answer, read));
+  }
+
+  private boolean wasAnswered(Inquiry inquiry) {
+    return transaction
+        .execute(status -> store.lastAnswered(Kind.AUTHORIZATION, inquiry.subject()))
+        .isPresent();
   }
 
   private void keep(Inquiry inquiry, Partner partner, byte[] answer, Read read) {
@@ -234,8 +241,7 @@ public class Authorizations {
           Inquiries.nameOf(SET, reading),
           trouble.isPresent()
               ? AuthorizationFindings.failed(Trouble.UNCLEAR)
-              : AuthorizationReading.toOurQuestion(
-                  AuthorizationReading.accepted(new ByteArrayInputStream(answer)), trace));
+              : AuthorizationReading.toOurQuestion(new ByteArrayInputStream(answer), trace));
     } catch (IOException impossible) {
       throw new UncheckedIOException(impossible);
     }
@@ -246,7 +252,23 @@ public class Authorizations {
         reading.interchanges().stream()
             .flatMap(one -> one.sets().stream())
             .anyMatch(set -> set.type().equals(SET) && set.accepted());
-    return has ? AuthorizationReading.accepted(content(file)) : List.of();
+    if (!has) {
+      return List.of();
+    }
+    Set<String> known =
+        AuthorizationReading.known(content(file), traces -> amongOurs(file.partnerId(), traces));
+    return known.isEmpty()
+        ? List.of()
+        : AuthorizationReading.accepted(
+            content(file), answer -> !Collections.disjoint(known, answer.traces()));
+  }
+
+  private Set<String> amongOurs(UUID partner, Set<String> traces) {
+    return transaction
+        .execute(status -> store.lastOfTraces(Kind.AUTHORIZATION, partner, traces))
+        .stream()
+        .map(Inquiry::trace)
+        .collect(Collectors.toUnmodifiableSet());
   }
 
   void pushed(RawFile file, List<AuthorizationAnswer> answers) {
@@ -289,9 +311,7 @@ public class Authorizations {
           ? AuthorizationFindings.of(
                   FhirAuthorization.read(content.readAllBytes(), question, inquiry.trace()))
               .texts()
-          : AuthorizationReading.toOurQuestion(
-                  AuthorizationReading.accepted(content), inquiry.trace())
-              .texts();
+          : AuthorizationReading.texts(content, inquiry.trace());
     } catch (IOException impossible) {
       throw new UncheckedIOException(impossible);
     }

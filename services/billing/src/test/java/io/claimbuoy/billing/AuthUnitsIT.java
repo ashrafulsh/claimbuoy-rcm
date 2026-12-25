@@ -1,9 +1,11 @@
 package io.claimbuoy.billing;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.claimbuoy.billing.application.PriorAuths;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -57,9 +59,43 @@ class AuthUnitsIT {
     UUID request = clinic.approved(1);
     reserve(request, 1);
 
+    assertThat(clinic.row(request)).isEqualTo("USED_UP ZZA1 1 1");
     assertThat(giveBack(request, 1)).isTrue();
 
+    assertThat(clinic.row(request)).isEqualTo("APPROVED ZZA1 1 0");
     assertThat(reserve(request, 1)).isTrue();
+  }
+
+  @Test
+  void theLastUnitsOfTwoCodesTakenAtOnceUseItUp() {
+    UUID request = clinic.approved(1);
+    clinic.change(
+        "insert into prior_auth_line (prior_auth_id, tenant_id, practice_id, code, requested_units,"
+            + " wanted, approved_units, valid) select prior_auth_id, tenant_id, practice_id, 'ZZ302',"
+            + " 1, wanted, 1, valid from prior_auth_line where prior_auth_id = '"
+            + request
+            + "'");
+    AtomicInteger place = new AtomicInteger();
+
+    var won =
+        Api.together(
+            2,
+            () ->
+                clinic.office.inside(
+                    () ->
+                        authorizations.reserve(
+                            request, "ZZ30" + place.incrementAndGet(), 1, clinic.today)));
+
+    assertThat(won).containsExactly(true, true);
+    assertThat(clinic.row(request)).isEqualTo("USED_UP ZZA1 1 1");
+  }
+
+  @Test
+  void lessThanOneUnitIsNotTaken() {
+    UUID request = clinic.approved(1);
+
+    assertThatThrownBy(() -> reserve(request, -1)).isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> giveBack(request, 0)).isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test

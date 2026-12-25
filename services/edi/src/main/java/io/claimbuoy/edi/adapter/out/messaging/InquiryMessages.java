@@ -38,7 +38,9 @@ class InquiryMessages implements InquiryEvents, AuthorizationEvents {
       String number,
       String reasonCode,
       boolean texts,
-      List<Line> lines) {}
+      List<Line> lines,
+      LocalDate firstDay,
+      LocalDate lastDay) {}
 
   private static final String TOPIC = "cb.edi.answer.v1";
 
@@ -97,6 +99,8 @@ class InquiryMessages implements InquiryEvents, AuthorizationEvents {
         !said.texts().isEmpty(),
         said.lines().stream()
             .map(line -> new Line(line.code(), line.units(), line.first(), line.last()))
-            .toList());
+            .toList(),
+        said.whole() == null ? null : said.whole().first(),
+        said.whole() == null ? null : said.whole().last());
   }
 }

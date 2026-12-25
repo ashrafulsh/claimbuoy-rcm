@@ -327,7 +327,8 @@ class RoundTripsIT {
                             null,
                             null,
                             false,
-                            List.of(new PriorAuth.Granted("ZZ301", 0, null)))));
+                            List.of(new PriorAuth.Granted("ZZ301", 0, null)),
+                            null)));
     assertThat(answers).hasSize(rows);
     return trips.during(
         () ->

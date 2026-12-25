@@ -71,33 +71,70 @@ class AuthAnswerTest {
   }
 
   @Test
-  void aCodeThatWasNotAskedIsLeftOut() {
-    assertThat(settled(State.APPROVED, new Granted("ZZ999", 9, GIVEN)))
-        .isEqualTo(settled(State.APPROVED));
+  void aCodeThatWasNotAskedMakesTheAnswerUnclear() {
+    Answer other =
+        settled(State.APPROVED, new Granted("ZZ301", 2, GIVEN), new Granted("ZZ999", 9, GIVEN));
+
+    assertThat(other.state()).isEqualTo(State.FAILED);
+    assertThat(other.trouble()).isEqualTo(Trouble.UNCLEAR);
+    assertThat(other.number()).isNull();
   }
 
-  private static Answer settled(State state, Granted... lines) {
-    return new PriorAuth(
-            UUID.randomUUID(),
-            UUID.randomUUID(),
-            UUID.randomUUID(),
-            UUID.randomUUID(),
-            UUID.randomUUID(),
-            Urgency.STANDARD,
-            Route.X12_278,
-            State.SENT,
-            "ZZTRACE0000000000001",
-            0,
-            Instant.EPOCH,
-            Instant.EPOCH,
-            null,
-            null,
+  @Test
+  void theDaysOfTheWholeAnswerHoldForALineWithoutItsOwn() {
+    Answer said =
+        new Answer(
+            State.APPROVED,
+            "ZZA1",
             null,
             null,
             false,
-            List.of(line("ZZ301", 2), line("ZZ302", 1)),
-            1)
-        .settled(answer(state, lines));
+            List.of(new Granted("ZZ301", 2, WANTED)),
+            GIVEN);
+
+    assertThat(auth().settled(said))
+        .isEqualTo(
+            answer(
+                State.APPROVED, new Granted("ZZ301", 2, WANTED), new Granted("ZZ302", 1, GIVEN)));
+  }
+
+  @Test
+  void aPartThatHoldsEverythingIsWhole() {
+    assertThat(
+            settled(State.PARTIAL, new Granted("ZZ301", 2, null), new Granted("ZZ302", 1, WANTED))
+                .state())
+        .isEqualTo(State.APPROVED);
+    assertThat(
+            settled(State.PARTIAL, new Granted("ZZ301", 2, GIVEN), new Granted("ZZ302", 1, null))
+                .state())
+        .isEqualTo(State.PARTIAL);
+  }
+
+  private static Answer settled(State state, Granted... lines) {
+    return auth().settled(answer(state, lines));
+  }
+
+  private static PriorAuth auth() {
+    return new PriorAuth(
+        UUID.randomUUID(),
+        UUID.randomUUID(),
+        UUID.randomUUID(),
+        UUID.randomUUID(),
+        UUID.randomUUID(),
+        Urgency.STANDARD,
+        Route.X12_278,
+        State.SENT,
+        "ZZTRACE0000000000001",
+        0,
+        Instant.EPOCH,
+        Instant.EPOCH,
+        null,
+        null,
+        null,
+        null,
+        false,
+        List.of(line("ZZ301", 2), line("ZZ302", 1)),
+        1);
   }
 
   private static Line line(String code, int units) {
@@ -105,6 +142,6 @@ class AuthAnswerTest {
   }
 
   private static Answer answer(State state, Granted... lines) {
-    return new Answer(state, "ZZA1", null, null, false, List.of(lines));
+    return new Answer(state, "ZZA1", null, null, false, List.of(lines), null);
   }
 }

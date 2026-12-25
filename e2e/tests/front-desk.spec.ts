@@ -84,16 +84,16 @@ test('a new member id ends the old coverage the day before', async ({ page }) =>
   await expect(coverages.getByRole('row', { name: /Jun 30, 2026/ })).toContainText('ended')
 })
 
-for (const { payer, route } of [
-  { payer: 'Quibble Health HMO', route: 'X12 278 message' },
-  { payer: 'Zorblatt Mutual', route: 'Online interface (FHIR)' },
+for (const { payer, route, firstName, born } of [
+  { payer: 'Quibble Health HMO', route: 'X12 278 message', firstName: 'Hollis', born: '1968-08-21' },
+  { payer: 'Zorblatt Mutual', route: 'Online interface (FHIR)', firstName: 'Greta', born: '1971-02-09' },
 ]) {
   test(`asks authorization and sees it approved by ${route}`, async ({ page }) => {
     test.setTimeout(60_000)
     await page.goto('/patients/new')
-    await page.getByLabel('First name', { exact: true }).fill(payer.startsWith('Q') ? 'Hollis' : 'Greta')
+    await page.getByLabel('First name', { exact: true }).fill(firstName)
     await page.getByLabel('Last name', { exact: true }).fill(lastName)
-    await page.getByLabel('Birth date', { exact: true }).fill('1968-08-21')
+    await page.getByLabel('Birth date', { exact: true }).fill(born)
     await pick(page, 'Sex as a claim says it', 'Unknown')
     await fillCoverage(page, 'Coverage 1', payer, `ZZM${own.slice(-7, -2)}01`)
     await page.getByRole('button', { name: 'Register patient' }).click()

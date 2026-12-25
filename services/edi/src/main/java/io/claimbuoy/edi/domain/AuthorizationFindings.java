@@ -17,7 +17,8 @@ public record AuthorizationFindings(
     String number,
     String reasonCode,
     List<String> texts,
-    List<Line> lines) {
+    List<Line> lines,
+    Period whole) {
 
   public enum State {
     APPROVED,
@@ -40,8 +41,21 @@ public record AuthorizationFindings(
     boolean isRight() {
       return CODE.matcher(code).matches()
           && (units == null || units >= 0 && units <= MOST_UNITS)
-          && (first == null) == (last == null)
-          && (first == null || !last.isBefore(first));
+          && (first == null && last == null || new Period(first, last).isRight());
+    }
+  }
+
+  public record Period(LocalDate first, LocalDate last) {
+    public static Period of(LocalDate first, LocalDate last) {
+      return first == null && last == null ? null : new Period(first, last);
+    }
+
+    boolean isRight() {
+      return first != null
+          && last != null
+          && first.getYear() >= FIRST_YEAR
+          && last.getYear() <= LAST_YEAR
+          && !last.isBefore(first);
     }
   }
 
@@ -53,7 +67,8 @@ public record AuthorizationFindings(
       List<String> reasons,
       List<Service> services,
       List<String> refusals,
-      List<String> texts) {
+      List<String> texts,
+      Period whole) {
     public Said {
       numbers = List.copyOf(numbers);
       reasons = List.copyOf(reasons);
@@ -63,7 +78,7 @@ public record AuthorizationFindings(
     }
 
     public static Said nothing() {
-      return new Said(null, List.of(), List.of(), List.of(), List.of(), List.of());
+      return new Said(null, List.of(), List.of(), List.of(), List.of(), List.of(), null);
     }
 
     @Override
@@ -78,6 +93,8 @@ public record AuthorizationFindings(
   private static final Set<String> IN_PART = Set.of("A2", "A6");
   private static final String NOT_GIVEN = "A3";
   private static final int MOST_UNITS = 99_999;
+  private static final int FIRST_YEAR = 1990;
+  private static final int LAST_YEAR = 2199;
   private static final int MOST_LINES = 20;
   private static final int MOST_TEXTS = 50;
   private static final Pattern CODE = Pattern.compile("[A-Z0-9.-]{1,20}");
@@ -90,7 +107,7 @@ public record AuthorizationFindings(
   }
 
   public static AuthorizationFindings failed(Trouble trouble) {
-    return new AuthorizationFindings(State.FAILED, trouble, null, null, List.of(), List.of());
+    return new AuthorizationFindings(State.FAILED, trouble, null, null, List.of(), List.of(), null);
   }
 
   public static AuthorizationFindings of(Said said) {
@@ -134,12 +151,14 @@ public record AuthorizationFindings(
         numbers.getFirst(),
         reason(said.reasons()),
         texts,
-        said.services().stream().map(AuthorizationFindings::given).toList());
+        said.services().stream().map(AuthorizationFindings::given).toList(),
+        said.whole());
   }
 
   private static boolean isRight(Said said, Set<String> actions) {
     Set<String> codes = new HashSet<>();
     return !NOT_GIVEN.equals(said.action())
+        && (said.whole() == null || said.whole().isRight())
         && actions.stream()
             .allMatch(one -> one.equals(IN_FULL) || one.equals(NOT_GIVEN) || IN_PART.contains(one))
         && said.services().size() <= MOST_LINES
@@ -167,7 +186,7 @@ public record AuthorizationFindings(
 
   private static AuthorizationFindings without(
       State state, Trouble trouble, List<String> reasons, List<String> texts) {
-    return new AuthorizationFindings(state, trouble, null, reason(reasons), texts, List.of());
+    return new AuthorizationFindings(state, trouble, null, reason(reasons), texts, List.of(), null);
   }
 
   private static String reason(List<String> reasons) {

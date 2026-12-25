@@ -470,6 +470,7 @@ class JdbcPriorAuthStore implements PriorAuthStore {
 
   @Override
   public boolean reserve(UUID id, String code, int units, LocalDate on) {
+    hold(id);
     int taken =
         database
             .sql(
@@ -505,7 +506,9 @@ class JdbcPriorAuthStore implements PriorAuthStore {
 
   @Override
   public boolean giveBack(UUID id, String code, int units) {
-    return database
+    hold(id);
+    int given =
+        database
             .sql(
                 """
                 update prior_auth_line set used_units = used_units - :units
@@ -514,8 +517,33 @@ class JdbcPriorAuthStore implements PriorAuthStore {
             .param("id", id)
             .param("code", code)
             .param("units", units)
-            .update()
-        == 1;
+            .update();
+    if (given == 0) {
+      return false;
+    }
+    database
+        .sql(
+            """
+            update prior_auth known
+               set version = version + 1,
+                   state = case when exists (
+                     select 1 from prior_auth_line line
+                      where line.prior_auth_id = known.id
+                        and coalesce(approved_units, 0) < requested_units)
+                     then 'PARTIAL' else 'APPROVED' end
+             where id = :id and state = 'USED_UP'
+            """)
+        .param("id", id)
+        .update();
+    return true;
+  }
+
+  private void hold(UUID id) {
+    database
+        .sql("select id from prior_auth where id = :id for update")
+        .param("id", id)
+        .query(UUID.class)
+        .optional();
   }
 
   private static Entered entered(ResultSet row, int number) throws SQLException {

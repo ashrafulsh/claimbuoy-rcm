@@ -110,18 +110,26 @@ class AuthorizationFindingsTest {
                 said("A1", List.of("ZZA1"), new Service(new Line("ZZ301", 1, LAST, FIRST), null))))
         .isTrue();
     assertThat(unclear(said("A1", List.of("ZZA1"), new Service(line("", 1), null)))).isTrue();
+    assertThat(
+            unclear(
+                said(
+                    "A1",
+                    List.of("ZZA1"),
+                    new Service(new Line("ZZ301", 1, LocalDate.of(0, 1, 1), LAST), null))))
+        .isTrue();
   }
 
   @Test
   void aRefusalKeepsItsReasonAndText() {
     AuthorizationFindings found =
         AuthorizationFindings.of(
-            new Said("A1", List.of("ZZA1"), List.of(), List.of(), List.of("72"), List.of("ZZ")));
+            new Said(
+                "A1", List.of("ZZA1"), List.of(), List.of(), List.of("72"), List.of("ZZ"), null));
 
     assertThat(found)
         .isEqualTo(
             new AuthorizationFindings(
-                State.FAILED, Trouble.REFUSED, null, "72", List.of("ZZ"), List.of()));
+                State.FAILED, Trouble.REFUSED, null, "72", List.of("ZZ"), List.of(), null));
   }
 
   @Test
@@ -134,7 +142,8 @@ class AuthorizationFindingsTest {
                         List.of("", "CALL MR DEMO", "0V"),
                         List.of(),
                         List.of(),
-                        List.of()))
+                        List.of(),
+                        null))
                 .reasonCode())
         .isEqualTo("0V");
   }
@@ -158,6 +167,6 @@ class AuthorizationFindingsTest {
   }
 
   private static Said said(String action, List<String> numbers, Service... services) {
-    return new Said(action, numbers, List.of(), List.of(services), List.of(), List.of());
+    return new Said(action, numbers, List.of(), List.of(services), List.of(), List.of(), null);
   }
 }

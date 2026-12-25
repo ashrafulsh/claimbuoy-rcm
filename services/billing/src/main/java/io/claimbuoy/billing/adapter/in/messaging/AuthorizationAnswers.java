@@ -9,7 +9,8 @@ import io.claimbuoy.billing.domain.PriorAuth.Trouble;
 import io.claimbuoy.platform.messaging.Event;
 import io.claimbuoy.platform.messaging.EventReader;
 import java.time.LocalDate;
-import java.util.LinkedHashMap;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -33,11 +34,19 @@ class AuthorizationAnswers implements EventReader {
       String reasonCode,
       Trouble trouble,
       boolean texts,
-      List<Line> lines) {
+      List<Line> lines,
+      LocalDate firstDay,
+      LocalDate lastDay) {
 
     Answer answer() {
       return new Answer(
-          state, number, reasonCode, trouble, texts, lines.stream().map(Line::granted).toList());
+          state,
+          number,
+          reasonCode,
+          trouble,
+          texts,
+          lines.stream().map(Line::granted).toList(),
+          firstDay == null ? null : new Days(firstDay, lastDay));
     }
   }
 
@@ -59,18 +68,21 @@ class AuthorizationAnswers implements EventReader {
 
   @Override
   public void apply(List<Event> events) {
-    Map<UUID, Answer> answers = new LinkedHashMap<>();
+    List<Map<UUID, Answer>> turns = new ArrayList<>();
     events.stream()
         .filter(event -> event.eventType().equals("AuthorizationAnswered"))
         .map(event -> event.payload(Said.class))
         .forEach(
             said ->
-                answers.merge(
-                    said.authorizationId(),
-                    said.answer(),
-                    (first, later) -> first.state().canBecome(later.state()) ? later : first));
-    if (!answers.isEmpty()) {
-      authorizations.answered(answers);
-    }
+                turns.stream()
+                    .filter(turn -> !turn.containsKey(said.authorizationId()))
+                    .findFirst()
+                    .orElseGet(
+                        () -> {
+                          turns.add(new HashMap<>());
+                          return turns.getLast();
+                        })
+                    .put(said.authorizationId(), said.answer()));
+    turns.forEach(authorizations::answered);
   }
 }

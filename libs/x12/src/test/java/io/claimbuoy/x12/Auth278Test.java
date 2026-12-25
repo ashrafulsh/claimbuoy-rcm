@@ -14,6 +14,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -103,7 +105,9 @@ class Auth278Test {
                 new Decision(action, text(number), text(reason)),
                 List.of(),
                 List.of("ZZ CALL THE PLAN"),
-                List.of()));
+                List.of(),
+                null,
+                null));
   }
 
   @Test
@@ -171,6 +175,98 @@ class Auth278Test {
 
     assertThat(answer.traces()).containsExactly(TRACE);
     assertThat(answer.refusals()).containsExactly("75");
+  }
+
+  @Test
+  void whatIsSaidAboutOneMemberIsNotToldToTheNext() {
+    List<AuthorizationAnswer> answers =
+        Samples.only(
+            Samples.read(
+                Interchange.authorizationAnswer()
+                    .with(
+                        "BHT*0007*11*" + TRACE + "*20261225*0930*18",
+                        "HL*1**20*1",
+                        "NM1*X3*2*QUIBBLE*****PI*ZZPAY03",
+                        "HL*2*1*21*1",
+                        "NM1*1P*2*ZZ DEMO GROUP*****XX*9000000015",
+                        "HL*3*2*22*0",
+                        "AAA*N**75*C",
+                        "HCR*A3**0F",
+                        "MSG*ZZ ONLY FOR THE FIRST",
+                        "HL*4*2*22*1",
+                        "HL*5*4*EV*0",
+                        "TRN*2*" + TRACE + "*9000000015")
+                    .text()),
+            AuthorizationAnswer.class);
+
+    assertThat(answers).hasSize(2);
+    assertThat(answers.getFirst().traces()).isEmpty();
+    assertThat(answers.getFirst().refusals()).containsExactly("75");
+    assertThat(answers.getLast().traces()).containsExactly(TRACE);
+    assertThat(answers.getLast().refusals()).isEmpty();
+    assertThat(answers.getLast().messages()).isEmpty();
+    assertThat(answers.getLast().decision()).isNull();
+  }
+
+  @Test
+  void aRefusalOfThePracticeIsToldToEachOfItsMembers() {
+    String[] all = UP_TO_THE_EVENT.clone();
+    all[4] = "NM1*1P*2*ZZ DEMO GROUP*****XX*9000000015~AAA*N**43*C";
+    String text =
+        Interchange.authorizationAnswer()
+            .with(all)
+            .text()
+            .replaceFirst("SE\\*12\\*", "HL*5*2*22*1~HL*6*5*EV*0~TRN*2*ZZOTHER*9000000015~SE*16*");
+
+    assertThat(Samples.only(Samples.read(text), AuthorizationAnswer.class))
+        .extracting(AuthorizationAnswer::refusals)
+        .containsExactly(List.of("43"), List.of("43"));
+  }
+
+  @Test
+  void theDaysOfTheWholeRequestAreKept() {
+    AuthorizationAnswer whole =
+        only(answer("HCR*A1*ZZAUTH77", "DTP*AAH*D8*20270104", "DTP*007*RD8*20270104-20270131"));
+    AuthorizationAnswer inTwo =
+        only(answer("HCR*A1*ZZAUTH77", "DTP*007*D8*20270104", "DTP*036*D8*20270131"));
+
+    assertThat(whole.from()).isEqualTo(FIRST);
+    assertThat(whole.to()).isEqualTo(LocalDate.of(2027, 1, 31));
+    assertThat(inTwo.from()).isEqualTo(FIRST);
+    assertThat(inTwo.to()).isEqualTo(LocalDate.of(2027, 1, 31));
+    assertThat(only(answer("HCR*A1*ZZAUTH77")).from()).isNull();
+  }
+
+  @Test
+  void theDaysThatAreCertifiedWinOverTheDaysOfTheService() {
+    AuthorizationAnswer answer =
+        only(
+            answer(
+                "HCR*A1*ZZAUTH77",
+                "HL*5*4*SS*0",
+                "DTP*472*RD8*20270104-20270331",
+                "DTP*036*D8*20270131",
+                "SV1*HC:ZZ301**UN*1"));
+
+    assertThat(answer.services().getFirst().from()).isEqualTo(FIRST);
+    assertThat(answer.services().getFirst().to()).isEqualTo(LocalDate.of(2027, 1, 31));
+    assertThat(answer.to()).isNull();
+  }
+
+  @Test
+  void anAnswerHoldsAHundredServicesAndTextsAtMost() {
+    String[] rest =
+        Stream.concat(
+                Stream.of("HCR*A1*ZZAUTH77"),
+                IntStream.range(0, 300)
+                    .mapToObj(at -> "HL*%d*4*SS*0~SV1*HC:ZZ%d**UN*1~MSG*ZZ".formatted(at + 5, at)))
+            .toArray(String[]::new);
+    String text = String.join("~", rest);
+
+    AuthorizationAnswer answer = only(answer(text.split("~")));
+
+    assertThat(answer.services()).hasSize(100);
+    assertThat(answer.messages()).hasSize(100);
   }
 
   @Test

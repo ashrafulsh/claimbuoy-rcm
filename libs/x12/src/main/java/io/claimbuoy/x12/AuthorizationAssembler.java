@@ -7,15 +7,26 @@ import io.claimbuoy.x12.X12Event.ServiceAnswer;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.NavigableMap;
+import java.util.TreeMap;
 
 final class AuthorizationAssembler implements Assembler {
   private static final String EVENT = "EV";
   private static final String SERVICE = "SS";
+  private static final String SERVICED = "472";
+  private static final String CERTIFIED_FROM = "007";
+  private static final String CERTIFIED_TO = "036";
+  private static final int MOST = 100;
+
+  private static final class Period {
+    private LocalDate from;
+    private LocalDate to;
+  }
 
   private final X12Handler handler;
   private final List<String> traces = new ArrayList<>();
-  private final List<String> refusals = new ArrayList<>();
-  private final List<String> messages = new ArrayList<>();
+  private final NavigableMap<String, List<String>> refusals = new TreeMap<>();
+  private final NavigableMap<String, List<String>> messages = new TreeMap<>();
   private final List<ServiceAnswer> services = new ArrayList<>();
   private boolean asks;
   private String level = "";
@@ -31,8 +42,10 @@ final class AuthorizationAssembler implements Assembler {
   private Decision decision;
   private Segment service;
   private Decision ofTheService;
-  private LocalDate from;
-  private LocalDate to;
+  private Period days = new Period();
+  private Period certified = new Period();
+  private Period wholeCertified = new Period();
+  private boolean isUntold;
 
   AuthorizationAssembler(X12Handler handler) {
     this.handler = handler;
@@ -44,7 +57,10 @@ final class AuthorizationAssembler implements Assembler {
       case "BHT" -> asks = segment.is(2, "13");
       case "HL" -> level(segment);
       case "TRN" -> trace(segment);
-      case "AAA" -> refusals.add(segment.text(3));
+      case "AAA" -> {
+        keep(refusals, segment.text(3));
+        isUntold = true;
+      }
       case "UM" -> urgent = segment.is(6, "U");
       case "HCR" -> {
         Decision said = new Decision(segment.text(1), segment.text(2), segment.text(3));
@@ -56,7 +72,7 @@ final class AuthorizationAssembler implements Assembler {
       }
       case "DTP" -> days(segment);
       case "SV1" -> service = segment;
-      case "MSG" -> messages.add(segment.text(1));
+      case "MSG" -> keep(messages, segment.text(1));
       case "NM1" -> name(segment);
       case "DMG" -> {
         if (patient == null) {
@@ -72,20 +88,35 @@ final class AuthorizationAssembler implements Assembler {
   @Override
   public void end() {
     endService();
-    if (event != null || !refusals.isEmpty()) {
-      flush();
+    close();
+  }
+
+  private void keep(NavigableMap<String, List<String>> kept, String text) {
+    List<String> ofTheLevel = kept.computeIfAbsent(level, ignored -> new ArrayList<>());
+    if (ofTheLevel.size() < MOST) {
+      ofTheLevel.add(text);
     }
+  }
+
+  private static List<String> all(NavigableMap<String, List<String>> kept) {
+    return kept.values().stream().flatMap(List::stream).limit(MOST).toList();
   }
 
   private void level(Segment segment) {
     endService();
+    String before = level;
     level = segment.text(3);
     if (level.equals(SERVICE)) {
       return;
     }
-    if (event != null) {
-      flush();
+    if (level.compareTo(before) <= 0) {
+      close();
     }
+    refusals.tailMap(level, true).clear();
+    messages.tailMap(level, true).clear();
+    decision = null;
+    urgent = false;
+    wholeCertified = new Period();
     event = level.equals(EVENT) ? segment : null;
     if (level.equals("22")) {
       subscriber = null;
@@ -107,9 +138,21 @@ final class AuthorizationAssembler implements Assembler {
     if (segment.is(2, "RD8") != segment.text(3).contains("-")) {
       throw segment.wrong(3);
     }
-    if (level.equals(SERVICE) && segment.is(1, "472")) {
-      from = segment.from(3);
-      to = segment.to(3);
+    boolean isRange = segment.is(2, "RD8");
+    Period ofTheLevel = level.equals(SERVICE) ? certified : wholeCertified;
+    switch (segment.text(1)) {
+      case SERVICED -> {
+        if (level.equals(SERVICE)) {
+          days.from = segment.from(3);
+          days.to = segment.to(3);
+        }
+      }
+      case CERTIFIED_FROM -> {
+        ofTheLevel.from = segment.from(3);
+        ofTheLevel.to = isRange ? segment.to(3) : ofTheLevel.to;
+      }
+      case CERTIFIED_TO -> ofTheLevel.to = segment.to(3);
+      default -> {}
     }
   }
 
@@ -125,34 +168,47 @@ final class AuthorizationAssembler implements Assembler {
   }
 
   private void endService() {
-    if (level.equals(SERVICE)) {
+    if (level.equals(SERVICE) && services.size() == MOST && asks) {
+      throw event.wrong(1);
+    }
+    if (level.equals(SERVICE) && services.size() < MOST) {
       services.add(
           new ServiceAnswer(
               service == null ? "" : service.text(1, 2),
               service == null || service.text(4).isEmpty() ? null : service.number(4),
-              from,
-              to,
+              certified.from == null ? days.from : certified.from,
+              certified.to == null ? days.to : certified.to,
               ofTheService));
     }
     service = null;
     ofTheService = null;
-    from = null;
-    to = null;
+    days = new Period();
+    certified = new Period();
+  }
+
+  private void close() {
+    if (event != null || isUntold) {
+      flush();
+    }
   }
 
   private void flush() {
     handler.on(
         asks && event != null
             ? asked()
-            : new AuthorizationAnswer(traces, decision, refusals, messages, services));
+            : new AuthorizationAnswer(
+                traces,
+                decision,
+                all(refusals),
+                all(messages),
+                services,
+                wholeCertified.from,
+                wholeCertified.to));
     traces.clear();
-    refusals.clear();
-    messages.clear();
     services.clear();
-    decision = null;
     performer = null;
-    urgent = false;
     event = null;
+    isUntold = false;
   }
 
   private AuthorizationAsked asked() {

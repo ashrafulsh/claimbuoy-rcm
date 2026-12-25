@@ -9,6 +9,7 @@ import ca.uhn.fhir.validation.FhirValidator;
 import ca.uhn.fhir.validation.ResultSeverityEnum;
 import io.claimbuoy.edi.domain.AuthorizationFindings;
 import io.claimbuoy.edi.domain.AuthorizationFindings.Line;
+import io.claimbuoy.edi.domain.AuthorizationFindings.Period;
 import io.claimbuoy.edi.domain.AuthorizationFindings.State;
 import io.claimbuoy.edi.domain.AuthorizationFindings.Trouble;
 import io.claimbuoy.x12.AuthorizationRequest;
@@ -125,6 +126,55 @@ class FhirBundleTest {
   }
 
   @Test
+  void theDaysOfTheWholeAnswerAreKept() {
+    String whole = "\"outcome\":\"complete\",\"preAuthRef\":\"ZZA1\",\"preAuthPeriod\":{%s}";
+
+    assertThat(
+            read(response(
+                    whole.formatted("\"start\":\"2027-01-04\",\"end\":\"2027-03-31T10:00:00Z\"")))
+                .whole())
+        .isEqualTo(new Period(FIRST, LAST));
+    assertThat(read(response(whole.formatted("\"id\":\"a\""))).whole()).isNull();
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "\"start\":\"2027-01-04\"",
+        "\"start\":\"2027-01-04\",\"end\":\"2027-03\"",
+        "\"start\":\"soon\",\"end\":\"2027-03-31\"",
+        "\"start\":\"0001-01-01\",\"end\":\"2027-03-31\"",
+        "\"start\":\"2027-01-04\",\"end\":\"9999-12-31\"",
+        "\"start\":\"soon\",\"end\":\"later\""
+      })
+  void daysThatCannotBeReadAreUnclear(String days) {
+    String whole = "\"outcome\":\"complete\",\"preAuthRef\":\"ZZA1\",\"preAuthPeriod\":{%s}";
+    String item =
+        item(1, "A1", "ZZA1", 1, "2027-01-04", "2027-03-31")
+            .replace("\"start\":\"2027-01-04\",\"end\":\"2027-03-31\"", days);
+
+    assertThat(read(response(whole.formatted(days))).trouble()).isEqualTo(Trouble.UNCLEAR);
+    assertThat(read(response("\"outcome\":\"complete\",\"item\":[" + item + "]")).trouble())
+        .isEqualTo(Trouble.UNCLEAR);
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "\"status\":\"cancelled\",\"outcome\":\"complete\"",
+        "\"status\":\"entered-in-error\",\"outcome\":\"complete\"",
+        "\"status\":\"active\",\"outcome\":\"error\""
+      })
+  void anAnswerThatIsNotInForceApprovesNothing(String how) {
+    String items =
+        ",\"preAuthRef\":\"ZZA1\",\"item\":[" + item(1, "A1", "ZZA1", 2, null, null) + "]";
+
+    assertThat(read(response(how + items)).trouble()).isEqualTo(Trouble.UNCLEAR);
+    assertThat(read(response(how + ",\"preAuthRef\":\"ZZA1\"")).trouble())
+        .isEqualTo(Trouble.UNCLEAR);
+  }
+
+  @Test
   void anErrorKeepsItsText() {
     AuthorizationFindings found =
         FhirBundleTest.read(
@@ -176,7 +226,9 @@ class FhirBundleTest {
   void aThousandLevelsAreNotRead() {
     String deep = "[".repeat(10_000) + "]".repeat(10_000);
 
-    assertThat(read(response("\"outcome\":\"complete\",\"x\":" + deep)).trouble())
+    assertThat(
+            read(response("\"outcome\":\"complete\",\"preAuthRef\":\"ZZA1\",\"x\":" + deep))
+                .trouble())
         .isEqualTo(Trouble.UNCLEAR);
   }
 

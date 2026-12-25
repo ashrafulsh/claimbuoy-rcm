@@ -15,6 +15,8 @@
     "number": { "type": "string", "pattern": "^[!-~]{1,50}$", "description": "The number of the authorization, with APPROVED and PARTIAL" },
     "reasonCode": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,30}$" },
     "texts": { "type": "boolean", "description": "The payer wrote a text that edi holds" },
+    "firstDay": { "type": "string", "format": "date", "description": "The first day of the whole answer. It holds for a line without days of its own" },
+    "lastDay": { "type": "string", "format": "date" },
     "lines": {
       "type": "array",
       "description": "With APPROVED a line that is not here was given as asked, with PARTIAL it was not given",

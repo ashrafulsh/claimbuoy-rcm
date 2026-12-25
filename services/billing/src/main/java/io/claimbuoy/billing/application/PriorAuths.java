@@ -170,7 +170,10 @@ public class PriorAuths {
       WantedLine line = lines.get(at);
       String pointer = "#/lines/" + at;
       faults
-          .unless(known.contains(line.code()), pointer + "/code", "Choose a code from the list.")
+          .unless(
+              line.code() != null && known.contains(line.code()),
+              pointer + "/code",
+              "Choose a code from the list.")
           .unless(
               line.code() == null || seen.add(line.code()),
               pointer + "/code",
@@ -293,8 +296,13 @@ public class PriorAuths {
             said.reasonCode(),
             null,
             false,
-            granted ? given(said) : List.of());
-    metrics.count(store.answer(Map.of(id, known.settled(answer)), now));
+            granted ? given(said) : List.of(),
+            null);
+    List<Entered> taken = store.answer(Map.of(id, known.settled(answer)), now);
+    if (taken.isEmpty()) {
+      throw changedMeanwhile();
+    }
+    metrics.count(taken);
     note(known)
         .with(AuditField.STATUS, said.state())
         .with(AuditField.NUMBER, said.number())
@@ -378,12 +386,16 @@ public class PriorAuths {
           HttpStatus.CONFLICT, "not-approved", "Only an approved authorization can be cancelled.");
     }
     if (!store.cancel(id, known.version(), clock.instant())) {
-      throw Problems.refusal(
-          HttpStatus.CONFLICT, "changed-meanwhile", "Somebody changed it. Load the page again.");
+      throw changedMeanwhile();
     }
     metrics.count(List.of(new Entered(known.route(), State.CANCELLED)));
     note(known).with(AuditField.STATUS, State.CANCELLED);
     return found(id);
+  }
+
+  private static RuntimeException changedMeanwhile() {
+    return Problems.refusal(
+        HttpStatus.CONFLICT, "changed-meanwhile", "Somebody changed it. Load the page again.");
   }
 
   @Audited(AuditAction.AUTHORIZATION_VIEWED)
@@ -439,6 +451,7 @@ public class PriorAuths {
     }
   }
 
+  @Audited(AuditAction.AUTHORIZATION_VIEWED)
   @Transactional(readOnly = true)
   public AuthNeed need(UUID coverage, String code, LocalDate on, int units) {
     new Faults()
@@ -446,6 +459,7 @@ public class PriorAuths {
         .unless(units >= 1 && units <= MOST_UNITS, "#/units", "Write a number from 1 to 999.")
         .raise();
     Coverage known = patients.coverage(coverage).orElseThrow(Problems::notFound);
+    audit.note(AuditSubject.COVERAGE, known.id(), known.practiceId()).with(AuditField.CODE, code);
     List<String> masks =
         rule(known, on).map(rule -> rule.terms().authorizations().requiredFor()).orElse(List.of());
     return AuthNeed.of(
@@ -455,13 +469,20 @@ public class PriorAuths {
   @NotAudited(because = "the service that is given has the entry")
   @Transactional
   public boolean reserve(UUID id, String code, int units, LocalDate on) {
-    return store.reserve(id, code, units, on);
+    return store.reserve(id, code, counted(units), on);
   }
 
   @NotAudited(because = "the service that is taken back has the entry")
   @Transactional
   public boolean giveBack(UUID id, String code, int units) {
-    return store.giveBack(id, code, units);
+    return store.giveBack(id, code, counted(units));
+  }
+
+  private static int counted(int units) {
+    if (units < 1) {
+      throw new IllegalArgumentException("at least one unit is taken or given back");
+    }
+    return units;
   }
 
   @Transactional(readOnly = true)

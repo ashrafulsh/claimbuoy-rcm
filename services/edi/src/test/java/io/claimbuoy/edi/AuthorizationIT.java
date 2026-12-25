@@ -100,6 +100,51 @@ class AuthorizationIT {
   }
 
   @Test
+  void aRequestThatWasNeverAnsweredIsSubmittedAgain() {
+    known(request, "FHIR");
+    office.mailbox().refuseWith = 504;
+    assertThatThrownBy(() -> ask(request, 0)).isInstanceOf(PartnerAway.class);
+    office.mailbox().refuseWith = 0;
+
+    ask(request, 1);
+
+    assertThat(office.mailbox().calls)
+        .containsOnly("POST fhir/Claim/$submit")
+        .hasSizeGreaterThan(1);
+    assertThat(events()).hasSize(1);
+  }
+
+  @Test
+  void theDaysOfTheWholeAnswerAreInTheEvent() {
+    known(request, "FHIR");
+    office.mailbox().fhir =
+        asked ->
+            fhir(
+                asked,
+                "\"outcome\":\"complete\",\"preAuthRef\":\"ZZA1\","
+                    + "\"preAuthPeriod\":{\"start\":\"2027-01-04\",\"end\":\"2027-01-31\"}");
+
+    ask(request, 0);
+
+    assertThat(events()).hasSize(1).allSatisfy(AuthorizationIT::isAsAgreedAndNamesNobody);
+    assertThat(events().getFirst()).contains("\"lastDay\": \"2027-01-31\"");
+  }
+
+  @Test
+  void aPushedFileAboutOthersChangesNothing() {
+    known(request, "X12_278");
+    office.mailbox().decided = "HCR*A4";
+    ask(request, 0);
+
+    desk.process(
+        office,
+        desk.received(
+            office, pushed(703, List.of(UUID.randomUUID(), UUID.randomUUID()), "HCR*A3")));
+
+    assertThat(events()).hasSize(1);
+  }
+
+  @Test
   void aRefusalOfThePartnerIsAnAnswer() {
     known(request, "FHIR");
     office.mailbox().fhirStatus = 400;

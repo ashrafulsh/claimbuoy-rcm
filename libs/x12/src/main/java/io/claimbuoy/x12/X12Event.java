@@ -206,7 +206,9 @@ public sealed interface X12Event
       Decision decision,
       List<String> refusals,
       List<String> messages,
-      List<ServiceAnswer> services)
+      List<ServiceAnswer> services,
+      LocalDate from,
+      LocalDate to)
       implements X12Event {
     public AuthorizationAnswer {
       traces = List.copyOf(traces);

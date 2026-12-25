@@ -35,15 +35,20 @@ const TROUBLES: Record<PriorAuthTrouble, string> = {
 
 export const shownState = ({ state, late }: PriorAuth) => (late ? 'LATE' : state)
 
+export const MOST_ROUNDS = 60
+
 export const isOpen = ({ state }: PriorAuth) => state === 'SENT' || state === 'PENDED'
 
-export function meaningOf({ state, late, sentBy, trouble }: PriorAuth) {
+export const mayAskAgain = (request: PriorAuth) => isOpen(request) && request.sentBy !== 'MANUAL' && request.rounds < MOST_ROUNDS
+
+export function meaningOf(request: PriorAuth) {
+  const { state, late, sentBy, trouble } = request
   switch (state) {
     case 'DRAFT':
       return sentBy === 'MANUAL' ? 'This payer takes no requests from here. Ask by phone or on its page, then record the answer below.' : 'The payer was not asked yet.'
     case 'SENT':
     case 'PENDED':
-      return `${state === 'SENT' ? 'The request is on its way.' : 'The payer has the request and decides later.'} We ask again every 6 hours.${late ? ' The time that this payer has is over.' : ''}`
+      return `${state === 'SENT' ? 'The request is on its way.' : 'The payer has the request and decides later.'} ${mayAskAgain(request) ? 'We ask again every 6 hours.' : 'We do not ask again by ourselves. Call the payer and record the answer below.'}${late ? ' The time that this payer has is over.' : ''}`
     case 'APPROVED':
       return 'The payer approved what was asked.'
     case 'PARTIAL':

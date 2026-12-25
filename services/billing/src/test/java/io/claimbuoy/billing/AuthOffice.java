@@ -48,7 +48,19 @@ final class AuthOffice {
     rule.put("authRequiredFor", List.of("ZZ3*"));
     rule.put("authUrgentHours", 72);
     rule.put("authStandardDays", 7);
-    assertThat(manager.post(ROOT + "payers/" + payer + "/rules", rule).status()).isEqualTo(201);
+    String address = ROOT + "payers/" + payer;
+    assertThat(
+            manager
+                .send(
+                    "POST",
+                    address + "/rules",
+                    rule,
+                    "If-Match",
+                    manager.get(address).tag(),
+                    "Idempotency-Key",
+                    UUID.randomUUID().toString())
+                .status())
+        .isEqualTo(201);
     this.provider =
         new Api(port, office.with("TENANT_ADMIN").token())
             .post(ROOT + "providers", ProvidersIT.provider(practice, "9000000015"))

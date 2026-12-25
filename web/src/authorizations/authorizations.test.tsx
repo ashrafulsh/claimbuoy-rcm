@@ -141,6 +141,41 @@ test('a sent request is read again until the answer is there', async () => {
   }
 })
 
+test('a pended request that is asked again is read until the payer answers', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  try {
+    const pended: PriorAuth = { ...REQUEST, state: 'PENDED', version: 2, sentAt: '2026-12-25T12:01:00Z' }
+    let asked = false
+    let reads = 0
+    serve({
+      ...BASE,
+      [`POST ${API}/prior-auths/a-1/send`]: () => {
+        asked = true
+        return [202, { id: 'a-1', version: 2, state: 'PENDED' }]
+      },
+      [`GET ${API}/prior-auths/a-1`]: () => detail(asked && ++reads > 1 ? APPROVED : pended, []),
+    })
+    openApp('/prior-auths/a-1')
+    ;(await screen.findByRole('button', { name: 'Ask again now' })).click()
+    await waitFor(() => {
+      expect(reads).toBe(1)
+    })
+    await vi.advanceTimersByTimeAsync(5_500)
+    expect(await screen.findByText('The payer approved what was asked.')).toBeTruthy()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('a request that was asked sixty times is not asked again', async () => {
+  serve({ ...BASE, [`GET ${API}/prior-auths/a-1`]: () => detail({ ...REQUEST, state: 'PENDED', rounds: 60 }, []) })
+  openApp('/prior-auths/a-1')
+
+  expect(await screen.findByText(/We do not ask again by ourselves. Call the payer/)).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Ask again now' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Record answer' })).toBeTruthy()
+})
+
 test('a person records less than was asked, or a denial without units', async () => {
   const calls = serve({
     ...BASE,
