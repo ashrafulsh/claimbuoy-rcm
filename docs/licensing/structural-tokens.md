@@ -80,6 +80,7 @@ All other codes in the repository, such as reasons of adjustments, claim status,
 | NM101 | `1P` | asking provider | DC-271 | 17 |
 | TRN01 | `1`, `2` | our number in a question, the same number in its answer | DC-271 | 17, 24 |
 | DTP01 | `291` | day asked about | DC-271 | 18 |
+| DTP01 | `307` | days on which the coverage is valid | DC-271 | 21 |
 | DTP02 | `RD8` | two dates with a hyphen | DC-271 | 26 |
 | EB01 | `1`, `6` | active, inactive | HETS | 37, 38 |
 | EB01 | `A`, `B`, `C` | share of the patient, amount for each visit, deductible | HETS | 42, 45 |

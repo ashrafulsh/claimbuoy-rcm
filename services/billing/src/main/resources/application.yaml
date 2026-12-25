@@ -18,6 +18,7 @@ claimbuoy:
   accounts:
     address: ${KEYCLOAK_ADDRESS:http://127.0.0.1:21426}
     secret: ${keycloak_billing_client}
+  exchange: http://${EDI_ADDRESS:127.0.0.1:21411}
   search: ${CLAIMBUOY_SEARCH:false}
   transit:
     readers:

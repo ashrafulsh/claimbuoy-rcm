@@ -6,17 +6,18 @@ interface FileStepProps {
   isFirst: boolean
   header: string
   running: string
+  limit?: string
   onLoad: (file: File) => Promise<unknown>
 }
 
-export function FileStep({ isFirst, header, running, onLoad }: FileStepProps) {
+export function FileStep({ isFirst, header, running, limit = 'up to 200 MB', onLoad }: FileStepProps) {
   const [file, setFile] = useState<File>()
   const id = useId()
   return (
     <section>
       <h2>{isFirst ? 'Load the file' : 'Load another file'}</h2>
       <div className="cb-field cb-file">
-        <label htmlFor={id}>CSV in UTF-8, up to 200 MB, with this first line:</label>
+        <label htmlFor={id}>CSV in UTF-8, {limit}, with this first line:</label>
         <code>{header}</code>
         <input
           id={id}
@@ -39,11 +40,11 @@ export function FileStep({ isFirst, header, running, onLoad }: FileStepProps) {
   )
 }
 
-export function BadRows({ rows }: { rows: BadRow[] }) {
+export function BadRows({ rows, next = 'Nothing of the file was kept. Repair the rows and load it again.' }: { rows: BadRow[]; next?: string }) {
   return (
     <section>
       <h2>{rows.length < 100 ? 'These rows are wrong' : 'The first 100 wrong rows'}</h2>
-      <p>Nothing of the file was kept. Repair the rows and load it again.</p>
+      <p>{next}</p>
       <dl className="cb-facts">
         {rows.map(({ line, detail }, row) => (
           <div key={row} className="cb-fact">

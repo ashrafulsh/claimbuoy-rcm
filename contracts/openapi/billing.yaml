@@ -968,6 +968,172 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/CoverageHead" }
         default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/coverages/{id}/eligibility-checks:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Eligibility]
+      operationId: listEligibilityChecks
+      summary: Eligibility checks of a coverage, the newest first
+      x-permission: eligibility.read
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EligibilityCheckPage" }
+        default: { $ref: "#/components/responses/Refused" }
+    post:
+      tags: [Eligibility]
+      operationId: checkEligibility
+      summary: Ask the payer whether a coverage is active
+      description: >-
+        Waits up to 20 seconds. When the payer is slower, the check stays open and is asked again from a queue. While a
+        check for the same service and day is open, a repeated call gives that check and asks nobody.
+      x-permission: eligibility.write
+      x-repeatable: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EligibilityAsk" }
+      responses:
+        "200":
+          description: What the payer said, or the answer of today
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EligibilityCheck" }
+        "202":
+          description: The payer has not answered yet
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EligibilityCheck" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/eligibility-checks/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Eligibility]
+      operationId: getEligibilityCheck
+      summary: One eligibility check
+      x-permission: eligibility.read
+      responses:
+        "200":
+          description: The check
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EligibilityCheck" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/eligibility-checks/{id}/words:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Eligibility]
+      operationId: getEligibilityWords
+      summary: The member id and the texts of the payer in the answer of a check. Every look is recorded.
+      x-permission: eligibility.read
+      responses:
+        "200":
+          description: What may name a person
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EligibilityWords" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/eligibility-checks/{id}/apply:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Eligibility]
+      operationId: applyEligibility
+      summary: Write the last day and the member id of the answer into the coverage
+      description: Refused with 412 when the coverage was changed after the question.
+      x-permission: coverage.write
+      x-repeatable: true
+      responses:
+        "200":
+          description: The changed coverage
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CoverageHead" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/planned-visits:
+    get:
+      tags: [Eligibility]
+      operationId: listPlannedVisits
+      summary: Planned visits of a day with what is known about the coverage, problems first. Every look is recorded.
+      x-permission: eligibility.read
+      parameters:
+        - name: practiceId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+        - name: date
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlannedVisitPage" }
+        default: { $ref: "#/components/responses/Refused" }
+    post:
+      tags: [Eligibility]
+      operationId: planVisit
+      summary: Plan a visit so that its coverage is checked before
+      x-permission: eligibility.write
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewPlannedVisit" }
+      responses:
+        "201":
+          description: Planned
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlannedVisitHead" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/planned-visits/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    delete:
+      tags: [Eligibility]
+      operationId: removePlannedVisit
+      summary: Remove a planned visit
+      x-permission: eligibility.write
+      responses:
+        "204":
+          description: Removed
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/planned-visits/imports:
+    post:
+      tags: [Eligibility]
+      operationId: loadPlannedVisits
+      summary: Load planned visits from a file with the columns practice, patient_number and visit_date
+      description: Up to 5,000 rows. Wrong rows are named and the others are planned.
+      x-permission: eligibility.write
+      x-repeatable: true
+      requestBody:
+        description: The file. An empty one is answered like any other wrong file.
+        content:
+          text/csv:
+            schema: { type: string, format: binary }
+      responses:
+        "200":
+          description: What was planned and what was not
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlannedVisitsLoaded" }
+        default: { $ref: "#/components/responses/Refused" }
   /api/billing/v1/roles:
     get:
       tags: [Users]
@@ -1213,6 +1379,29 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/StatementAddress" }
+        default: { $ref: "#/components/responses/Refused" }
+  /internal/v1/eligibility-checks/{id}/question:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Eligibility]
+      operationId: getEligibilityQuestion
+      summary: What the payer has to be asked for a check
+      x-callers: [edi]
+      security:
+        - serviceSignIn: []
+      parameters:
+        - name: X-CB-Tenant
+          in: header
+          required: true
+          description: Tenant of the caller's own work
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: The question
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EligibilityQuestion" }
         default: { $ref: "#/components/responses/Refused" }
   /internal/v1/session-events:
     post:
@@ -1841,6 +2030,148 @@ components:
         items: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/Coverage" } }
         firstDayWithoutAnEarlierOne: { type: string, format: date, description: "First day on which a later place of the order is taken and an earlier one is not" }
         firstByBirthday: { type: string, format: uuid, description: "For a child covered by two parents today, the coverage of the parent whose birthday comes first in the year. A hint, never a decision." }
+    EligibilityAsk:
+      type: object
+      properties:
+        serviceType: { type: string, pattern: "^[A-Z0-9]{1,2}$", description: "Code of the customer's list of service types, ZA without it" }
+        onDate: { type: string, format: date, description: "The day of the service, today in the zone of the practice without it" }
+        again: { type: boolean, description: Ask the payer even when there is an answer of today }
+    EligibilityState:
+      type: string
+      enum: [REQUESTED, PENDING, ACTIVE, INACTIVE, NOT_FOUND, REJECTED, UNCLEAR, FAILED]
+    EligibilityTrouble:
+      type: string
+      description: Why no answer can be had, only with FAILED
+      enum: [NO_ANSWER, NO_PARTNER, NOT_WRITABLE]
+    EligibilitySource:
+      type: string
+      enum: [PERSON, BATCH]
+    EligibilityCheck:
+      type: object
+      required: [id, coverageId, coverageVersion, serviceType, onDate, state, source, requestedAt, otherMember, texts, refusals, benefits]
+      properties:
+        id: { type: string, format: uuid }
+        coverageId: { type: string, format: uuid }
+        coverageVersion: { type: integer, format: int32, description: Version of the coverage that the payer was asked about }
+        serviceType: { type: string }
+        onDate: { type: string, format: date }
+        state: { $ref: "#/components/schemas/EligibilityState" }
+        source: { $ref: "#/components/schemas/EligibilitySource" }
+        requestedAt: { type: string, format: date-time }
+        answeredAt: { type: string, format: date-time }
+        trouble: { $ref: "#/components/schemas/EligibilityTrouble" }
+        copayCents: { type: integer, format: int64 }
+        coinsurance: { type: number }
+        deductibleTotalCents: { type: integer, format: int64 }
+        deductibleLeftCents: { type: integer, format: int64 }
+        endedOn: { type: string, format: date, description: "Last day of the coverage, when the payer names it" }
+        otherMember: { type: boolean, description: The payer knows the person under another member id }
+        texts: { type: boolean, description: The payer wrote a text }
+        refusals:
+          type: array
+          description: Reason codes of the payer
+          items: { type: string }
+        benefits:
+          type: array
+          items: { $ref: "#/components/schemas/EligibilityBenefit" }
+    EligibilityCheckPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/EligibilityCheck" }
+        next: { type: string }
+    EligibilityBenefit:
+      type: object
+      description: One entry of the answer with the codes of the payer
+      required: [kind, covered, serviceTypes, period, inNetwork, procedure]
+      properties:
+        kind: { type: string }
+        covered: { type: string }
+        serviceTypes:
+          type: array
+          items: { type: string }
+        period: { type: string }
+        cents: { type: integer, format: int64 }
+        share: { type: number }
+        inNetwork: { type: string }
+        procedure: { type: string }
+    EligibilityWords:
+      type: object
+      required: [memberId, texts]
+      properties:
+        memberId: { type: string }
+        texts:
+          type: array
+          items: { type: string }
+    EligibilityQuestion:
+      type: object
+      required: [checkId, practiceId, trace, payerId, payerName, payerCode, providerName, npi, memberId, subscriber, serviceType, onDate]
+      properties:
+        checkId: { type: string, format: uuid }
+        practiceId: { type: string, format: uuid }
+        trace: { type: string }
+        payerId: { type: string, format: uuid }
+        payerName: { type: string }
+        payerCode: { type: string }
+        providerName: { type: string }
+        npi: { type: string }
+        memberId: { type: string }
+        subscriber: { $ref: "#/components/schemas/AskedPerson" }
+        patient: { $ref: "#/components/schemas/AskedPerson" }
+        serviceType: { type: string }
+        onDate: { type: string, format: date }
+    AskedPerson:
+      type: object
+      description: The patient is only named when somebody else holds the insurance
+      required: [firstName, lastName, birthDate, sex]
+      properties:
+        firstName: { type: string }
+        lastName: { type: string }
+        birthDate: { type: string, format: date }
+        sex: { $ref: "#/components/schemas/SexCode" }
+    NewPlannedVisit:
+      type: object
+      required: [coverageId, visitDate]
+      properties:
+        coverageId: { type: string, format: uuid }
+        visitDate: { type: string, format: date }
+    PlannedVisitHead:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string, format: uuid }
+    PlannedVisit:
+      type: object
+      required: [id, patientId, patientNumber, firstName, lastName, coverageId, payerName, visitDate]
+      properties:
+        id: { type: string, format: uuid }
+        patientId: { type: string, format: uuid }
+        patientNumber: { type: string }
+        firstName: { type: string }
+        lastName: { type: string }
+        coverageId: { type: string, format: uuid }
+        payerName: { type: string }
+        visitDate: { type: string, format: date }
+        check: { $ref: "#/components/schemas/EligibilityCheck" }
+    PlannedVisitPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/PlannedVisit" }
+        next: { type: string }
+    PlannedVisitsLoaded:
+      type: object
+      required: [rows, planned, known, refused, badRows]
+      properties:
+        rows: { type: integer, format: int32 }
+        planned: { type: integer, format: int32 }
+        known: { type: integer, format: int32, description: Visits that were planned before }
+        refused: { type: integer, format: int32 }
+        badRows: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/BadRow" } }
     StatementAddress:
       type: object
       required: [name]

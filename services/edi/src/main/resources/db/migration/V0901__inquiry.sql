@@ -23,6 +23,6 @@ create table inquiry (
 create index inquiry_request on inquiry (request_file_id);
 create index inquiry_response on inquiry (response_file_id) where response_file_id is not null;
 
-select platform.enable_tenant_rls('inquiry', false);
+select platform.enable_tenant_rls('inquiry', true);
 
 grant select, insert, update on inquiry to edi_app;

@@ -83,3 +83,33 @@ test('a new member id ends the old coverage the day before', async ({ page }) =>
   await expect(coverages.getByRole('row', { name: new RegExp(`${member}-B`) })).toContainText('valid today')
   await expect(coverages.getByRole('row', { name: /Jun 30, 2026/ })).toContainText('ended')
 })
+
+test('checks eligibility and applies an ended coverage', async ({ page }) => {
+  test.setTimeout(60_000)
+  const ended = `ZZM${own.slice(-7, -2)}19`
+  await page.goto('/patients/new')
+  await page.getByLabel('First name', { exact: true }).fill('Fern')
+  await page.getByLabel('Last name', { exact: true }).fill(lastName)
+  await page.getByLabel('Birth date', { exact: true }).fill('1979-05-17')
+  await pick(page, 'Sex as a claim says it', 'Unknown')
+  await fillCoverage(page, 'Coverage 1', 'Zorblatt Mutual', ended)
+  await page.getByRole('button', { name: 'Register patient' }).click()
+  await page.getByLabel('Coverages').getByRole('link', { name: /Zorblatt Mutual/ }).click()
+
+  await page.getByRole('button', { name: 'Check', exact: true }).click()
+  await expect(page.getByText('The payer says that the coverage is not active on this day.')).toBeVisible({ timeout: 25_000 })
+  await expect(page.getByLabel('Earlier checks').getByRole('row', { name: /not active/ })).toBeVisible()
+  expect(await seriousFindings(page)).toEqual([])
+  await page.getByRole('button', { name: 'Apply to the coverage' }).click()
+  await expect(page.getByRole('button', { name: 'Apply to the coverage' })).toHaveCount(0)
+  await expect(page.getByLabel('Last day')).not.toHaveValue('')
+
+  const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)
+  await page.getByLabel('Day of the visit').fill(tomorrow)
+  await page.getByRole('button', { name: 'Plan visit' }).click()
+  await expect(page.getByText('This coverage is not valid on this day.')).toBeVisible()
+
+  await page.getByRole('link', { name: 'Eligibility' }).click()
+  await expect(page.getByLabel('Planned visits').getByRole('row').nth(1)).toBeVisible()
+  expect(await seriousFindings(page)).toEqual([])
+})

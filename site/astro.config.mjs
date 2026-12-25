@@ -17,7 +17,7 @@ export default defineConfig({
       social: [{ icon: 'github', label: 'Source code', href: 'https://github.com/ashrafulsh/claimbuoy-rcm' }],
       sidebar: [
         { label: 'Start', items: ['start', 'changelog'] },
-        { label: 'How it works', items: ['price'] },
+        { label: 'How it works', items: ['price', 'eligibility'] },
         { label: 'Architecture', items: ['architecture/containers', 'architecture/messages', 'design', { label: 'Decisions', items: [{ autogenerate: { directory: 'adr' } }] }] },
         { label: 'Security', items: [{ autogenerate: { directory: 'security' } }] },
         { label: 'Operation', items: [{ autogenerate: { directory: 'runbooks' } }] },

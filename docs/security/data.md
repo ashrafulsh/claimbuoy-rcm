@@ -20,6 +20,9 @@ Only invented people are in this repository. A member id of the demo starts with
 | Member id | `billing.coverage` | yes | sealed, and an index for the look-up |
 | Name, birth date and sex of the person who holds the insurance | `billing.coverage` | yes | sealed |
 | Payer, place in the order, relationship, days | `billing.coverage` | no | clear |
+| State, amounts and codes of an eligibility answer | `billing.eligibility_check` | no name | clear |
+| Member id and texts of the payer in an eligibility answer | file in `edi` | yes | sealed, `billing` reads them when a person opens the check, and that leaves an entry |
+| Day of a planned visit | `billing.planned_visit` | no name | clear, removed 30 days after the day |
 
 `ledger` holds the number of a patient and never a name. When it prints a statement it asks `billing` for the name and the address, and no other service may ask that.
 
@@ -31,7 +34,7 @@ Only invented people are in this repository. A member id of the demo starts with
 | `outbox` | the same message until it is sent | see [ADR-007](../adr/007-delivery-between-services.md) |
 | Audit trail | that a name, a birth date or a member id changed, never the value | for good |
 | `idempotency_key` | a keyed hash of the request; the answer holds the number and no name | 48 hours |
-| Redis | nothing about a patient | |
+| Redis | state and id of today's eligibility answer of a coverage, no name | until the end of the day |
 | Address line, page title and access log | nothing sensitive, because a look-up is sent in the body | |
 
 ## Who can see it

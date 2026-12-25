@@ -4,7 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.claimbuoy.billing.Api.Answer;
 import io.claimbuoy.billing.Office.Worker;
+import io.claimbuoy.billing.application.EligibilityChecks;
 import io.claimbuoy.billing.application.SystemChecks;
+import io.claimbuoy.billing.domain.EligibilityCheck.Findings;
+import io.claimbuoy.billing.domain.EligibilityCheck.State;
 import io.claimbuoy.billing.domain.Tier;
 import io.claimbuoy.testkit.RoundTrips;
 import io.claimbuoy.testkit.SignedTokens;
@@ -41,6 +44,7 @@ class RoundTripsIT {
   @Autowired private PlatformTransactionManager transactions;
   @Autowired private RoundTrips trips;
   @Autowired private SystemChecks checks;
+  @Autowired private EligibilityChecks eligibility;
 
   private record Filled(
       Office office,
@@ -204,6 +208,56 @@ class RoundTripsIT {
             .stream()
             .collect(Collectors.toMap(Function.identity(), id -> Set.of(Tier.KAFKA, Tier.RABBIT)));
     return trips.during(() -> checks.answered(answers));
+  }
+
+  @Test
+  void manyAnswersOfPayersAreStoredAsOneIs() {
+    Office office = new Office(database, transactions);
+    UUID practice = office.practice("QFP");
+    UUID payer =
+        new Api(port, office.with("BILLING_MANAGER").token())
+            .post(ROOT + "payers", PayerRuleIT.payer("ZZPAY01"))
+            .id();
+    register(new Api(port, office.with("FRONT_DESK").token()), practice, payer, 1);
+
+    int one = answering(office, 1);
+    int many = answering(office, 50);
+
+    assertThat(many)
+        .as("%s", String.join("\n", trips.seen()))
+        .isEqualTo(one)
+        .isLessThanOrEqualTo(3);
+  }
+
+  private int answering(Office office, int rows) {
+    Map<UUID, Findings> answers =
+        office
+            .inside(
+                () ->
+                    database
+                        .sql(
+                            """
+                            insert into eligibility_check
+                              (tenant_id, practice_id, coverage_id, coverage_version, service_type,
+                               on_date, source, requested_at)
+                            select tenant_id, practice_id, id, version, 'ZA', current_date + n,
+                                   'PERSON', now()
+                              from coverage, generate_series(1, :rows) n
+                            returning id
+                            """)
+                        .param("rows", rows)
+                        .query(UUID.class)
+                        .list())
+            .stream()
+            .collect(Collectors.toMap(Function.identity(), id -> Findings.only(State.ACTIVE)));
+    assertThat(answers).hasSize(rows);
+    return trips.during(
+        () ->
+            office.inside(
+                () -> {
+                  eligibility.answered(answers);
+                  return null;
+                }));
   }
 
   private void assertSameCount(int most, Function<Filled, Answer> call) {
