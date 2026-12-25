@@ -123,7 +123,7 @@ class InventedCodesTest {
 
   private static List<Path> repository() throws IOException, InterruptedException {
     Process git =
-        new ProcessBuilder("git", "ls-files", "--cached", "--others", "--exclude-standard")
+        new ProcessBuilder("/usr/bin/git", "ls-files", "--cached", "--others", "--exclude-standard")
             .directory(ROOT.toFile())
             .redirectError(ProcessBuilder.Redirect.INHERIT)
             .start();
