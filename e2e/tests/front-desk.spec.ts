@@ -75,6 +75,7 @@ test('a new member id ends the old coverage the day before', async ({ page }) =>
   await page.getByRole('link', { name: `${lastName}, Zoë-Ann` }).click()
   await page.getByLabel('Coverages').getByRole('link', { name: /Zorblatt Mutual/ }).click()
   await page.getByRole('link', { name: 'New member id' }).click()
+  await expect(page.getByRole('heading', { name: 'New member id with Zorblatt Mutual (DEMO)' })).toBeVisible()
   await page.getByLabel('Member id').fill(`${member}-B`)
   await page.getByLabel('Valid from').fill('2026-07-01')
   await page.getByRole('button', { name: 'Add coverage' }).click()
