@@ -169,8 +169,11 @@ body {
   font-size: var(--cb-text-lead);
   font-weight: 600;
 }
-.cb-content section + section {
+.cb-content :is(section, .cb-form, .cb-facts) + section {
   margin-top: var(--cb-space-6);
+}
+.cb-content .ant-btn + .cb-form {
+  margin-top: var(--cb-space-5);
 }
 .cb-figures {
   font-variant-numeric: tabular-nums;
