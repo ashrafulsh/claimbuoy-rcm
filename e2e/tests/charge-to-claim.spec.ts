@@ -4,9 +4,11 @@ import { sessionOf } from './people.ts'
 
 const MOST_TABS = 40
 
-async function tabTo(page: Page, wanted: Locator) {
-  const isThere = () => wanted.evaluate((element) => element === document.activeElement)
-  for (let tabs = 0; tabs < MOST_TABS && !(await isThere()); tabs++) await page.keyboard.press('Tab')
+async function tabTo(page: Page, wanted: Locator, most = MOST_TABS): Promise<void> {
+  if (most > 0 && !(await wanted.evaluate((element) => element === document.activeElement))) {
+    await page.keyboard.press('Tab')
+    return tabTo(page, wanted, most - 1)
+  }
   await expect(wanted).toBeFocused()
 }
 

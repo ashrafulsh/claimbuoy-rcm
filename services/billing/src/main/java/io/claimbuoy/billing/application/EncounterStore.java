@@ -79,7 +79,7 @@ public interface EncounterStore {
 
   boolean makeVoid(UUID id, int version, String reason, UUID asker, UUID approver);
 
-  List<Shown> page(Filter filter, Place after, int most, Instant now);
+  List<Shown> page(Filter filter, Place after, int most, Instant finalSince);
 
   List<String> often(UUID provider, LocalDate since, int most);
 

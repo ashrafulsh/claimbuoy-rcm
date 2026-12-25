@@ -373,29 +373,25 @@ class JdbcEncounterStore implements EncounterStore {
   }
 
   @Override
-  public List<Shown> page(Filter filter, Place after, int most, Instant now) {
+  public List<Shown> page(Filter filter, Place after, int most, Instant finalSince) {
     String wanted =
         switch (filter.tab()) {
           case ALL -> "true";
           case OPEN -> "known.state = 'OPEN'";
           case FINAL_TODAY ->
-              """
-              known.state = 'FINALIZED'
-                and known.finalized_at
-                    >= date_trunc('day', cast(:now as timestamptz), practice.time_zone)
-              """;
+              "known.state = 'FINALIZED' and known.finalized_at >= cast(:since as timestamptz)";
           case VOID_ASKED -> "known.state = 'FINALIZED' and known.void_requested_by is not null";
         };
     return database
         .sql(
             """
             with found as (
-              select known.* from encounter known join practice on practice.id = known.practice_id
+              select known.* from encounter known
                where known.practice_id = :practice
                  and (cast(:patient as uuid) is null or known.patient_id = :patient)
                  and (cast(:day as date) is null
                       or (known.service_date, known.id) < (cast(:day as date), cast(:after as uuid)))
-                 and cast(:now as timestamptz) is not null and %s
+                 and cast(:since as timestamptz) is not null and %s
                order by known.service_date desc, known.id desc limit :most)
             select found.id, found.service_date, found.state,
                    found.state = 'FINALIZED' and found.void_requested_by is not null as void_asked,
@@ -415,7 +411,7 @@ class JdbcEncounterStore implements EncounterStore {
         .param("patient", filter.patient())
         .param("day", after == null ? null : after.day())
         .param("after", after == null ? null : after.id())
-        .param("now", Timestamp.from(now))
+        .param("since", Timestamp.from(finalSince))
         .param("most", most)
         .query((row, number) -> shown(row))
         .list();

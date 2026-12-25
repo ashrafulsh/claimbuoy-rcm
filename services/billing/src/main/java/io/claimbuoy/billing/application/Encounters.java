@@ -33,6 +33,7 @@ import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.Collection;
 import java.util.HashMap;
@@ -347,7 +348,7 @@ public class Encounters {
   @Transactional(readOnly = true)
   public Page<Shown> page(Filter filter, Integer limit, String cursor) {
     int size = Page.size(limit);
-    List<Shown> found = store.page(filter, place(cursor), size + 1, clock.instant());
+    List<Shown> found = store.page(filter, place(cursor), size + 1, today(filter.practice()));
     audit
         .note(
             filter.patient() == null ? AuditSubject.PRACTICE : AuditSubject.PATIENT,
@@ -356,6 +357,13 @@ public class Encounters {
         .with(AuditField.FILTERS, filter.tab())
         .with(AuditField.COUNT, Math.min(found.size(), size));
     return Page.of(found, size, one -> one.serviceDate() + " " + one.id());
+  }
+
+  private Instant today(UUID practice) {
+    Instant now = clock.instant();
+    ZoneId zone =
+        practices.find(practice).map(known -> ZoneId.of(known.timeZone())).orElse(ZoneOffset.UTC);
+    return LocalDate.ofInstant(now, zone).atStartOfDay(zone).toInstant();
   }
 
   private static Place place(String cursor) {
