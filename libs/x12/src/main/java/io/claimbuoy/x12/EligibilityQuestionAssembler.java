@@ -74,19 +74,9 @@ final class EligibilityQuestionAssembler implements Assembler {
                 provider.text(9),
                 trace,
                 subscriber.text(9),
-                person(subscriber, subscriberFacts),
-                patient == null ? null : person(patient, patientFacts),
+                Segment.person(subscriber, subscriberFacts),
+                patient == null ? null : Segment.person(patient, patientFacts),
                 segment.text(1),
                 onDate)));
-  }
-
-  private static Claim.Person person(Segment name, Segment facts) {
-    return new Claim.Person(
-        name.text(3),
-        name.text(4),
-        name.text(5),
-        facts == null ? null : facts.date(2),
-        facts == null ? "" : facts.text(3),
-        null);
   }
 }

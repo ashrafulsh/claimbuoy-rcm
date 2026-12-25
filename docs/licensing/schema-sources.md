@@ -10,6 +10,7 @@ The schema files in `libs/x12/src/main/resources/x12/005010` say which elements 
 | HETS | Medicare eligibility guide, version 15-1 | https://www.cms.gov/files/document/hets2026-2-hets-270-271-companion-guide-v15-1.pdf |
 | DC-271 | District of Columbia Medicaid, eligibility guide 1.1, published by its contractor | https://www.gainwelltechnologies.com/wp-content/uploads/2025/07/DC_270_271-Eligibility-Inquiry-and-Response-Companion-Guide-v1.1.pdf |
 | NV-271 | Nevada Medicaid, eligibility guide | https://www.medicaid.nv.gov/Downloads/provider/Health_Care_Elig_Benefit_Inquiry_Information_Response_(270-271).pdf |
+| ESMD-278 | Prior authorization request and answer to the Medicare esMD system, version 19.0 | https://www.cms.gov/files/document/esmd-x12n-278-companion-guide.pdf |
 
 Read on 2026-12-23 to 2026-12-25; the guide of Nevada in the copy of web.archive.org. Page numbers count the pages of the PDF file.
 
@@ -20,6 +21,8 @@ An element the product does not use, and for which no length was looked up, has 
 A row with two keys names a page in each document, in the order of the keys. Nevada prints the length of `EB08` and the shorter form of `EQ01`. No page prints a length for `EB12`, which has one letter in the examples, so it has the wide type of unused positions.
 
 The question and the answer about eligibility (`270`, `271`) have no second opinion of imsweb: version 1.17 has no map of them for 005010.
+
+No public document that we found prints a length for an element of `UM` or `HCR`, so they have the type `UNMEASURED` too. One schema file, `278`, serves the question and the answer about an authorization: both have the same set and the same version, and `BHT02` tells them apart.
 
 `SchemaSourceTest` compares this table with the schema files in both directions. A segment, a position or a length without a row fails the build.
 
@@ -92,3 +95,15 @@ The question and the answer about eligibility (`270`, `271`) have no second opin
 | 271 | DTP | 01 3-3, 02 2-3, 03 1-35 | CMS-837P | 18, 19, 20 |
 | 271 | EB | 01 1-2, 02 3-3, 03 1-2, 04 1-3, 05 1-50, 06 1-2, 07 1-18, 08 1-10, 13-1 2-2, 13-2 1-48 | DC-271, NV-271 | 26, 45 |
 | 271 | MSG | none printed | HETS | 36 |
+| 278 | BHT | 01 4-4, 02 2-2, 03 1-50, 04 8-8, 05 4-8, 06 2-2 | CMS-837P | 2 |
+| 278 | HL | 01 1-12, 02 1-12, 03 1-2, 04 1-1 | CMS-837P | 3, 4, 8 |
+| 278 | TRN | 01 1-2, 02 1-50, 03 10-10, 04 1-50 | DC-271 | 17, 24 |
+| 278 | AAA | 01 1-1, 03 2-2, 04 1-1 | DC-271 | 21, 22, 23, 25 |
+| 278 | UM | none printed | ESMD-278 | 39 |
+| 278 | HCR | none printed | ESMD-278 | 90 |
+| 278 | REF | 01 2-3, 02 1-50 | CMS-837P | 2, 5, 6 |
+| 278 | DTP | 01 3-3, 02 2-3, 03 1-35 | CMS-837P | 18, 19, 20 |
+| 278 | SV1 | 01-1 2-2, 01-2 1-48, 01-3 2-2, 01-4 2-2, 01-5 2-2, 01-6 2-2, 02 1-18, 03 2-2, 04 1-15, 05 1-2, 06 1-2, 07-1 1-2, 07-2 1-2, 07-3 1-2, 07-4 1-2 | CMS-837P | 57, 58 |
+| 278 | MSG | none printed | HETS | 36 |
+| 278 | NM1 | 01 2-3, 02 1-1, 03 1-60, 04 1-35, 05 1-25, 06 1-10, 07 1-10, 08 1-2, 09 2-80 | CMS-837P | 2, 3, 4 |
+| 278 | DMG | 01 2-3, 02 1-35, 03 1-1 | CMS-837P | 10, 15, 48 |

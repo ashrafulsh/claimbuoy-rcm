@@ -1,9 +1,7 @@
 package io.claimbuoy.x12;
 
-import io.claimbuoy.x12.ContentException.Code;
 import java.io.IOException;
 import java.io.OutputStream;
-import java.time.LocalDate;
 
 public final class EligibilityFileWriter {
   private static final String ONLY_SET = "0001";
@@ -31,25 +29,19 @@ public final class EligibilityFileWriter {
         SegmentWriter.DATE.format(envelope.createdAt()),
         SegmentWriter.TIME.format(envelope.createdAt()));
     writer.segment("HL", "1", "", "20", "1");
-    organisation(
-        writer,
+    writer.organisation(
         "PR",
         Characters.required("payerName", question.payerName(), 1, 60),
         "PI",
         Characters.required("payerId", question.payerId(), 2, 80));
     writer.segment("HL", "2", "1", "21", "1");
-    organisation(
-        writer,
-        "1P",
-        Characters.required("providerName", question.providerName(), 1, 60),
-        "XX",
-        npi);
+    writer.organisation(
+        "1P", Characters.required("providerName", question.providerName(), 1, 60), "XX", npi);
     writer.segment("HL", "3", "2", "22", dependent ? "1" : "0");
     if (!dependent) {
       writer.segment("TRN", "1", trace, npi);
     }
-    person(
-        writer,
+    writer.person(
         "subscriber",
         "IL",
         question.subscriber(),
@@ -58,53 +50,12 @@ public final class EligibilityFileWriter {
     if (dependent) {
       writer.segment("HL", "4", "3", "23", "0");
       writer.segment("TRN", "1", trace, npi);
-      person(writer, "patient", "03", question.patient(), "", "");
+      writer.person("patient", "03", question.patient(), "", "");
     }
-    writer.segment("DTP", "291", "D8", date("onDate", question.onDate()));
+    writer.segment("DTP", "291", "D8", SegmentWriter.date("onDate", question.onDate()));
     writer.segment("EQ", Characters.required("serviceType", question.serviceType(), 1, 2));
     writer.endTransaction(ONLY_SET);
     writer.segment("GE", "1", Integer.toString(envelope.controlNumber()));
     writer.endInterchange(envelope, 1);
-  }
-
-  private static void organisation(
-      SegmentWriter writer, String role, String name, String qualifier, String identifier)
-      throws IOException {
-    writer.segment("NM1", role, "2", name, "", "", "", "", qualifier, identifier);
-  }
-
-  private static void person(
-      SegmentWriter writer,
-      String field,
-      String role,
-      Claim.Person person,
-      String qualifier,
-      String identifier)
-      throws IOException {
-    writer.segment(
-        "NM1",
-        role,
-        "1",
-        Characters.required(field + ".lastName", person.lastName(), 1, 60),
-        Characters.optional(field + ".firstName", person.firstName(), 1, 35),
-        Characters.optional(field + ".middleName", person.middleName(), 1, 25),
-        "",
-        "",
-        qualifier,
-        identifier);
-    if (person.birthDate() != null) {
-      writer.segment(
-          "DMG",
-          "D8",
-          date(field + ".birthDate", person.birthDate()),
-          Characters.optional(field + ".sex", person.sex(), 1, 1));
-    }
-  }
-
-  private static String date(String field, LocalDate date) {
-    if (date == null) {
-      throw new ContentException(field, Code.EMPTY);
-    }
-    return SegmentWriter.DATE.format(date);
   }
 }

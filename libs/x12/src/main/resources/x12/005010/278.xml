@@ -1,0 +1,207 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schema xmlns="http://xlate.io/EDISchema/v4">
+  <transaction>
+    <sequence>
+      <segment type="BHT" minOccurs="1" maxOccurs="1"/>
+      <loop code="LEVEL" minOccurs="1" maxOccurs="999999" levelIdPosition="1" parentIdPosition="2">
+        <sequence>
+          <segment type="HL" minOccurs="1" maxOccurs="1"/>
+          <segment type="TRN" minOccurs="0" maxOccurs="9"/>
+          <segment type="AAA" minOccurs="0" maxOccurs="9"/>
+          <segment type="UM" minOccurs="0" maxOccurs="1"/>
+          <segment type="HCR" minOccurs="0" maxOccurs="1"/>
+          <segment type="REF" minOccurs="0" maxOccurs="9"/>
+          <segment type="DTP" minOccurs="0" maxOccurs="20"/>
+          <segment type="SV1" minOccurs="0" maxOccurs="1"/>
+          <segment type="MSG" minOccurs="0" maxOccurs="10"/>
+          <loop code="NAME" minOccurs="0" maxOccurs="99">
+            <sequence>
+              <segment type="NM1" minOccurs="1" maxOccurs="1"/>
+              <segment type="REF" minOccurs="0" maxOccurs="9"/>
+              <segment type="AAA" minOccurs="0" maxOccurs="9"/>
+              <segment type="DMG" minOccurs="0" maxOccurs="1"/>
+            </sequence>
+          </loop>
+        </sequence>
+      </loop>
+    </sequence>
+  </transaction>
+  <elementType name="UNMEASURED" base="string" minLength="1" maxLength="1000"/>
+  <elementType name="UNUSED" base="string" minLength="1" maxLength="80"/>
+  <elementType name="ID-2-2" base="identifier" minLength="2" maxLength="2"/>
+  <elementType name="AN-1-48" base="string" minLength="1" maxLength="48"/>
+  <elementType name="AN-2-2" base="string" minLength="2" maxLength="2"/>
+  <elementType name="N0-1-2" base="numeric" minLength="1" maxLength="2"/>
+  <elementType name="ID-4-4" base="identifier" minLength="4" maxLength="4"/>
+  <elementType name="AN-1-50" base="string" minLength="1" maxLength="50"/>
+  <elementType name="DT-8-8" base="date" minLength="8" maxLength="8"/>
+  <elementType name="TM-4-8" base="time" minLength="4" maxLength="8"/>
+  <elementType name="AN-1-12" base="string" minLength="1" maxLength="12"/>
+  <elementType name="ID-1-2" base="identifier" minLength="1" maxLength="2"/>
+  <elementType name="ID-1-1" base="identifier" minLength="1" maxLength="1"/>
+  <elementType name="AN-10-10" base="string" minLength="10" maxLength="10"/>
+  <elementType name="ID-2-3" base="identifier" minLength="2" maxLength="3"/>
+  <elementType name="ID-3-3" base="identifier" minLength="3" maxLength="3"/>
+  <elementType name="AN-1-35" base="string" minLength="1" maxLength="35"/>
+  <elementType name="R-1-18" base="decimal" minLength="1" maxLength="18"/>
+  <elementType name="R-1-15" base="decimal" minLength="1" maxLength="15"/>
+  <elementType name="AN-1-2" base="string" minLength="1" maxLength="2"/>
+  <elementType name="AN-1-60" base="string" minLength="1" maxLength="60"/>
+  <elementType name="AN-1-25" base="string" minLength="1" maxLength="25"/>
+  <elementType name="AN-1-10" base="string" minLength="1" maxLength="10"/>
+  <elementType name="AN-2-80" base="string" minLength="2" maxLength="80"/>
+  <compositeType name="C-UM04">
+    <sequence>
+      <element type="UNMEASURED"/>
+      <element type="UNMEASURED"/>
+      <element type="UNUSED"/>
+    </sequence>
+  </compositeType>
+  <compositeType name="C-UM05">
+    <sequence>
+      <element type="UNUSED"/>
+      <element type="UNUSED"/>
+      <element type="UNUSED"/>
+      <element type="UNUSED"/>
+      <element type="UNUSED"/>
+    </sequence>
+  </compositeType>
+  <compositeType name="C-SV101">
+    <sequence>
+      <element type="ID-2-2" minOccurs="1"/>
+      <element type="AN-1-48" minOccurs="1"/>
+      <element type="AN-2-2"/>
+      <element type="AN-2-2"/>
+      <element type="AN-2-2"/>
+      <element type="AN-2-2"/>
+    </sequence>
+  </compositeType>
+  <compositeType name="C-SV107">
+    <sequence>
+      <element type="N0-1-2" minOccurs="1"/>
+      <element type="N0-1-2"/>
+      <element type="N0-1-2"/>
+      <element type="N0-1-2"/>
+    </sequence>
+  </compositeType>
+  <segmentType name="BHT">
+    <sequence>
+      <element type="ID-4-4" minOccurs="1"/>
+      <element type="ID-2-2" minOccurs="1"/>
+      <element type="AN-1-50"/>
+      <element type="DT-8-8" minOccurs="1"/>
+      <element type="TM-4-8" minOccurs="1"/>
+      <element type="ID-2-2"/>
+    </sequence>
+  </segmentType>
+  <segmentType name="HL">
+    <sequence>
+      <element type="AN-1-12" minOccurs="1"/>
+      <element type="AN-1-12"/>
+      <element type="ID-1-2" minOccurs="1"/>
+      <element type="ID-1-1"/>
+    </sequence>
+  </segmentType>
+  <segmentType name="TRN">
+    <sequence>
+      <element type="ID-1-2" minOccurs="1"/>
+      <element type="AN-1-50" minOccurs="1"/>
+      <element type="AN-10-10"/>
+      <element type="AN-1-50"/>
+    </sequence>
+  </segmentType>
+  <segmentType name="AAA">
+    <sequence>
+      <element type="ID-1-1" minOccurs="1"/>
+      <element type="UNUSED"/>
+      <element type="ID-2-2"/>
+      <element type="ID-1-1"/>
+    </sequence>
+  </segmentType>
+  <segmentType name="UM">
+    <sequence>
+      <element type="UNMEASURED" minOccurs="1"/>
+      <element type="UNMEASURED"/>
+      <element type="UNMEASURED"/>
+      <composite type="C-UM04"/>
+      <composite type="C-UM05"/>
+      <element type="UNMEASURED"/>
+      <element type="UNUSED"/>
+      <element type="UNUSED"/>
+      <element type="UNUSED"/>
+      <element type="UNUSED"/>
+    </sequence>
+  </segmentType>
+  <segmentType name="HCR">
+    <sequence>
+      <element type="UNMEASURED" minOccurs="1"/>
+      <element type="UNMEASURED"/>
+      <element type="UNMEASURED" maxOccurs="99"/>
+      <element type="UNMEASURED"/>
+    </sequence>
+  </segmentType>
+  <segmentType name="REF">
+    <sequence>
+      <element type="ID-2-3" minOccurs="1"/>
+      <element type="AN-1-50"/>
+      <element type="UNUSED"/>
+      <element type="UNUSED"/>
+    </sequence>
+  </segmentType>
+  <segmentType name="DTP">
+    <sequence>
+      <element type="ID-3-3" minOccurs="1"/>
+      <element type="ID-2-3" minOccurs="1"/>
+      <element type="AN-1-35" minOccurs="1"/>
+    </sequence>
+  </segmentType>
+  <segmentType name="SV1">
+    <sequence>
+      <composite type="C-SV101" minOccurs="1"/>
+      <element type="R-1-18"/>
+      <element type="ID-2-2"/>
+      <element type="R-1-15"/>
+      <element type="AN-1-2"/>
+      <element type="ID-1-2"/>
+      <composite type="C-SV107"/>
+    </sequence>
+  </segmentType>
+  <segmentType name="MSG">
+    <sequence>
+      <element type="UNMEASURED" minOccurs="1"/>
+      <element type="UNUSED"/>
+      <element type="UNUSED"/>
+    </sequence>
+  </segmentType>
+  <segmentType name="NM1">
+    <sequence>
+      <element type="ID-2-3" minOccurs="1"/>
+      <element type="ID-1-1" minOccurs="1"/>
+      <element type="AN-1-60"/>
+      <element type="AN-1-35"/>
+      <element type="AN-1-25"/>
+      <element type="AN-1-10"/>
+      <element type="AN-1-10"/>
+      <element type="ID-1-2"/>
+      <element type="AN-2-80"/>
+      <element type="UNUSED"/>
+      <element type="UNUSED"/>
+      <element type="UNUSED"/>
+    </sequence>
+  </segmentType>
+  <segmentType name="DMG">
+    <sequence>
+      <element type="ID-2-3"/>
+      <element type="AN-1-35"/>
+      <element type="ID-1-1"/>
+      <element type="UNUSED"/>
+      <element type="UNUSED"/>
+      <element type="UNUSED"/>
+      <element type="UNUSED"/>
+      <element type="UNUSED"/>
+      <element type="UNUSED"/>
+      <element type="UNUSED"/>
+      <element type="UNUSED"/>
+    </sequence>
+  </segmentType>
+</schema>

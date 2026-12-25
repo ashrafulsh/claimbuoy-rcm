@@ -3,6 +3,7 @@ package io.claimbuoy.x12;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
@@ -102,6 +103,40 @@ final class SegmentWriter {
 
   void endTransaction(String setControl) throws IOException {
     segment("SE", Integer.toString(segments + 1), setControl);
+  }
+
+  void organisation(String role, String name, String qualifier, String identifier)
+      throws IOException {
+    segment("NM1", role, "2", name, "", "", "", "", qualifier, identifier);
+  }
+
+  void person(String field, String role, Claim.Person person, String qualifier, String identifier)
+      throws IOException {
+    segment(
+        "NM1",
+        role,
+        "1",
+        Characters.required(field + ".lastName", person.lastName(), 1, 60),
+        Characters.optional(field + ".firstName", person.firstName(), 1, 35),
+        Characters.optional(field + ".middleName", person.middleName(), 1, 25),
+        "",
+        "",
+        qualifier,
+        identifier);
+    if (person.birthDate() != null) {
+      segment(
+          "DMG",
+          "D8",
+          date(field + ".birthDate", person.birthDate()),
+          Characters.optional(field + ".sex", person.sex(), 1, 1));
+    }
+  }
+
+  static String date(String field, LocalDate date) {
+    if (date == null) {
+      throw new ContentException(field, ContentException.Code.EMPTY);
+    }
+    return DATE.format(date);
   }
 
   private static String fixed(String field, String value) {

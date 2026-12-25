@@ -9,6 +9,7 @@ import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 record SchemaPack(String id, String version, String transaction, String gs08, Schema schema) {
   static final SchemaPack CLAIM = load("837P", "837", "005010X222A1");
@@ -17,6 +18,7 @@ record SchemaPack(String id, String version, String transaction, String gs08, Sc
   static final SchemaPack CLAIM_ANSWER = load("277CA", "277", "005010X214");
   static final SchemaPack ELIGIBILITY_QUESTION = load("270", "270", "005010X279A1");
   static final SchemaPack ELIGIBILITY_ANSWER = load("271", "271", "005010X279A1");
+  static final SchemaPack AUTHORIZATION = load("278", "278", "005010X217");
   private static final SchemaPack EARLIER_SYNTAX_ANSWER =
       new SchemaPack("999", "005010", "999", "005010X231", SYNTAX_ANSWER.schema());
   private static final List<SchemaPack> ALL =
@@ -27,7 +29,8 @@ record SchemaPack(String id, String version, String transaction, String gs08, Sc
           EARLIER_SYNTAX_ANSWER,
           CLAIM_ANSWER,
           ELIGIBILITY_QUESTION,
-          ELIGIBILITY_ANSWER);
+          ELIGIBILITY_ANSWER,
+          AUTHORIZATION);
 
   static Optional<SchemaPack> find(String transaction, String gs08) {
     return ALL.stream()
@@ -35,7 +38,10 @@ record SchemaPack(String id, String version, String transaction, String gs08, Sc
         .findFirst();
   }
 
-  Map<String, String> parentOf() {
+  Map<String, Set<String>> parentOf() {
+    if (this == AUTHORIZATION) {
+      return LevelTracker.OF_AUTHORIZATIONS;
+    }
     return this == ELIGIBILITY_QUESTION || this == ELIGIBILITY_ANSWER
         ? LevelTracker.OF_ELIGIBILITY
         : LevelTracker.OF_CLAIMS;

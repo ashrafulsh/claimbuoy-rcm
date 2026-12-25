@@ -7,17 +7,30 @@ import java.util.Map;
 import java.util.Set;
 
 final class LevelTracker {
-  static final Map<String, String> OF_CLAIMS =
-      Map.of("22", "20", "23", "22", "21", "20", "19", "21", "PT", "19");
-  static final Map<String, String> OF_ELIGIBILITY = Map.of("21", "20", "22", "21", "23", "22");
+  static final Map<String, Set<String>> OF_CLAIMS =
+      Map.of(
+          "22", Set.of("20"),
+          "23", Set.of("22"),
+          "21", Set.of("20"),
+          "19", Set.of("21"),
+          "PT", Set.of("19"));
+  static final Map<String, Set<String>> OF_ELIGIBILITY =
+      Map.of("21", Set.of("20"), "22", Set.of("21"), "23", Set.of("22"));
+  static final Map<String, Set<String>> OF_AUTHORIZATIONS =
+      Map.of(
+          "21", Set.of("20"),
+          "22", Set.of("21"),
+          "23", Set.of("22"),
+          "EV", Set.of("22", "23"),
+          "SS", Set.of("EV"));
 
   private record Level(String id, String kind) {}
 
-  private final Map<String, String> parentOf;
+  private final Map<String, Set<String>> parentOf;
   private final Deque<Level> open = new ArrayDeque<>();
   private final Set<String> seen = new HashSet<>();
 
-  LevelTracker(Map<String, String> parentOf) {
+  LevelTracker(Map<String, Set<String>> parentOf) {
     this.parentOf = parentOf;
   }
 
@@ -28,7 +41,7 @@ final class LevelTracker {
     if (id.isEmpty() || !seen.add(id)) {
       return false;
     }
-    String wanted = parentOf.get(kind);
+    Set<String> wanted = parentOf.get(kind);
     if (parent.isEmpty()) {
       open.clear();
     } else {
@@ -37,7 +50,7 @@ final class LevelTracker {
       }
     }
     boolean fits =
-        wanted == null ? parent.isEmpty() : !open.isEmpty() && open.peek().kind().equals(wanted);
+        wanted == null ? parent.isEmpty() : !open.isEmpty() && wanted.contains(open.peek().kind());
     open.push(new Level(id, kind));
     return fits;
   }
