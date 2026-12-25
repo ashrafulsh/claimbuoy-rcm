@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PayerChanged",
+  "description": "The whole state of a payer with all its rules after a change. A reader keeps the highest version.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "payerId",
+    "electronicId",
+    "name",
+    "kind",
+    "status",
+    "rules",
+    "version"
+  ],
+  "properties": {
+    "payerId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "electronicId": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "COMMERCIAL",
+        "GOVERNMENT"
+      ]
+    },
+    "status": {
+      "enum": [
+        "ACTIVE",
+        "INACTIVE"
+      ]
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ruleId",
+          "firstDay",
+          "omitsPatientShareInReversal"
+        ],
+        "properties": {
+          "ruleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "firstDay": {
+            "type": "string",
+            "format": "date"
+          },
+          "lastDay": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "Last valid day, null while there is no end"
+          },
+          "overpaymentDays": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "omitsPatientShareInReversal": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "version": {
+      "type": "integer"
+    }
+  }
+}

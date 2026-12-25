@@ -1,5 +1,6 @@
 package io.claimbuoy.billing.application;
 
+import io.claimbuoy.billing.domain.Npi;
 import io.claimbuoy.billing.domain.Practice;
 import io.claimbuoy.platform.audit.Audit;
 import io.claimbuoy.platform.audit.AuditAction;
@@ -18,14 +19,15 @@ import org.springframework.transaction.annotation.Transactional;
 public class Practices {
 
   private static final Pattern CODE = Pattern.compile("[A-Z0-9]{2,12}");
-  private static final Pattern NPI = Pattern.compile("[0-9]{10}");
 
   private final PracticeStore store;
+  private final TenantStore tenants;
   private final ReferenceEvents events;
   private final Audit audit;
 
-  public Practices(PracticeStore store, ReferenceEvents events, Audit audit) {
+  public Practices(PracticeStore store, TenantStore tenants, ReferenceEvents events, Audit audit) {
     this.store = store;
+    this.tenants = tenants;
     this.events = events;
     this.audit = audit;
   }
@@ -81,10 +83,11 @@ public class Practices {
     return Page.of(store.after(Page.after(cursor), size + 1), size, Practice::code);
   }
 
-  private static Faults check(Faults faults, String name, String npi, String timeZone) {
+  private Faults check(Faults faults, String name, String npi, String timeZone) {
+    Npi.Fault wrong = Npi.fault(npi, tenants.isDemo());
     return faults
         .text(name, "#/name", 1, 120)
-        .matches(npi, NPI, "#/npi", "Write the 10 digits of the NPI.")
+        .unless(wrong == null, "#/npi", wrong == null ? "" : wrong.text())
         .unless(
             timeZone != null && ZoneId.getAvailableZoneIds().contains(timeZone),
             "#/timeZone",

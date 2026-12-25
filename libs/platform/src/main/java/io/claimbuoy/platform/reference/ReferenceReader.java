@@ -5,13 +5,13 @@ import static java.util.stream.Collectors.toMap;
 import io.claimbuoy.platform.messaging.Event;
 import io.claimbuoy.platform.messaging.EventReader;
 import io.claimbuoy.platform.tenancy.TenantContext;
-import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BinaryOperator;
 import java.util.function.Function;
+import java.util.function.ToIntFunction;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 class ReferenceReader implements EventReader {
@@ -44,17 +44,32 @@ class ReferenceReader implements EventReader {
     of(events, "TenantChanged", TenantState.class).stream()
         .max(Comparator.comparingInt(TenantState::version))
         .ifPresent(this::keep);
-    Collection<PracticeState> practices =
-        of(events, "PracticeChanged", PracticeState.class).stream()
-            .collect(
-                toMap(
-                    PracticeState::practiceId,
-                    Function.identity(),
-                    BinaryOperator.maxBy(Comparator.comparingInt(PracticeState::version))))
-            .values();
+    List<PracticeState> practices =
+        newest(
+            events,
+            "PracticeChanged",
+            PracticeState.class,
+            PracticeState::practiceId,
+            PracticeState::version);
     if (!practices.isEmpty()) {
       keep(practices);
     }
+  }
+
+  static <T> List<T> newest(
+      List<Event> events,
+      String type,
+      Class<T> payload,
+      Function<T, UUID> id,
+      ToIntFunction<T> version) {
+    return List.copyOf(
+        of(events, type, payload).stream()
+            .collect(
+                toMap(
+                    id,
+                    Function.identity(),
+                    BinaryOperator.maxBy(Comparator.comparingInt(version))))
+            .values());
   }
 
   private static <T> List<T> of(List<Event> events, String type, Class<T> payload) {
@@ -70,7 +85,7 @@ class ReferenceReader implements EventReader {
     tenants.change(tenant, state.status(), state.version());
   }
 
-  private void keep(Collection<PracticeState> practices) {
+  private void keep(List<PracticeState> practices) {
     UUID tenant = TenantContext.require().tenant();
     database.batchUpdate(
         """

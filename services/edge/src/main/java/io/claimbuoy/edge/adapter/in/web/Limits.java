@@ -2,6 +2,7 @@ package io.claimbuoy.edge.adapter.in.web;
 
 import java.time.Duration;
 import java.util.Set;
+import java.util.regex.Pattern;
 import org.springframework.cloud.gateway.filter.ratelimit.RedisRateLimiter;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -15,6 +16,9 @@ import reactor.core.publisher.Mono;
 class Limits {
 
   private static final long LARGEST_BODY = 1024 * 1024;
+  private static final long LARGEST_CODE_LIST = 200 * LARGEST_BODY;
+  private static final Pattern CODE_LIST =
+      Pattern.compile("/api/billing/v1/code-sets/[0-9a-f-]{36}/file");
   private static final Set<HttpMethod> WITH_BODY =
       Set.of(HttpMethod.POST, HttpMethod.PUT, HttpMethod.PATCH);
 
@@ -50,9 +54,14 @@ class Limits {
 
   private static void checkSize(ServerHttpRequest request) {
     long length = request.getHeaders().getContentLength();
-    if (length > LARGEST_BODY) {
+    boolean codeList = CODE_LIST.matcher(request.getPath().value()).matches();
+    if (length > (codeList ? LARGEST_CODE_LIST : LARGEST_BODY)) {
       throw Problems.refusal(
-          HttpStatus.CONTENT_TOO_LARGE, "body-too-large", "Send at most one megabyte at a time.");
+          HttpStatus.CONTENT_TOO_LARGE,
+          "body-too-large",
+          codeList
+              ? "A code list has at most 200 megabytes."
+              : "Send at most one megabyte at a time.");
     }
     if (length < 0
         && WITH_BODY.contains(request.getMethod())

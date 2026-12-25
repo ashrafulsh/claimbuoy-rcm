@@ -1,12 +1,15 @@
 package io.claimbuoy.billing.adapter.in.web;
 
+import io.claimbuoy.billing.adapter.in.web.generated.MaskedTaxId;
 import io.claimbuoy.billing.adapter.in.web.generated.NewPractice;
 import io.claimbuoy.billing.adapter.in.web.generated.Practice;
 import io.claimbuoy.billing.adapter.in.web.generated.PracticeChange;
 import io.claimbuoy.billing.adapter.in.web.generated.PracticePage;
 import io.claimbuoy.billing.adapter.in.web.generated.PracticeStatus;
 import io.claimbuoy.billing.adapter.in.web.generated.PracticesApi;
+import io.claimbuoy.billing.adapter.in.web.generated.TaxId;
 import io.claimbuoy.billing.application.Practices;
+import io.claimbuoy.billing.application.TaxIds;
 import io.claimbuoy.platform.web.EntityTags;
 import io.claimbuoy.platform.web.Page;
 import java.util.UUID;
@@ -18,9 +21,11 @@ import org.springframework.web.bind.annotation.RestController;
 class PracticeController implements PracticesApi {
 
   private final Practices practices;
+  private final TaxIds taxIds;
 
-  PracticeController(Practices practices) {
+  PracticeController(Practices practices, TaxIds taxIds) {
     this.practices = practices;
+    this.taxIds = taxIds;
   }
 
   @Override
@@ -57,6 +62,21 @@ class PracticeController implements PracticesApi {
             status == null
                 ? null
                 : io.claimbuoy.billing.domain.Practice.Status.valueOf(status.name())));
+  }
+
+  @Override
+  public ResponseEntity<MaskedTaxId> getTaxId(UUID id) {
+    return ResponseEntity.ok(new MaskedTaxId().masked(taxIds.masked(id).orElse(null)));
+  }
+
+  @Override
+  public ResponseEntity<MaskedTaxId> changeTaxId(UUID id, TaxId wanted) {
+    return ResponseEntity.ok(new MaskedTaxId().masked(taxIds.change(id, wanted.getTaxId())));
+  }
+
+  @Override
+  public ResponseEntity<TaxId> readTaxId(UUID id) {
+    return ResponseEntity.ok(new TaxId(taxIds.full(id)));
   }
 
   private static ResponseEntity<Practice> answer(

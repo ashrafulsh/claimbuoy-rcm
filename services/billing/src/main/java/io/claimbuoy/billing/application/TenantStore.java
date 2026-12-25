@@ -10,5 +10,7 @@ public interface TenantStore {
 
   Tenant get(UUID id);
 
+  boolean isDemo();
+
   List<Tenant> after(String name, int most);
 }

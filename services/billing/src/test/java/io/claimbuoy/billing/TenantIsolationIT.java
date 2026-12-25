@@ -36,6 +36,46 @@ class TenantIsolationIT extends TenantIsolation {
     owner = new Office(database, transactions);
     stranger = new Office(database, transactions);
     owner.worker(List.of("BILLER"), false, owner.practice("QFP"));
+    owner.inside(
+        () ->
+            database
+                .sql(
+                    """
+                    with one as (
+                      insert into provider (tenant_id, practice_id, npi, first_name, last_name)
+                      select tenant_id, id, npi, 'Ada', 'Demo' from practice),
+                    two as (
+                      insert into payer
+                        (tenant_id, electronic_id, name, kind, claim_filing_indicator)
+                      values (:tenant, 'ZZPAY01', 'Demo Health', 'COMMERCIAL', 'ZZ') returning id),
+                    three as (
+                      insert into payer_rule
+                        (tenant_id, payer_id, effective, filing_unit, filing_value,
+                         secondary_filing_basis, corrected_claim_policy, corrected_filing_days,
+                         prior_auth_route, appeal_levels, notice_presumed_days)
+                      select :tenant, id, '[2026-01-01,)', 'DAY', 90, 'SERVICE_DATE', 'FREQ_7_8',
+                             180, 'NONE', '[]', 0 from two),
+                    four as (
+                      insert into code_set
+                        (tenant_id, kind, name, version, effective, source, licence_attested_by,
+                         licence_attested_at)
+                      values (:tenant, 'PROCEDURE', 'Demo', 'v1', '[2026-01-01,)', 'Invented',
+                              'Test Person', now()) returning id),
+                    five as (
+                      insert into code_entry (tenant_id, code_set_id, code, description, effective)
+                      select :tenant, id, 'ZZ101', 'Demo', '[2026-01-01,)' from four),
+                    six as (
+                      insert into code_pair_edit
+                        (tenant_id, code_set_id, column_one, column_two, modifier_allowed, effective)
+                      select :tenant, id, 'ZZ101', 'ZZ201', true, '[2026-01-01,)' from four),
+                    seven as (
+                      insert into code_unit_edit (tenant_id, code_set_id, code, max_units, basis)
+                      select :tenant, id, 'ZZ101', 2, 'DAY' from four)
+                    insert into adjustment_role_map (tenant_id, group_code, reason_code, role)
+                    values (:tenant, 'PROVIDER', 'ZZ001', 'CONTRACTUAL')
+                    """)
+                .param("tenant", owner.tenant)
+                .update());
   }
 
   @Override

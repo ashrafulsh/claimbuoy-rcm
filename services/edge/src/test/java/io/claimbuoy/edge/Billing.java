@@ -7,12 +7,14 @@ import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.LockSupport;
 import java.util.regex.Pattern;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -24,10 +26,14 @@ final class Billing {
   private static final Pattern KNOWN =
       Pattern.compile(
           "/api/billing/v1/system-checks(?:/[0-9a-f-]+)?"
+              + "|/api/billing/v1/code-sets/[0-9a-f-]+/file"
               + "|/api/(?:edi|ledger|insight)/v1/platform/dead-letters");
 
   static final List<SessionEvent> SESSION_EVENTS = new CopyOnWriteArrayList<>();
   static final AtomicInteger SESSION_EVENT_ANSWER = new AtomicInteger(204);
+
+  static final String SLOW_FILE =
+      "/api/billing/v1/code-sets/01941f29-7c00-7000-8000-00000000000c/file";
 
   record SessionEvent(String subject, String kind, String tenant, String address, String token) {}
 
@@ -40,6 +46,7 @@ final class Billing {
       server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
       server.createContext("/", Billing::echo);
       server.createContext("/internal/v1/session-events", Billing::sessionEvent);
+      server.createContext(SLOW_FILE, Billing::readsSlowly);
       server.createContext("/api/billing/v1/me", Billing::headers);
       server.createContext("/api/billing/v1/system-checks/hangs-up", HttpExchange::close);
       server.createContext("/api/billing/v1/system-checks/never-answers", exchange -> {});
@@ -48,6 +55,12 @@ final class Billing {
     } catch (IOException noPort) {
       throw new IllegalStateException(noPort);
     }
+  }
+
+  private static void readsSlowly(HttpExchange exchange) throws IOException {
+    int length = exchange.getRequestBody().readAllBytes().length;
+    LockSupport.parkNanos(Duration.ofSeconds(11).toNanos());
+    answer(exchange, 200, "text/plain", length + " bytes");
   }
 
   private static void echo(HttpExchange exchange) throws IOException {

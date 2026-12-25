@@ -19,6 +19,10 @@ tags:
     description: The signed-in person
   - name: Practices
     description: The clients of a tenant, each with its own patients, claims and money
+  - name: Reference
+    description: Who bills, who pays, the rules of each payer and what its reasons mean
+  - name: CodeSets
+    description: Code lists that the customer brings under its own licence
   - name: Users
     description: People of a tenant, their roles and their practices
   - name: Tenants
@@ -117,6 +121,447 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Practice" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/practices/{id}/tax-id:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Practices]
+      operationId: getTaxId
+      summary: The tax id of a practice with its first digits hidden
+      x-permission: practice.read
+      responses:
+        "200":
+          description: Hidden except for the last four digits
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MaskedTaxId" }
+        default: { $ref: "#/components/responses/Refused" }
+    put:
+      tags: [Practices]
+      operationId: changeTaxId
+      summary: Set the tax id of a practice
+      x-permission: practice.write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TaxId" }
+      responses:
+        "200":
+          description: Kept encrypted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MaskedTaxId" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/practices/{id}/tax-id/full:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Practices]
+      operationId: readTaxId
+      summary: The whole tax id. Reading it leaves an entry in the audit trail.
+      x-permission: practice.write
+      responses:
+        "200":
+          description: The nine digits
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TaxId" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/providers:
+    get:
+      tags: [Reference]
+      operationId: listProviders
+      summary: Providers by NPI
+      x-permission: reference.read
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProviderPage" }
+        default: { $ref: "#/components/responses/Refused" }
+    post:
+      tags: [Reference]
+      operationId: addProvider
+      summary: Add a provider to a practice
+      x-permission: reference.write
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewProvider" }
+      responses:
+        "201":
+          description: Added
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Provider" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/providers/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Reference]
+      operationId: getProvider
+      summary: One provider
+      x-permission: reference.read
+      responses:
+        "200":
+          description: The provider
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Provider" }
+        default: { $ref: "#/components/responses/Refused" }
+    put:
+      tags: [Reference]
+      operationId: changeProvider
+      summary: Change a provider
+      x-permission: reference.write
+      parameters:
+        - { $ref: "#/components/parameters/IfMatch" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProviderChange" }
+      responses:
+        "200":
+          description: Changed
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Provider" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/payers:
+    get:
+      tags: [Reference]
+      operationId: listPayers
+      summary: Payers by electronic id
+      x-permission: reference.read
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+        - { name: q, in: query, description: "Only payers whose name holds this text or whose electronic id begins with it", schema: { type: string, minLength: 1, maxLength: 60, pattern: "^[^\\x00]+$" } }
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PayerPage" }
+        default: { $ref: "#/components/responses/Refused" }
+    post:
+      tags: [Reference]
+      operationId: addPayer
+      summary: Add a payer
+      x-permission: reference.write
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewPayer" }
+      responses:
+        "201":
+          description: Added
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Payer" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/payers/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Reference]
+      operationId: getPayer
+      summary: One payer
+      x-permission: reference.read
+      responses:
+        "200":
+          description: The payer
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Payer" }
+        default: { $ref: "#/components/responses/Refused" }
+    put:
+      tags: [Reference]
+      operationId: changePayer
+      summary: Change a payer
+      x-permission: reference.write
+      parameters:
+        - { $ref: "#/components/parameters/IfMatch" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PayerChange" }
+      responses:
+        "200":
+          description: Changed
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Payer" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/payers/{id}/rules:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Reference]
+      operationId: listPayerRules
+      summary: Rules of a payer, the newest first
+      x-permission: reference.read
+      parameters:
+        - { name: day, in: query, description: "Only what is valid on this day", schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: The rules
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PayerRuleList" }
+        default: { $ref: "#/components/responses/Refused" }
+    post:
+      tags: [Reference]
+      operationId: addPayerRule
+      summary: Add a rule. Two rules of a payer never share a day.
+      x-permission: reference.write
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+        - { $ref: "#/components/parameters/IfMatch" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PayerRuleTerms" }
+      responses:
+        "201":
+          description: Added
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PayerRule" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/payers/{id}/rules/{ruleId}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+      - { $ref: "#/components/parameters/RuleId" }
+    put:
+      tags: [Reference]
+      operationId: changePayerRule
+      summary: Change a rule or its days
+      x-permission: reference.write
+      parameters:
+        - { $ref: "#/components/parameters/IfMatch" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PayerRuleTerms" }
+      responses:
+        "200":
+          description: Changed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PayerRule" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/adjustment-roles:
+    get:
+      tags: [Reference]
+      operationId: listAdjustmentRoles
+      summary: What each adjustment reason means, by reason
+      x-permission: reference.read
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdjustmentRolePage" }
+        default: { $ref: "#/components/responses/Refused" }
+    post:
+      tags: [Reference]
+      operationId: addAdjustmentRole
+      summary: Give an adjustment reason a meaning
+      x-permission: reference.write
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewAdjustmentRole" }
+      responses:
+        "201":
+          description: Added
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdjustmentRole" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/adjustment-roles/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    put:
+      tags: [Reference]
+      operationId: changeAdjustmentRole
+      summary: Change the meaning of a reason
+      x-permission: reference.write
+      parameters:
+        - { $ref: "#/components/parameters/IfMatch" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdjustmentRoleChange" }
+      responses:
+        "200":
+          description: Changed
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdjustmentRole" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/code-sets:
+    get:
+      tags: [CodeSets]
+      operationId: listCodeSets
+      summary: Code lists, the newest first
+      x-permission: reference.read
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CodeSetPage" }
+        default: { $ref: "#/components/responses/Refused" }
+    post:
+      tags: [CodeSets]
+      operationId: addCodeSet
+      summary: Announce a code list and confirm its licence
+      x-permission: reference.write
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewCodeSet" }
+      responses:
+        "201":
+          description: Added. Its file comes next.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CodeSet" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/code-sets/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [CodeSets]
+      operationId: getCodeSet
+      summary: One code list with the result of its load
+      x-permission: reference.read
+      responses:
+        "200":
+          description: The code list
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CodeSet" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/code-sets/{id}/file:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [CodeSets]
+      operationId: loadCodeSet
+      summary: Load the file of a code list. A repeated load replaces the one before.
+      x-permission: reference.write
+      x-repeatable: true
+      requestBody:
+        description: The file. An empty one is refused like any other wrong file.
+        content:
+          text/csv:
+            schema: { type: string, format: binary }
+      responses:
+        "200":
+          description: CHECKED when every row is right, otherwise REFUSED with the first 100 wrong rows
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CodeSet" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/code-sets/{id}/activate:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [CodeSets]
+      operationId: activateCodeSet
+      summary: Use a checked code list from its first day on
+      x-permission: reference.write
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      responses:
+        "200":
+          description: In use
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CodeSet" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/codes:
+    get:
+      tags: [CodeSets]
+      operationId: findCodes
+      summary: Codes that begin with a text or describe it
+      x-permission: reference.read
+      parameters:
+        - { name: kind, in: query, required: true, schema: { $ref: "#/components/schemas/CodeKind" } }
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 1, maxLength: 60 } }
+        - { name: day, in: query, description: "Only what is valid on this day", schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: Up to 20 codes of the list in use on that day, today without a day
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CodeList" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/codes/{kind}/{code}:
+    get:
+      tags: [CodeSets]
+      operationId: getCode
+      summary: One code of the list in use on a day
+      x-permission: reference.read
+      parameters:
+        - { name: kind, in: path, required: true, schema: { $ref: "#/components/schemas/CodeKind" } }
+        - { name: code, in: path, required: true, schema: { type: string, pattern: "^[A-Z0-9][A-Z0-9.-]{0,19}$" } }
+        - { name: day, in: query, description: "Only what is valid on this day", schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: The code
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Code" }
         default: { $ref: "#/components/responses/Refused" }
   /api/billing/v1/roles:
     get:
@@ -469,6 +914,11 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    RuleId:
+      name: ruleId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
     LetterId:
       name: id
       in: path
@@ -579,6 +1029,252 @@ components:
         npi: { type: string, pattern: "^[0-9]{10}$" }
         timeZone: { type: string, example: America/Chicago }
         status: { $ref: "#/components/schemas/PracticeStatus" }
+    TaxId:
+      type: object
+      required: [taxId]
+      properties:
+        taxId: { type: string, pattern: "^[0-9]{9}$" }
+    MaskedTaxId:
+      type: object
+      properties:
+        masked: { type: string, description: "Missing while none was set", example: "*****1234" }
+    ActiveState:
+      type: string
+      enum: [ACTIVE, INACTIVE]
+    Provider:
+      type: object
+      required: [id, practiceId, npi, firstName, lastName, status, version]
+      properties:
+        id: { type: string, format: uuid }
+        practiceId: { type: string, format: uuid }
+        npi: { type: string }
+        firstName: { type: string }
+        lastName: { type: string }
+        taxonomy: { type: string }
+        status: { $ref: "#/components/schemas/ActiveState" }
+        version: { type: integer, format: int32 }
+    ProviderPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Provider" }
+        next: { type: string }
+    NewProvider:
+      type: object
+      required: [practiceId, npi, firstName, lastName]
+      properties:
+        practiceId: { type: string, format: uuid }
+        npi: { type: string, pattern: "^[0-9]{10}$" }
+        firstName: { type: string, minLength: 1, maxLength: 60, pattern: '^[^\x00]+$' }
+        lastName: { type: string, minLength: 1, maxLength: 60, pattern: '^[^\x00]+$' }
+        taxonomy: { type: string, pattern: "^[A-Z0-9]{10}$" }
+    ProviderChange:
+      type: object
+      required: [firstName, lastName, status]
+      properties:
+        firstName: { type: string, minLength: 1, maxLength: 60, pattern: '^[^\x00]+$' }
+        lastName: { type: string, minLength: 1, maxLength: 60, pattern: '^[^\x00]+$' }
+        taxonomy: { type: string, pattern: "^[A-Z0-9]{10}$" }
+        status: { $ref: "#/components/schemas/ActiveState" }
+    PayerKind:
+      type: string
+      enum: [COMMERCIAL, GOVERNMENT]
+    Payer:
+      type: object
+      required: [id, electronicId, name, kind, claimFilingIndicator, supportsAttachments, status, version]
+      properties:
+        id: { type: string, format: uuid }
+        electronicId: { type: string }
+        name: { type: string }
+        kind: { $ref: "#/components/schemas/PayerKind" }
+        claimFilingIndicator: { type: string }
+        supportsAttachments: { type: boolean }
+        status: { $ref: "#/components/schemas/ActiveState" }
+        version: { type: integer, format: int32 }
+    PayerPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Payer" }
+        next: { type: string }
+    NewPayer:
+      type: object
+      required: [electronicId, name, kind, claimFilingIndicator, supportsAttachments]
+      properties:
+        electronicId: { type: string, pattern: "^[A-Z0-9]{2,20}$" }
+        name: { type: string, minLength: 1, maxLength: 60, pattern: '^[^\x00]+$' }
+        kind: { $ref: "#/components/schemas/PayerKind" }
+        claimFilingIndicator: { type: string, pattern: "^[A-Z0-9]{1,2}$" }
+        supportsAttachments: { type: boolean }
+    PayerChange:
+      type: object
+      required: [name, kind, claimFilingIndicator, supportsAttachments, status]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60, pattern: '^[^\x00]+$' }
+        kind: { $ref: "#/components/schemas/PayerKind" }
+        claimFilingIndicator: { type: string, pattern: "^[A-Z0-9]{1,2}$" }
+        supportsAttachments: { type: boolean }
+        status: { $ref: "#/components/schemas/ActiveState" }
+    FilingUnit:
+      type: string
+      enum: [DAY, YEAR]
+    SecondaryFilingBasis:
+      type: string
+      enum: [PRIMARY_REMIT_DATE, SERVICE_DATE]
+    CorrectedClaimPolicy:
+      type: string
+      enum: [FREQ_7_8, NEW_CLAIM_ONLY]
+    PriorAuthRoute:
+      type: string
+      enum: [FHIR, X12_278, NONE]
+    AppealBasis:
+      type: string
+      enum: [SENT, RECEIVED]
+    AppealLevel:
+      type: object
+      required: [days, basis]
+      properties:
+        days: { type: integer, format: int32, minimum: 1, maximum: 3650 }
+        basis: { $ref: "#/components/schemas/AppealBasis" }
+    PayerRuleTerms:
+      type: object
+      required: [firstDay, filingUnit, filingValue, secondaryFilingBasis, correctedClaimPolicy, correctedFilingDays, priorAuthRoute, appealLevels, noticePresumedDays, omitsPatientShareInReversal]
+      properties:
+        firstDay: { type: string, format: date }
+        lastDay: { type: string, format: date, description: "Last valid day, missing while there is no end" }
+        filingUnit: { $ref: "#/components/schemas/FilingUnit" }
+        filingValue: { type: integer, format: int32, minimum: 1, maximum: 3650 }
+        secondaryFilingBasis: { $ref: "#/components/schemas/SecondaryFilingBasis" }
+        correctedClaimPolicy: { $ref: "#/components/schemas/CorrectedClaimPolicy" }
+        correctedFilingDays: { type: integer, format: int32, minimum: 1, maximum: 3650, description: "Counted from the first remittance" }
+        priorAuthRoute: { $ref: "#/components/schemas/PriorAuthRoute" }
+        appealLevels: { type: array, maxItems: 5, items: { $ref: "#/components/schemas/AppealLevel" } }
+        noticePresumedDays: { type: integer, format: int32, minimum: 0, maximum: 60, description: "Days until a letter counts as received" }
+        overpaymentDays: { type: integer, format: int32, minimum: 1, maximum: 3650, description: "Days to return money, missing when there is no rule" }
+        omitsPatientShareInReversal: { type: boolean, description: "This payer leaves the share of the patient out when it takes a payment back" }
+    PayerRule:
+      type: object
+      required: [id, firstDay, filingUnit, filingValue, secondaryFilingBasis, correctedClaimPolicy, correctedFilingDays, priorAuthRoute, appealLevels, noticePresumedDays, omitsPatientShareInReversal]
+      properties:
+        id: { type: string, format: uuid }
+        firstDay: { type: string, format: date }
+        lastDay: { type: string, format: date, description: "Last valid day, missing while there is no end" }
+        filingUnit: { $ref: "#/components/schemas/FilingUnit" }
+        filingValue: { type: integer, format: int32, minimum: 1, maximum: 3650 }
+        secondaryFilingBasis: { $ref: "#/components/schemas/SecondaryFilingBasis" }
+        correctedClaimPolicy: { $ref: "#/components/schemas/CorrectedClaimPolicy" }
+        correctedFilingDays: { type: integer, format: int32, minimum: 1, maximum: 3650, description: "Counted from the first remittance" }
+        priorAuthRoute: { $ref: "#/components/schemas/PriorAuthRoute" }
+        appealLevels: { type: array, maxItems: 5, items: { $ref: "#/components/schemas/AppealLevel" } }
+        noticePresumedDays: { type: integer, format: int32, minimum: 0, maximum: 60, description: "Days until a letter counts as received" }
+        overpaymentDays: { type: integer, format: int32, minimum: 1, maximum: 3650, description: "Days to return money, missing when there is no rule" }
+        omitsPatientShareInReversal: { type: boolean, description: "This payer leaves the share of the patient out when it takes a payment back" }
+    PayerRuleList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/PayerRule" } }
+    AdjustmentGroup:
+      type: string
+      enum: [PROVIDER, PATIENT, OTHER_PAYER]
+    AdjustmentMeaning:
+      type: string
+      enum: [CONTRACTUAL, PATIENT_DEDUCTIBLE, PATIENT_COINSURANCE, PATIENT_COPAY, PATIENT_NONCOVERED, DENIAL, PRIOR_PAYER, SEQUESTRATION]
+    AdjustmentRole:
+      type: object
+      required: [id, group, reasonCode, role, version]
+      properties:
+        id: { type: string, format: uuid }
+        payerId: { type: string, format: uuid, description: "Missing when it counts for every payer" }
+        payerName: { type: string, description: Missing when it counts for every payer }
+        group: { $ref: "#/components/schemas/AdjustmentGroup" }
+        reasonCode: { type: string }
+        role: { $ref: "#/components/schemas/AdjustmentMeaning" }
+        version: { type: integer, format: int32 }
+    AdjustmentRolePage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/AdjustmentRole" }
+        next: { type: string }
+    NewAdjustmentRole:
+      type: object
+      required: [group, reasonCode, role]
+      properties:
+        payerId: { type: string, format: uuid }
+        group: { $ref: "#/components/schemas/AdjustmentGroup" }
+        reasonCode: { type: string, pattern: "^[A-Z0-9]{1,5}$" }
+        role: { $ref: "#/components/schemas/AdjustmentMeaning" }
+    AdjustmentRoleChange:
+      type: object
+      required: [role]
+      properties:
+        role: { $ref: "#/components/schemas/AdjustmentMeaning" }
+    CodeKind:
+      type: string
+      enum: [PROCEDURE, MODIFIER, DIAGNOSIS, ADJUSTMENT_REASON, REMARK, CLAIM_STATUS_CATEGORY, CLAIM_STATUS, SERVICE_TYPE, PLACE_OF_SERVICE, AUTH_REASON, PAIR_EDIT, UNIT_EDIT]
+    CodeSetStatus:
+      type: string
+      enum: [UPLOADED, CHECKED, ACTIVE, RETIRED, REFUSED]
+    BadRow:
+      type: object
+      required: [detail]
+      properties:
+        line: { type: integer, format: int64 }
+        detail: { type: string }
+    CodeSet:
+      type: object
+      required: [id, kind, name, version, firstDay, source, attestedBy, attestedAt, status, rows, badRows]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { $ref: "#/components/schemas/CodeKind" }
+        name: { type: string }
+        version: { type: string }
+        firstDay: { type: string, format: date }
+        lastDay: { type: string, format: date, description: "Last valid day, missing while there is no end" }
+        source: { type: string }
+        attestedBy: { type: string }
+        attestedAt: { type: string, format: date-time }
+        status: { $ref: "#/components/schemas/CodeSetStatus" }
+        rows: { type: integer, format: int64 }
+        badRows: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/BadRow" } }
+    CodeSetPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/CodeSet" }
+        next: { type: string }
+    NewCodeSet:
+      type: object
+      required: [kind, name, version, firstDay, source, licenceAttested, attestedBy]
+      properties:
+        kind: { $ref: "#/components/schemas/CodeKind" }
+        name: { type: string, minLength: 1, maxLength: 120, pattern: '^[^\x00]+$' }
+        version: { type: string, pattern: "^[A-Za-z0-9._-]{1,30}$" }
+        firstDay: { type: string, format: date }
+        lastDay: { type: string, format: date, description: "Last valid day, missing while there is no end" }
+        source: { type: string, minLength: 1, maxLength: 200, pattern: '^[^\x00]+$' }
+        licenceAttested: { type: boolean, description: "My organisation holds the licence for this list" }
+        attestedBy: { type: string, minLength: 1, maxLength: 120, pattern: '^[^\x00]+$', description: "Name of the person who confirms the licence" }
+    Code:
+      type: object
+      required: [code, description]
+      properties:
+        code: { type: string }
+        description: { type: string }
+    CodeList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, maxItems: 20, items: { $ref: "#/components/schemas/Code" } }
     RoleBook:
       type: object
       required: [roles, neverTogether]

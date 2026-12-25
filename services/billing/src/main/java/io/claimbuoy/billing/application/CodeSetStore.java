@@ -1,0 +1,51 @@
+package io.claimbuoy.billing.application;
+
+import io.claimbuoy.billing.domain.CodeRow;
+import io.claimbuoy.billing.domain.CodeSet;
+import io.claimbuoy.billing.domain.CodeSet.BadRow;
+import io.claimbuoy.billing.domain.Days;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface CodeSetStore {
+
+  record Found(String code, String description) {}
+
+  record Listed(String code, String description, Days effective) {}
+
+  CodeSet add(CodeSet wanted);
+
+  Optional<CodeSet> find(UUID id);
+
+  Optional<CodeSet> inForce(CodeSet.Kind kind, LocalDate on);
+
+  List<CodeSet> before(UUID last, int most);
+
+  boolean beginLoad(UUID id, UUID load);
+
+  void clear(CodeSet set, UUID load);
+
+  List<BadRow> store(CodeSet set, UUID load, List<CodeRow> slice);
+
+  List<BadRow> overlaps(CodeSet set);
+
+  CodeSet endLoad(UUID id, UUID load, CodeSet.Status status, long rows, List<BadRow> bad);
+
+  void abandonLoad(UUID id, UUID load);
+
+  void removeAbandonedLoads();
+
+  void lockKind(CodeSet.Kind kind);
+
+  boolean wouldSplitAnother(CodeSet set);
+
+  void giveWayTo(CodeSet set);
+
+  Optional<CodeSet> activate(UUID id);
+
+  List<Listed> listed(UUID set, String code);
+
+  List<Found> search(UUID set, String text, LocalDate on, int most);
+}

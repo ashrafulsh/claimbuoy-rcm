@@ -27,6 +27,16 @@ public final class Faults {
         "Write %d to %d characters without a space at the ends.".formatted(shortest, longest));
   }
 
+  public Faults search(String value, String pointer, int longest) {
+    if (value.indexOf('\0') >= 0) {
+      throw Problems.textInvalid();
+    }
+    return unless(
+        !value.isEmpty() && value.length() <= longest,
+        pointer,
+        "Write 1 to %d characters.".formatted(longest));
+  }
+
   public Faults matches(String value, Pattern form, String pointer, String detail) {
     return unless(value != null && form.matcher(value).matches(), pointer, detail);
   }

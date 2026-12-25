@@ -6,13 +6,9 @@ import io.claimbuoy.platform.tenancy.TenantScope;
 import io.claimbuoy.platform.web.Grants;
 import io.claimbuoy.platform.web.GrantsSource;
 import java.time.Duration;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,8 +34,7 @@ class StoredGrants implements GrantsSource, GrantsCache {
   private final TransactionTemplate transaction;
   private final StringRedisTemplate redis;
   private final JsonMapper json;
-  private final Map<String, CompletableFuture<Optional<Grants>>> running =
-      new ConcurrentHashMap<>();
+  private final SingleFlight<Optional<Grants>> reads = new SingleFlight<>();
 
   StoredGrants(
       JdbcClient database,
@@ -63,7 +58,7 @@ class StoredGrants implements GrantsSource, GrantsCache {
       }
       LOG.error("the stored grants belong to somebody else");
     }
-    return once(key, () -> read(tenant, subject, key));
+    return reads.once(key, () -> read(tenant, subject, key));
   }
 
   @Override
@@ -74,28 +69,6 @@ class StoredGrants implements GrantsSource, GrantsCache {
           redis.opsForValue().set(key, CHANGED, READS_IN_FLIGHT);
           return key;
         });
-  }
-
-  private Optional<Grants> once(String key, Supplier<Optional<Grants>> read) {
-    CompletableFuture<Optional<Grants>> mine = new CompletableFuture<>();
-    CompletableFuture<Optional<Grants>> other = running.putIfAbsent(key, mine);
-    if (other != null) {
-      try {
-        return other.join();
-      } catch (CompletionException failed) {
-        throw failed.getCause() instanceof RuntimeException cause ? cause : failed;
-      }
-    }
-    try {
-      Optional<Grants> found = read.get();
-      mine.complete(found);
-      return found;
-    } catch (RuntimeException failure) {
-      mine.completeExceptionally(failure);
-      throw failure;
-    } finally {
-      running.remove(key);
-    }
   }
 
   private Optional<Grants> read(UUID tenant, UUID subject, String key) {

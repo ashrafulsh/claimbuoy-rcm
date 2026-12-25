@@ -1,22 +1,35 @@
 package io.claimbuoy.billing.config;
 
 import io.claimbuoy.billing.application.Accounts;
+import io.claimbuoy.billing.application.AdjustmentRoleStore;
+import io.claimbuoy.billing.application.AdjustmentRoles;
 import io.claimbuoy.billing.application.CheckAnnouncer;
 import io.claimbuoy.billing.application.CheckedTiers;
+import io.claimbuoy.billing.application.CodeCache;
+import io.claimbuoy.billing.application.CodeSetStore;
+import io.claimbuoy.billing.application.CodeSets;
+import io.claimbuoy.billing.application.Codes;
 import io.claimbuoy.billing.application.GrantsCache;
+import io.claimbuoy.billing.application.PayerStore;
+import io.claimbuoy.billing.application.Payers;
 import io.claimbuoy.billing.application.People;
 import io.claimbuoy.billing.application.PersonStore;
 import io.claimbuoy.billing.application.PracticeStore;
 import io.claimbuoy.billing.application.Practices;
+import io.claimbuoy.billing.application.ProviderStore;
+import io.claimbuoy.billing.application.Providers;
 import io.claimbuoy.billing.application.ReferenceEvents;
 import io.claimbuoy.billing.application.SignIns;
 import io.claimbuoy.billing.application.SystemCheckStore;
 import io.claimbuoy.billing.application.SystemChecks;
+import io.claimbuoy.billing.application.TaxIdStore;
+import io.claimbuoy.billing.application.TaxIds;
 import io.claimbuoy.billing.application.TenantStore;
 import io.claimbuoy.billing.application.Tenants;
 import io.claimbuoy.billing.application.TransitKeyReads;
 import io.claimbuoy.billing.application.Workplaces;
 import io.claimbuoy.platform.audit.Audit;
+import io.claimbuoy.platform.crypto.SealedColumn;
 import io.claimbuoy.platform.crypto.TransitDesk;
 import io.claimbuoy.platform.tenancy.TenantSwitch;
 import io.claimbuoy.platform.tenancy.TenantWalk;
@@ -37,8 +50,55 @@ import org.springframework.transaction.support.TransactionTemplate;
 class BillingConfiguration {
 
   @Bean
-  Practices practices(PracticeStore store, ReferenceEvents events, Audit audit) {
-    return new Practices(store, events, audit);
+  Practices practices(
+      PracticeStore store, TenantStore tenants, ReferenceEvents events, Audit audit) {
+    return new Practices(store, tenants, events, audit);
+  }
+
+  @Bean
+  SealedColumn practiceTaxId() {
+    return new SealedColumn("practice", "tax_id_enc");
+  }
+
+  @Bean
+  TaxIds taxIds(TaxIdStore store, PracticeStore practices, Audit audit) {
+    return new TaxIds(store, practices, audit);
+  }
+
+  @Bean
+  Providers providers(
+      ProviderStore store, PracticeStore practices, TenantStore tenants, Audit audit) {
+    return new Providers(store, practices, tenants, audit);
+  }
+
+  @Bean
+  Payers payers(PayerStore store, ReferenceEvents events, Audit audit) {
+    return new Payers(store, events, audit);
+  }
+
+  @Bean
+  AdjustmentRoles adjustmentRoles(
+      AdjustmentRoleStore store, PayerStore payers, ReferenceEvents events, Audit audit) {
+    return new AdjustmentRoles(store, payers, events, audit);
+  }
+
+  @Bean
+  CodeSets codeSets(
+      CodeSetStore store,
+      Audit audit,
+      Clock clock,
+      MeterRegistry metrics,
+      PlatformTransactionManager transactions) {
+    return new CodeSets(
+        store, audit, clock, metrics.timer("cb.code.load"), new TransactionTemplate(transactions));
+  }
+
+  @Bean
+  Codes codes(
+      CodeSetStore store, CodeCache cache, Clock clock, PlatformTransactionManager transactions) {
+    TransactionTemplate reads = new TransactionTemplate(transactions);
+    reads.setReadOnly(true);
+    return new Codes(store, cache, clock, reads);
   }
 
   @Bean

@@ -97,6 +97,33 @@ public abstract class TenantIsolation {
                 .param(tenant)
                 .update();
           }
+          if (tables.ofTenants().contains("payer_ref")) {
+            client
+                .sql(
+                    """
+                    with payer as (
+                      insert into payer_ref
+                        (payer_id, tenant_id, electronic_id, name, kind, version)
+                      values (gen_random_uuid(), :tenant, 'ZZPAY01', 'Demo Health', 'COMMERCIAL', 0)
+                      returning payer_id)
+                    insert into payer_rule_ref
+                      (id, tenant_id, payer_id, effective, omits_pr_in_reversal)
+                    select gen_random_uuid(), :tenant, payer_id, '[2026-01-01,)', false from payer
+                    """)
+                .param("tenant", tenant)
+                .update();
+          }
+          if (tables.ofTenants().contains("role_map_ref")) {
+            client
+                .sql(
+                    """
+                    insert into role_map_ref
+                      (id, tenant_id, group_code, reason_code, role, version)
+                    values (gen_random_uuid(), ?, 'PROVIDER', 'ZZ001', 'CONTRACTUAL', 0)
+                    """)
+                .param(tenant)
+                .update();
+          }
           if (tables.ofTenants().contains("audit_copy")) {
             client
                 .sql(
@@ -172,12 +199,10 @@ public abstract class TenantIsolation {
                           .param(owner)
                           .query(String.class)
                           .single());
+          String columns = storedColumns(table);
           String copy =
-              "insert into "
-                  + table
-                  + " select * from jsonb_populate_record(null::"
-                  + table
-                  + ", ?::jsonb)";
+              "insert into %s (%s) select %s from jsonb_populate_record(null::%s, ?::jsonb)"
+                  .formatted(table, columns, columns, table);
           assertThatThrownBy(() -> changed(stranger, copy, row))
               .as(table)
               .rootCause()
@@ -233,6 +258,19 @@ public abstract class TenantIsolation {
 
   private void forEveryTable(Consumer<String> check) {
     assertThat(tables.ofTenants()).allSatisfy(check);
+  }
+
+  private String storedColumns(String table) {
+    return database
+        .sql(
+            """
+            select string_agg(quote_ident(attname), ', ' order by attnum) from pg_attribute
+             where attrelid = ?::regclass and attnum > 0 and not attisdropped
+               and attgenerated = ''
+            """)
+        .param(table)
+        .query(String.class)
+        .single();
   }
 
   private boolean may(String table, String privilege) {

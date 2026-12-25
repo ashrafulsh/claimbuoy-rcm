@@ -47,11 +47,19 @@ record Api(int port, String token) {
     return send("POST", path, body, "Idempotency-Key", UUID.randomUUID().toString());
   }
 
+  Answer upload(String path, String csv) {
+    return sendAs("text/csv", "POST", path, csv);
+  }
+
   Answer send(String method, String path, Object body, String... headers) {
+    return sendAs("application/json", method, path, body, headers);
+  }
+
+  private Answer sendAs(String type, String method, String path, Object body, String... headers) {
     HttpRequest.Builder request =
         HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
             .header("Authorization", "Bearer " + token)
-            .header("Content-Type", "application/json")
+            .header("Content-Type", type)
             .method(
                 method,
                 HttpRequest.BodyPublishers.ofString(

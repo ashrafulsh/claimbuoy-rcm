@@ -18,9 +18,13 @@ public class ReferenceConfiguration {
 
   @Bean
   FlywayConfigurationCustomizer referenceTables() {
+    return tablesOf("db/reference");
+  }
+
+  static FlywayConfigurationCustomizer tablesOf(String folder) {
     return flyway -> {
       List<Location> places = new ArrayList<>(List.of(flyway.getLocations()));
-      places.add(Location.fromPath("classpath:", "db/reference"));
+      places.add(Location.fromPath("classpath:", folder));
       flyway.locations(places.toArray(Location[]::new));
     };
   }
