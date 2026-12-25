@@ -522,7 +522,12 @@ components:
         npi: { type: string }
         memberId: { type: string }
         subscriber: { $ref: "#/components/schemas/AskedPerson" }
-        patient: { $ref: "#/components/schemas/AskedPerson" }
+        patient:
+          type: object
+          nullable: true
+          description: Left out or null when the patient holds the insurance
+          allOf:
+            - $ref: "#/components/schemas/AskedPerson"
         serviceType: { type: string }
         onDate: { type: string, format: date }
     AskedPerson:
