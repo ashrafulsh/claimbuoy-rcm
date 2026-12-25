@@ -25,6 +25,8 @@ import org.springframework.web.bind.annotation.RestController;
 class InquiryController implements InquiriesApi {
 
   private static final Pattern TRACE = Pattern.compile("[A-Z0-9]{20}");
+  private static final String TEXT = "Send a text.";
+  private static final String PERSON = "Name the person with the birth date and the sex.";
 
   private final Inquiries inquiries;
 
@@ -53,13 +55,16 @@ class InquiryController implements InquiriesApi {
         .unless(wish.getCheckId() != null, "#/checkId", "Name the check.")
         .unless(wish.getPracticeId() != null, "#/practiceId", "Name the practice.")
         .unless(wish.getPayerId() != null, "#/payerId", "Name the payer.")
-        .unless(isWhole(wish.getSubscriber()), "#/subscriber", "Name the person with a birth date.")
-        .unless(
-            wish.getPatient() == null || isWhole(wish.getPatient()),
-            "#/patient",
-            "Name the person with a birth date.")
+        .unless(isWhole(wish.getSubscriber()), "#/subscriber", PERSON)
+        .unless(wish.getPatient() == null || isWhole(wish.getPatient()), "#/patient", PERSON)
         .unless(wish.getOnDate() != null, "#/onDate", "Name the day.")
         .matches(wish.getTrace(), TRACE, "#/trace", "Send 20 capital letters or digits.")
+        .unless(wish.getPayerName() != null, "#/payerName", TEXT)
+        .unless(wish.getPayerCode() != null, "#/payerCode", TEXT)
+        .unless(wish.getProviderName() != null, "#/providerName", TEXT)
+        .unless(wish.getNpi() != null, "#/npi", TEXT)
+        .unless(wish.getMemberId() != null, "#/memberId", TEXT)
+        .unless(wish.getServiceType() != null, "#/serviceType", TEXT)
         .raise();
     return new Wish(
         wish.getCheckId(),
@@ -79,7 +84,11 @@ class InquiryController implements InquiriesApi {
   }
 
   private static boolean isWhole(AskedPerson person) {
-    return person != null && person.getBirthDate() != null;
+    return person != null
+        && person.getFirstName() != null
+        && person.getLastName() != null
+        && person.getBirthDate() != null
+        && person.getSex() != null;
   }
 
   private static Claim.Person person(AskedPerson person) {
@@ -90,7 +99,7 @@ class InquiryController implements InquiriesApi {
             person.getFirstName(),
             "",
             person.getBirthDate(),
-            person.getSex() == null ? "" : person.getSex().getValue(),
+            person.getSex().getValue(),
             null);
   }
 

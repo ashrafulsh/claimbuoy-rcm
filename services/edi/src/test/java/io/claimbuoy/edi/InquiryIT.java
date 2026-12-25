@@ -30,6 +30,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
@@ -235,6 +237,28 @@ class InquiryIT {
     other.put("trace", trace);
 
     assertThat(ask(other).statusCode()).isEqualTo(404);
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "payerName",
+        "payerCode",
+        "providerName",
+        "npi",
+        "memberId",
+        "subscriber",
+        "serviceType",
+        "onDate"
+      })
+  void everyPartOfAQuestionIsNeeded(String part) {
+    Map<String, Object> wish = wish(UUID.randomUUID());
+    wish.put(part, null);
+
+    HttpResponse<String> answer = ask(wish);
+
+    assertThat(answer.statusCode()).as(answer.body()).isEqualTo(422);
+    assertThat(answer.body()).contains("#/" + part);
   }
 
   private void askAgain(UUID id) {
