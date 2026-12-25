@@ -1,6 +1,7 @@
 package io.claimbuoy.edi;
 
 import static java.nio.charset.StandardCharsets.US_ASCII;
+import static java.nio.charset.StandardCharsets.UTF_8;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -24,6 +25,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import tools.jackson.databind.json.JsonMapper;
 
 final class StubPartner {
@@ -54,6 +56,9 @@ final class StubPartner {
     volatile CountDownLatch heldPut;
     volatile CountDownLatch heldReply;
     volatile String said = "EB*1**ZA~\nMSG*ZZ CALL WOBBLE";
+    volatile String decided = "HCR*A1*ZZA77";
+    volatile Function<String, byte[]> fhir = asked -> new byte[0];
+    volatile int fhirStatus = 200;
 
     void offer(String id, byte[] content) {
       hashes.put(id, sha256(content));
@@ -125,6 +130,11 @@ final class StubPartner {
         exchange.sendResponseHeaders(mailbox.refuseWith, -1);
       } else if (wanted.equals("realtime")) {
         reply(exchange, mailbox, body);
+      } else if (wanted.startsWith("fhir/")) {
+        byte[] answer = mailbox.fhir.apply(new String(body, UTF_8));
+        exchange.getResponseHeaders().set("Content-Type", "application/fhir+json");
+        exchange.sendResponseHeaders(mailbox.fhirStatus, answer.length);
+        exchange.getResponseBody().write(answer);
       } else if (wanted.equals("out")) {
         if (mailbox.endless) {
           endless(exchange);
@@ -161,6 +171,10 @@ final class StubPartner {
       await(mailbox.heldReply);
     }
     String asked = new String(body, US_ASCII);
+    if (asked.contains("ST*278*")) {
+      send(exchange, Desk.authorization(number(asked) + 500, asked, mailbox.decided));
+      return;
+    }
     String levels = asked.substring(asked.indexOf("HL*1"), asked.indexOf("DMG*"));
     String set =
         "ST*271*0001*005010X279A1~\nBHT*0022*11*ZZ*20261225*1015~\n"
@@ -169,11 +183,19 @@ final class StubPartner {
             + "~\n";
     byte[] answer =
         Desk.envelope(
-            Integer.parseInt(asked.substring(90, 99)) + 500,
+            number(asked) + 500,
             false,
             "HB",
             "005010X279A1",
             set + "SE*%d*0001~\n".formatted(set.split("~").length));
+    send(exchange, answer);
+  }
+
+  private static int number(String asked) {
+    return Integer.parseInt(asked.substring(90, 99));
+  }
+
+  private static void send(HttpExchange exchange, byte[] answer) throws IOException {
     exchange.getResponseHeaders().set("Content-Type", "application/edi-x12");
     exchange.sendResponseHeaders(200, answer.length);
     exchange.getResponseBody().write(answer);

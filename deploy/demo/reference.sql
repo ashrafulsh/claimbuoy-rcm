@@ -3,17 +3,17 @@ begin;
 create temporary table demo_payer (
   electronic_id text, name text, kind text, indicator text, attachments boolean,
   filing_unit text, filing_value integer, basis text, policy text, corrected_days integer,
-  route text, levels jsonb, presumed integer, overpayment integer, omits boolean
+  route text, urgent_hours integer, standard_days integer, levels jsonb, presumed integer, overpayment integer, omits boolean
 ) on commit drop;
 insert into demo_payer values
   ('ZZPAY01', 'Zorblatt Mutual (DEMO)', 'COMMERCIAL', 'ZC', true, 'DAY', 90, 'PRIMARY_REMIT_DATE', 'FREQ_7_8', 180,
-   'FHIR', '[{"days": 180, "basis": "SENT"}]', 0, null, false),
+   'FHIR', null, null, '[{"days": 180, "basis": "SENT"}]', 0, null, false),
   ('ZZPAY02', 'Federal Elder Plan (DEMO)', 'GOVERNMENT', 'ZG', true, 'YEAR', 1, 'SERVICE_DATE', 'NEW_CLAIM_ONLY', 365,
-   'X12_278', '[{"days": 120, "basis": "RECEIVED"}, {"days": 180, "basis": "RECEIVED"}]', 5, 60, false),
+   'X12_278', 72, 7, '[{"days": 120, "basis": "RECEIVED"}, {"days": 180, "basis": "RECEIVED"}]', 5, 60, false),
   ('ZZPAY03', 'Quibble Health HMO (DEMO)', 'COMMERCIAL', 'ZH', false, 'DAY', 180, 'PRIMARY_REMIT_DATE', 'FREQ_7_8', 180,
-   'X12_278', '[{"days": 60, "basis": "SENT"}]', 0, null, false),
+   'X12_278', 72, 7, '[{"days": 60, "basis": "SENT"}]', 0, null, false),
   ('ZZPAY04', 'State Aid Programme (DEMO)', 'GOVERNMENT', 'ZA', false, 'DAY', 180, 'PRIMARY_REMIT_DATE', 'FREQ_7_8', 180,
-   'NONE', '[{"days": 90, "basis": "SENT"}]', 0, 60, true);
+   'NONE', null, null, '[{"days": 90, "basis": "SENT"}]', 0, 60, true);
 
 create temporary table demo_provider (office text, npi text, first_name text, last_name text) on commit drop;
 insert into demo_provider values
@@ -98,9 +98,11 @@ begin
     )
     insert into payer_rule
       (tenant_id, payer_id, effective, filing_unit, filing_value, secondary_filing_basis, corrected_claim_policy,
-       corrected_filing_days, prior_auth_route, appeal_levels, notice_presumed_days, overpayment_days, omits_pr_in_reversal)
+       corrected_filing_days, prior_auth_route, auth_required_masks, auth_urgent_hours, auth_standard_days,
+       appeal_levels, notice_presumed_days, overpayment_days, omits_pr_in_reversal)
       select here, added.id, daterange(first_day, null), filing_unit, filing_value, basis, policy,
-             corrected_days, route, levels, presumed, overpayment, omits
+             corrected_days, route, case when route = 'NONE' then '{}'::text[] else '{ZZ3*}' end, urgent_hours,
+             standard_days, levels, presumed, overpayment, omits
         from added join demo_payer using (electronic_id);
 
     insert into adjustment_role_map (tenant_id, group_code, reason_code, role)

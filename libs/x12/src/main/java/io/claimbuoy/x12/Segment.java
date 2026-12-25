@@ -62,6 +62,16 @@ final class Segment {
     parts.set(wanted - 1, text);
   }
 
+  static Claim.Person person(Segment name, Segment facts) {
+    return new Claim.Person(
+        name.text(3),
+        name.text(4),
+        name.text(5),
+        facts == null ? null : facts.date(2),
+        facts == null ? "" : facts.text(3),
+        null);
+  }
+
   String tag() {
     return tag;
   }

@@ -1,6 +1,9 @@
 package io.claimbuoy.edi.config;
 
 import io.claimbuoy.edi.application.Answering;
+import io.claimbuoy.edi.application.AuthorizationEvents;
+import io.claimbuoy.edi.application.AuthorizationQuestions;
+import io.claimbuoy.edi.application.Authorizations;
 import io.claimbuoy.edi.application.Exchange;
 import io.claimbuoy.edi.application.FileMetrics;
 import io.claimbuoy.edi.application.FileStore;
@@ -68,9 +71,24 @@ class EdiConfiguration {
       FileStore store,
       PartnerStore partners,
       Answering answering,
+      Authorizations authorizations,
       FileMetrics metrics,
       TransactionTemplate transaction) {
-    return new Processing(store, partners, answering, metrics, transaction);
+    return new Processing(store, partners, answering, authorizations, metrics, transaction);
+  }
+
+  @Bean
+  Authorizations authorizations(
+      InquiryStore store,
+      PartnerStore partners,
+      FileStore files,
+      Exchange exchange,
+      AuthorizationQuestions questions,
+      AuthorizationEvents events,
+      TransactionTemplate transaction,
+      Clock clock) {
+    return new Authorizations(
+        store, partners, files, exchange, questions, events, transaction, clock);
   }
 
   @Bean

@@ -16,6 +16,8 @@ const RULE: PayerRule = {
   correctedClaimPolicy: 'FREQ_7_8',
   correctedFilingDays: 180,
   priorAuthRoute: 'FHIR',
+  authRequiredFor: ['ZZ3*'],
+  authUrgentHours: 72,
   appealLevels: [{ days: 180, basis: 'SENT' }],
   noticePresumedDays: 0,
   omitsPatientShareInReversal: false,

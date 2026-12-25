@@ -22,6 +22,8 @@ class PartnerContractTest {
     "GET,/in/status?isa=7,true",
     "get,/out,true",
     "GET,/out/a1,true",
+    "POST,/fhir/Claim/$submit,true",
+    "POST,/fhir/Claim/submit,false",
     "POST,/out/a1/confirm,true",
     "DELETE,/out/a1,false",
     "GET,/out/a1/b2,false",

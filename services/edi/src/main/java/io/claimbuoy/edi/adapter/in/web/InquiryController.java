@@ -1,11 +1,13 @@
 package io.claimbuoy.edi.adapter.in.web;
 
 import io.claimbuoy.edi.adapter.in.web.generated.AskedPerson;
+import io.claimbuoy.edi.adapter.in.web.generated.AuthorizationWords;
 import io.claimbuoy.edi.adapter.in.web.generated.EligibilityBenefit;
 import io.claimbuoy.edi.adapter.in.web.generated.EligibilityFindings;
 import io.claimbuoy.edi.adapter.in.web.generated.EligibilityWish;
 import io.claimbuoy.edi.adapter.in.web.generated.EligibilityWords;
 import io.claimbuoy.edi.adapter.in.web.generated.InquiriesApi;
+import io.claimbuoy.edi.application.Authorizations;
 import io.claimbuoy.edi.application.Exchange.PartnerAway;
 import io.claimbuoy.edi.application.Exchange.PartnerRefused;
 import io.claimbuoy.edi.application.Inquiries;
@@ -29,9 +31,11 @@ class InquiryController implements InquiriesApi {
   private static final String PERSON = "Name the person with the birth date and the sex.";
 
   private final Inquiries inquiries;
+  private final Authorizations authorizations;
 
-  InquiryController(Inquiries inquiries) {
+  InquiryController(Inquiries inquiries, Authorizations authorizations) {
     this.inquiries = inquiries;
+    this.authorizations = authorizations;
   }
 
   @Override
@@ -48,6 +52,11 @@ class InquiryController implements InquiriesApi {
   public ResponseEntity<EligibilityWords> getEligibilityWords(UUID id, UUID tenant) {
     Findings.Words words = inquiries.words(id);
     return ResponseEntity.ok(new EligibilityWords(words.memberId(), words.texts()));
+  }
+
+  @Override
+  public ResponseEntity<AuthorizationWords> getAuthorizationWords(UUID id, UUID tenant) {
+    return ResponseEntity.ok(new AuthorizationWords(authorizations.texts(id)));
   }
 
   private static Wish wanted(EligibilityWish wish) {

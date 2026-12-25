@@ -6,7 +6,9 @@ import io.claimbuoy.billing.domain.CodeSet;
 import io.claimbuoy.billing.domain.Days;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 public interface CodeSetStore {
@@ -44,6 +46,8 @@ public interface CodeSetStore {
   void giveWayTo(CodeSet set);
 
   Optional<CodeSet> activate(UUID id);
+
+  Set<String> known(CodeSet.Kind kind, Map<String, LocalDate> codes);
 
   List<Listed> listed(UUID set, String code);
 

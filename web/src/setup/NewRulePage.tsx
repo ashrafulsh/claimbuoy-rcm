@@ -11,6 +11,7 @@ const USUAL: Partial<PayerRuleTerms> = {
   secondaryFilingBasis: 'PRIMARY_REMIT_DATE',
   correctedClaimPolicy: 'FREQ_7_8',
   priorAuthRoute: 'NONE',
+  authRequiredFor: [],
   appealLevels: [],
   noticePresumedDays: 0,
   omitsPatientShareInReversal: false,

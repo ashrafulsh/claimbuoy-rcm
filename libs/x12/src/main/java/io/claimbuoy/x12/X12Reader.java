@@ -334,6 +334,7 @@ public final class X12Reader {
             case "999" -> new SyntaxAnswerAssembler(handler);
             case "270" -> new EligibilityQuestionAssembler(handler);
             case "271" -> new EligibilityAnswerAssembler(handler);
+            case "278" -> new AuthorizationAssembler(handler);
             default -> new ClaimAnswerAssembler(handler);
           };
       if (!setControls.add(setControl)) {

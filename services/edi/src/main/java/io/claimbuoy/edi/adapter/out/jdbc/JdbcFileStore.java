@@ -538,6 +538,9 @@ class JdbcFileStore implements FileStore {
     List<Map<String, Object>> sets = new ArrayList<>();
     for (int at = 0; at < files.size(); at++) {
       Outgoing file = files.get(at);
+      if (file.controlNumber() == null) {
+        continue;
+      }
       UUID interchange = UUID.randomUUID();
       rows.add(
           Map.of(
@@ -567,22 +570,15 @@ class JdbcFileStore implements FileStore {
   }
 
   @Override
-  public UUID keepAnswer(UUID id, UUID partner, byte[] content, Reading reading, Reason trouble) {
+  public UUID keepAnswer(
+      UUID id, UUID partner, String name, byte[] content, Reading reading, Reason trouble) {
     byte[] hash = sha256(content);
-    int number =
-        reading.interchanges().stream()
-            .mapToInt(Reading.Interchange::controlNumber)
-            .findFirst()
-            .orElse(0);
     State state =
         trouble != null
             ? State.QUARANTINED
             : reading.issues() > 0 ? State.PROCESSED_WITH_ISSUES : State.PROCESSED;
     Optional<UUID> taken =
-        insert(
-            new Arrived(id, partner, null, "271-%09d.txt".formatted(number), hash, content.length),
-            state,
-            trouble);
+        insert(new Arrived(id, partner, null, name, hash, content.length), state, trouble);
     if (taken.isEmpty()) {
       return database
           .sql(

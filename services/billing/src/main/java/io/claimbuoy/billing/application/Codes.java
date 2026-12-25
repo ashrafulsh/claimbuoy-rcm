@@ -7,7 +7,9 @@ import io.claimbuoy.platform.web.Faults;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionOperations;
 
@@ -41,6 +43,10 @@ public class Codes {
         .filter(listed -> listed.effective().contains(day))
         .findFirst()
         .map(listed -> new Found(listed.code(), listed.description()));
+  }
+
+  public Set<String> known(CodeSet.Kind kind, Map<String, LocalDate> codes) {
+    return transaction.execute(status -> store.known(kind, codes));
   }
 
   @Transactional(readOnly = true)

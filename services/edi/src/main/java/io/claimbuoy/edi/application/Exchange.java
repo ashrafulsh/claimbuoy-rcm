@@ -66,6 +66,8 @@ public interface Exchange {
 
   byte[] ask(Line line, byte[] question);
 
+  byte[] askFhir(Line line, String operation, byte[] question);
+
   static Line line(Partner partner, String secret) {
     return new Line(partner.id(), partner.details().address(), secret);
   }

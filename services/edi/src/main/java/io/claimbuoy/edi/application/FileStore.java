@@ -1,7 +1,12 @@
 package io.claimbuoy.edi.application;
 
+import io.claimbuoy.edi.domain.Partner;
 import io.claimbuoy.edi.domain.RawFile;
 import io.claimbuoy.edi.domain.Reading;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.io.UncheckedIOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -21,9 +26,51 @@ public interface FileStore {
       byte[] content,
       String senderId,
       String receiverId,
-      int controlNumber,
+      Integer controlNumber,
       Instant writtenAt,
-      List<Reading.Set> sets) {}
+      List<Reading.Set> sets) {
+
+    @FunctionalInterface
+    interface Writer {
+      void write(OutputStream out) throws IOException;
+    }
+
+    static Outgoing of(
+        Partner partner,
+        String kind,
+        int number,
+        Instant now,
+        List<Reading.Set> sets,
+        Writer writer) {
+      ByteArrayOutputStream out = new ByteArrayOutputStream();
+      try {
+        writer.write(out);
+      } catch (IOException impossible) {
+        throw new UncheckedIOException(impossible);
+      }
+      return new Outgoing(
+          partner, "%s-%09d.txt".formatted(kind, number), out.toByteArray(), number, now, sets);
+    }
+
+    Outgoing(
+        Partner partner,
+        String name,
+        byte[] content,
+        Integer number,
+        Instant now,
+        List<Reading.Set> sets) {
+      this(
+          partner.id(),
+          name,
+          StoredContent.sha256().digest(content),
+          content,
+          partner.details().senderId(),
+          partner.details().receiverId(),
+          number,
+          now,
+          sets);
+    }
+  }
 
   record Filter(RawFile.Direction direction, RawFile.State state, UUID partner) {}
 
@@ -100,7 +147,8 @@ public interface FileStore {
 
   void answered(UUID question);
 
-  UUID keepAnswer(UUID id, UUID partner, byte[] content, Reading reading, RawFile.Reason trouble);
+  UUID keepAnswer(
+      UUID id, UUID partner, String name, byte[] content, Reading reading, RawFile.Reason trouble);
 
   List<UUID> waiting(UUID partner);
 

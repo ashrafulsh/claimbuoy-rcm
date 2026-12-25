@@ -76,6 +76,18 @@ class CoverageIT {
   }
 
   @Test
+  void aCrowdNeverWaitsForEachOtherInACircle() {
+    for (int year = 2001; year <= 2020; year++) {
+      String first = year + "-01-01";
+      String last = year + "-12-31";
+
+      List<Answer> answers = Api.together(12, () -> add(1, first, last));
+
+      assertThat(answers).extracting(Answer::status).containsOnlyOnce(201).containsOnly(201, 422);
+    }
+  }
+
+  @Test
   void aNewMemberIdBeginsANewCoverage() {
     Answer old = add(1, "2026-01-01", "2026-12-31");
     String next = ROOT + "coverages/" + old.id() + "/successor";

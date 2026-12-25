@@ -6,17 +6,10 @@ import io.claimbuoy.edi.domain.ControlNumbers;
 import io.claimbuoy.edi.domain.Partner;
 import io.claimbuoy.edi.domain.Reading;
 import io.claimbuoy.edi.domain.Reading.Interchange;
-import io.claimbuoy.x12.Envelope;
 import io.claimbuoy.x12.SyntaxAnswer;
 import io.claimbuoy.x12.TaOne;
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.OutputStream;
-import java.io.UncheckedIOException;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -27,11 +20,6 @@ public class Answering {
   private static final String PAYMENT = "835";
   private static final String PAYMENT_GROUP = "HP";
   private static final String ANSWER_VERSION = "005010X231A1";
-
-  @FunctionalInterface
-  private interface Writer {
-    void write(OutputStream out) throws IOException;
-  }
 
   private final PartnerStore partners;
   private final FileStore files;
@@ -120,13 +108,13 @@ public class Answering {
             about.createdAt().toLocalTime(),
             about.accepted() ? "A" : "R",
             about.accepted() ? "000" : "022");
-    return outgoing(
+    return Outgoing.of(
         partner,
         "ta1",
         number,
         now,
         List.of(),
-        out -> TaOne.write(out, envelope(partner, number, now), answer));
+        out -> TaOne.write(out, Inquiries.envelope(partner, number, now), answer));
   }
 
   private Outgoing syntaxAnswer(
@@ -137,47 +125,14 @@ public class Answering {
           new Reading.Set(
               group, "999", "%09d".formatted(set + at), ANSWER_VERSION, true, List.of()));
     }
-    return outgoing(
+    return Outgoing.of(
         partner,
         "999",
         number,
         now,
         written,
-        out -> SyntaxAnswer.write(out, envelope(partner, number, now), group, set, payments));
-  }
-
-  private static Envelope envelope(Partner partner, int number, Instant now) {
-    return new Envelope(
-        partner.details().senderId(),
-        partner.details().receiverId(),
-        LocalDateTime.ofInstant(now, ZoneOffset.UTC),
-        number,
-        false);
-  }
-
-  private static Outgoing outgoing(
-      Partner partner,
-      String kind,
-      int number,
-      Instant now,
-      List<Reading.Set> sets,
-      Writer writer) {
-    ByteArrayOutputStream out = new ByteArrayOutputStream();
-    try {
-      writer.write(out);
-    } catch (IOException impossible) {
-      throw new UncheckedIOException(impossible);
-    }
-    byte[] content = out.toByteArray();
-    return new Outgoing(
-        partner.id(),
-        "%s-%09d.txt".formatted(kind, number),
-        StoredContent.sha256().digest(content),
-        content,
-        partner.details().senderId(),
-        partner.details().receiverId(),
-        number,
-        now,
-        sets);
+        out ->
+            SyntaxAnswer.write(
+                out, Inquiries.envelope(partner, number, now), group, set, payments));
   }
 }

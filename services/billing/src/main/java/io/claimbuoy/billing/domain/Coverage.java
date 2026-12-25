@@ -26,4 +26,17 @@ public record Coverage(
   public boolean covers(LocalDate day) {
     return status == Patient.Status.ACTIVE && terms.effective().contains(day);
   }
+
+  public Subscriber holder(Patient patient) {
+    return terms.subscriber() == null ? person(patient) : terms.subscriber();
+  }
+
+  public Subscriber dependent(Patient patient) {
+    return terms.subscriber() == null ? null : person(patient);
+  }
+
+  private static Subscriber person(Patient patient) {
+    Patient.Details details = patient.details();
+    return new Subscriber(details.name(), details.birthDate(), details.sex());
+  }
 }

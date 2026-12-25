@@ -40,6 +40,7 @@ final class StubExchange {
     }
     server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
     server.createContext("/internal/v1/eligibility", this::answer);
+    server.createContext("/internal/v1/authorizations", this::answer);
     server.start();
   }
 
@@ -55,6 +56,11 @@ final class StubExchange {
     words.put(
         "/internal/v1/eligibility/" + check + "/words",
         Map.of("memberId", member, "texts", List.of(texts)));
+  }
+
+  void texts(Object authorization, String... texts) {
+    words.put(
+        "/internal/v1/authorizations/" + authorization + "/words", Map.of("texts", List.of(texts)));
   }
 
   static Map<String, Object> findings(String state, Map<String, Object> more) {

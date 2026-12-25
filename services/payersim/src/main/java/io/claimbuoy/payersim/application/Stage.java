@@ -29,11 +29,17 @@ public class Stage {
   private static final int ANSWER_REQUESTED = 100;
 
   private final Mailbox mailbox;
+  private final AuthorizationStore authorizations;
   private final TransactionTemplate transaction;
   private final Clock clock;
 
-  public Stage(Mailbox mailbox, TransactionTemplate transaction, Clock clock) {
+  public Stage(
+      Mailbox mailbox,
+      AuthorizationStore authorizations,
+      TransactionTemplate transaction,
+      Clock clock) {
     this.mailbox = mailbox;
+    this.authorizations = authorizations;
     this.transaction = transaction;
     this.clock = clock;
   }
@@ -85,7 +91,12 @@ public class Stage {
   }
 
   public int advance(String partner) {
-    return mailbox.deliverNow(partner);
+    return transaction.execute(
+        status -> mailbox.deliverNow(partner) + authorizations.decideNow(partner, clock.instant()));
+  }
+
+  public List<AuthorizationStore.Known> authorizations(String partner) {
+    return authorizations.last(partner, clock.instant());
   }
 
   public void deliverDue() {

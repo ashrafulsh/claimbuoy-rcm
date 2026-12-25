@@ -241,6 +241,7 @@ class JdbcPatientStore implements PatientStore {
                         0))
             .toList();
     whileOrdersAreOnce(
+        patient.id(),
         "#/order",
         () ->
             database
@@ -293,6 +294,7 @@ class JdbcPatientStore implements PatientStore {
     Terms terms = coverage.terms();
     int saved =
         whileOrdersAreOnce(
+            coverage.patientId(),
             "#/content/order",
             () ->
                 database
@@ -363,7 +365,12 @@ class JdbcPatientStore implements PatientStore {
         .list();
   }
 
-  private static <T> T whileOrdersAreOnce(String order, Supplier<T> write) {
+  private <T> T whileOrdersAreOnce(UUID patient, String order, Supplier<T> write) {
+    database
+        .sql("select id from patient where id = :id for no key update")
+        .param("id", patient)
+        .query(UUID.class)
+        .single();
     try {
       return write.get();
     } catch (DataIntegrityViolationException refused) {

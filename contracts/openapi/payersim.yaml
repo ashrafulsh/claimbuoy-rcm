@@ -64,6 +64,42 @@ paths:
               schema: { type: string, format: binary }
         default:
           description: Refused, or the payer did not answer
+  /fhir/Claim/$submit:
+    post:
+      tags: [Mailbox]
+      operationId: submitAuthorization
+      summary: Ask for an authorization with a bundle of FHIR R4. The same trace can be sent again.
+      requestBody:
+        required: true
+        content:
+          application/fhir+json:
+            schema: { type: object }
+      responses:
+        "200":
+          description: A bundle with a ClaimResponse, or an OperationOutcome
+          content:
+            application/fhir+json:
+              schema: { type: object }
+        default:
+          description: Refused, or the payer did not answer
+  /fhir/Claim/$inquire:
+    post:
+      tags: [Mailbox]
+      operationId: inquireAuthorization
+      summary: Ask what became of a request with the bundle of the request
+      requestBody:
+        required: true
+        content:
+          application/fhir+json:
+            schema: { type: object }
+      responses:
+        "200":
+          description: A bundle with a ClaimResponse, or an OperationOutcome
+          content:
+            application/fhir+json:
+              schema: { type: object }
+        default:
+          description: Refused, or the payer did not answer
   /in/status:
     get:
       tags: [Mailbox]

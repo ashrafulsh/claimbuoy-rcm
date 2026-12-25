@@ -1,4 +1,4 @@
-export { Button, Checkbox, Flex, Input, InputNumber, Select } from 'antd'
+export { Button, Checkbox, Flex, Input, InputNumber, Segmented, Select } from 'antd'
 export { ActionButton } from './ActionButton'
 export { AppFrame, type Area } from './AppFrame'
 export { Amount } from './Amount'

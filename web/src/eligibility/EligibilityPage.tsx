@@ -1,9 +1,8 @@
-import { useState } from 'react'
 import { useListPlannedVisits, removePlannedVisit, type PlannedVisit, type PlannedVisitPage } from '../../target/generated/billing'
-import { usePracticeInView } from '../session/PracticeSwitch'
+import { ClientChoice, useClientOfPage } from '../session/ClientOfPage'
 import { useSession } from '../session/session'
 import { dayIn } from '../setup/rules'
-import { ButtonLink, ConfirmAction, DataTable, DayInput, PageHeader, Select, useAddress, type Column } from '../ui'
+import { ButtonLink, ConfirmAction, DataTable, DayInput, PageHeader, useAddress, type Column } from '../ui'
 import { CHECK_STATES, meaningOf } from './words'
 
 const COLUMNS: Column<PlannedVisit>[] = [
@@ -23,16 +22,12 @@ function dayAfter(day: string) {
 }
 
 export function EligibilityPage() {
-  const { me, may } = useSession()
-  const { inView } = usePracticeInView()
+  const { may } = useSession()
   const { read, change } = useAddress()
-  const [other, setOther] = useState<string>()
-  const practice = inView ?? me.practices.find(({ id }) => id === other) ?? me.practices[0]
+  const client = useClientOfPage()
+  const { practice } = client
   const date = read('date') ?? dayAfter(dayIn(Intl.DateTimeFormat().resolvedOptions().timeZone))
-  const cursor = read('cursor') ?? undefined
-  const [mark, setMark] = useState({ cursor, of: practice?.id })
-  if (mark.cursor !== cursor) setMark({ cursor, of: practice?.id })
-  const list = useListPlannedVisits<PlannedVisitPage, Error>({ practiceId: practice?.id ?? '', date, ...(cursor && mark.of === practice?.id ? { cursor } : {}) }, { query: { enabled: Boolean(practice) } })
+  const list = useListPlannedVisits<PlannedVisitPage, Error>({ practiceId: practice?.id ?? '', date, ...client.cursor }, { query: { enabled: Boolean(practice) } })
   const writes = may('eligibility.write')
 
   return (
@@ -51,20 +46,13 @@ export function EligibilityPage() {
             }}
           />
         </div>
-        {inView || me.practices.length < 2 ? null : (
-          <div className="cb-field">
-            <label htmlFor="visits-client">Client</label>
-            <Select
-              id="visits-client"
-              value={practice?.id ?? ''}
-              options={me.practices.map(({ id, code, name }) => ({ value: id, label: `${name} (${code})` }))}
-              onChange={(id: string) => {
-                setOther(id)
-                change({ date })
-              }}
-            />
-          </div>
-        )}
+        <ClientChoice
+          id="visits-client"
+          client={client}
+          onChange={() => {
+            change({ date })
+          }}
+        />
       </div>
       <DataTable
         name="planned-visits"

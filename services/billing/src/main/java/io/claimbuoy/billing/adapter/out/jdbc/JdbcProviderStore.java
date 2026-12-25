@@ -85,7 +85,7 @@ class JdbcProviderStore implements ProviderStore {
   }
 
   @Override
-  public List<Provider> after(String position, int most) {
+  public List<Provider> after(String position, UUID practice, String text, int most) {
     return database
         .sql(
             "select "
@@ -93,9 +93,14 @@ class JdbcProviderStore implements ProviderStore {
                 + """
                    from provider
                   where (npi || practice_id) collate "C" > :after
+                    and (cast(:practice as uuid) is null or practice_id = :practice)
+                    and (cast(:text as text) is null or starts_with(npi, :text)
+                         or strpos(lower(last_name || ', ' || first_name), lower(:text)) > 0)
                   order by (npi || practice_id) collate "C" limit :most
                 """)
         .param("after", position)
+        .param("practice", practice)
+        .param("text", text)
         .param("most", most)
         .query(Provider.class)
         .list();

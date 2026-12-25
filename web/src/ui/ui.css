@@ -372,6 +372,11 @@ body {
 .cb-choice-notes p {
   margin: var(--cb-space-2) 0 0;
 }
+.cb-tabs.cb-tabs {
+  max-width: 100%;
+  margin-block: var(--cb-space-3);
+  overflow-x: auto;
+}
 .cb-section-head {
   display: flex;
   flex-wrap: wrap;

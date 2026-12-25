@@ -33,13 +33,21 @@ public record PayerRule(UUID id, Days effective, Terms terms) {
 
   public record AppealLevel(int days, AppealBasis basis) {}
 
+  public record Authorizations(
+      PriorAuthRoute route, List<String> requiredFor, Integer urgentHours, Integer standardDays) {
+
+    public Authorizations {
+      requiredFor = List.copyOf(requiredFor);
+    }
+  }
+
   public record Terms(
       FilingUnit filingUnit,
       int filingValue,
       SecondaryFilingBasis secondaryFilingBasis,
       CorrectedClaimPolicy correctedClaimPolicy,
       int correctedFilingDays,
-      PriorAuthRoute priorAuthRoute,
+      Authorizations authorizations,
       List<AppealLevel> appealLevels,
       int noticePresumedDays,
       Integer overpaymentDays,

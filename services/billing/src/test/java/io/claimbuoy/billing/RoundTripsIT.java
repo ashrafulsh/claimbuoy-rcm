@@ -5,9 +5,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.claimbuoy.billing.Api.Answer;
 import io.claimbuoy.billing.Office.Worker;
 import io.claimbuoy.billing.application.EligibilityChecks;
+import io.claimbuoy.billing.application.PriorAuths;
 import io.claimbuoy.billing.application.SystemChecks;
 import io.claimbuoy.billing.domain.EligibilityCheck.Findings;
 import io.claimbuoy.billing.domain.EligibilityCheck.State;
+import io.claimbuoy.billing.domain.PriorAuth;
 import io.claimbuoy.billing.domain.Tier;
 import io.claimbuoy.testkit.RoundTrips;
 import io.claimbuoy.testkit.SignedTokens;
@@ -45,6 +47,7 @@ class RoundTripsIT {
   @Autowired private RoundTrips trips;
   @Autowired private SystemChecks checks;
   @Autowired private EligibilityChecks eligibility;
+  @Autowired private PriorAuths authorizations;
 
   private record Filled(
       Office office,
@@ -256,6 +259,82 @@ class RoundTripsIT {
             office.inside(
                 () -> {
                   eligibility.answered(answers);
+                  return null;
+                }));
+  }
+
+  @Test
+  void manyAnswersAboutAuthorizationsAreStoredAsOneIs() {
+    AuthOffice clinic = new AuthOffice(database, transactions, port, "X12_278");
+    UUID known = clinic.sent(1);
+
+    int one = deciding(clinic, known, 1);
+    int read = reading(clinic);
+    int many = deciding(clinic, known, 50);
+    int readAll = reading(clinic);
+
+    assertThat(many)
+        .as("%s", String.join("\n", trips.seen()))
+        .isEqualTo(one)
+        .isLessThanOrEqualTo(3);
+    assertThat(readAll)
+        .as("%s", String.join("\n", trips.seen()))
+        .isEqualTo(read)
+        .isLessThanOrEqualTo(3 + AUDIT);
+  }
+
+  private int reading(AuthOffice clinic) {
+    return trips.during(() -> clinic.shown("&limit=100"));
+  }
+
+  private int deciding(AuthOffice clinic, UUID known, int rows) {
+    Map<UUID, PriorAuth.Answer> answers =
+        clinic
+            .office
+            .inside(
+                () ->
+                    database
+                        .sql(
+                            """
+                            with more as (
+                              insert into prior_auth
+                                (tenant_id, practice_id, patient_id, coverage_id, provider_id,
+                                 urgency, route, state, asked_at, sent_at)
+                              select tenant_id, practice_id, patient_id, coverage_id, provider_id,
+                                     urgency, route, 'SENT', now(), now()
+                                from prior_auth, generate_series(1, :rows) where id = :known
+                              returning id, tenant_id, practice_id),
+                            lines as (
+                              insert into prior_auth_line
+                                (prior_auth_id, tenant_id, practice_id, code, requested_units,
+                                 wanted)
+                              select id, tenant_id, practice_id, 'ZZ301', 1,
+                                     '[2026-01-01,2026-02-01)' from more)
+                            select id from more
+                            """)
+                        .param("rows", rows)
+                        .param("known", known)
+                        .query(UUID.class)
+                        .list())
+            .stream()
+            .collect(
+                Collectors.toMap(
+                    Function.identity(),
+                    id ->
+                        new PriorAuth.Answer(
+                            PriorAuth.State.DENIED,
+                            null,
+                            null,
+                            null,
+                            false,
+                            List.of(new PriorAuth.Granted("ZZ301", 0, null)),
+                            null)));
+    assertThat(answers).hasSize(rows);
+    return trips.during(
+        () ->
+            clinic.office.inside(
+                () -> {
+                  authorizations.answered(answers);
                   return null;
                 }));
   }

@@ -36,6 +36,7 @@ import io.claimbuoy.platform.web.EntityTags;
 import io.claimbuoy.platform.web.Page;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -55,8 +56,9 @@ class ReferenceController implements ReferenceApi {
   }
 
   @Override
-  public ResponseEntity<ProviderPage> listProviders(Integer limit, String cursor) {
-    Page<io.claimbuoy.billing.domain.Provider> page = providers.page(cursor, limit);
+  public ResponseEntity<ProviderPage> listProviders(
+      Integer limit, String cursor, UUID practiceId, String q) {
+    Page<io.claimbuoy.billing.domain.Provider> page = providers.page(practiceId, q, cursor, limit);
     return ResponseEntity.ok(
         new ProviderPage(page.items().stream().map(ReferenceController::shown).toList())
             .next(page.next()));
@@ -253,13 +255,16 @@ class ReferenceController implements ReferenceApi {
             same(SecondaryFilingBasis.class, terms.secondaryFilingBasis()),
             CorrectedClaimPolicy.fromValue(terms.correctedClaimPolicy().name()),
             terms.correctedFilingDays(),
-            PriorAuthRoute.fromValue(terms.priorAuthRoute().name()),
+            PriorAuthRoute.fromValue(terms.authorizations().route().name()),
+            terms.authorizations().requiredFor(),
             terms.appealLevels().stream()
                 .map(level -> new AppealLevel(level.days(), same(AppealBasis.class, level.basis())))
                 .toList(),
             terms.noticePresumedDays(),
             terms.omitsPatientShareInReversal())
         .lastDay(rule.effective().last())
+        .authUrgentHours(terms.authorizations().urgentHours())
+        .authStandardDays(terms.authorizations().standardDays())
         .overpaymentDays(terms.overpaymentDays());
   }
 
@@ -276,10 +281,16 @@ class ReferenceController implements ReferenceApi {
             : io.claimbuoy.billing.domain.PayerRule.CorrectedClaimPolicy.valueOf(
                 wanted.getCorrectedClaimPolicy().getValue()),
         number(wanted.getCorrectedFilingDays()),
-        wanted.getPriorAuthRoute() == null
-            ? null
-            : io.claimbuoy.billing.domain.PayerRule.PriorAuthRoute.valueOf(
-                wanted.getPriorAuthRoute().getValue()),
+        new io.claimbuoy.billing.domain.PayerRule.Authorizations(
+            wanted.getPriorAuthRoute() == null
+                ? null
+                : io.claimbuoy.billing.domain.PayerRule.PriorAuthRoute.valueOf(
+                    wanted.getPriorAuthRoute().getValue()),
+            Optional.ofNullable(wanted.getAuthRequiredFor()).orElseGet(List::of).stream()
+                .map(mask -> mask == null ? "" : mask)
+                .toList(),
+            wanted.getAuthUrgentHours(),
+            wanted.getAuthStandardDays()),
         levels == null ? List.of() : levels.stream().map(ReferenceController::level).toList(),
         number(wanted.getNoticePresumedDays()),
         wanted.getOverpaymentDays(),

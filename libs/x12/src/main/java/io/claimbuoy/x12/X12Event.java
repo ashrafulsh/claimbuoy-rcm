@@ -21,7 +21,9 @@ public sealed interface X12Event
         X12Event.AckGroup,
         X12Event.AckClaim,
         X12Event.EligibilityAsked,
-        X12Event.EligibilityAnswer {
+        X12Event.EligibilityAnswer,
+        X12Event.AuthorizationAsked,
+        X12Event.AuthorizationAnswer {
 
   record InterchangeStart(Envelope envelope) implements X12Event {}
 
@@ -196,4 +198,33 @@ public sealed interface X12Event
   }
 
   record Period(String kind, LocalDate from, LocalDate to) {}
+
+  record AuthorizationAsked(AuthorizationRequest request) implements X12Event {}
+
+  record AuthorizationAnswer(
+      List<String> traces,
+      Decision decision,
+      List<String> refusals,
+      List<String> messages,
+      List<ServiceAnswer> services,
+      LocalDate from,
+      LocalDate to)
+      implements X12Event {
+    public AuthorizationAnswer {
+      traces = List.copyOf(traces);
+      refusals = List.copyOf(refusals);
+      messages = List.copyOf(messages);
+      services = List.copyOf(services);
+    }
+
+    @Override
+    public String toString() {
+      return "AuthorizationAnswer[services=" + services.size() + "]";
+    }
+  }
+
+  record Decision(String action, String number, String reason) {}
+
+  record ServiceAnswer(
+      String code, Integer units, LocalDate from, LocalDate to, Decision decision) {}
 }

@@ -1,7 +1,10 @@
 package io.claimbuoy.payersim.config;
 
+import io.claimbuoy.payersim.application.AuthorizationDesk;
+import io.claimbuoy.payersim.application.AuthorizationStore;
 import io.claimbuoy.payersim.application.Mailbox;
 import io.claimbuoy.payersim.application.PartnerDesk;
+import io.claimbuoy.payersim.application.Silence;
 import io.claimbuoy.payersim.application.Stage;
 import java.time.Clock;
 import java.time.Duration;
@@ -32,19 +35,46 @@ class SimulatorConfiguration {
   }
 
   @Bean
+  Silence silence(@Value("${claimbuoy.silence}") Duration length) {
+    return new Silence(length);
+  }
+
+  @Bean
+  AuthorizationDesk authorizationDesk(
+      Mailbox mailbox,
+      AuthorizationStore store,
+      PlatformTransactionManager transactions,
+      Clock clock,
+      @Value("${claimbuoy.decide-after}") Duration decideAfter,
+      Silence silence) {
+    return new AuthorizationDesk(
+        mailbox, store, new TransactionTemplate(transactions), clock, decideAfter, silence);
+  }
+
+  @Bean
   PartnerDesk partnerDesk(
       Mailbox mailbox,
       PlatformTransactionManager transactions,
       Clock clock,
       @Value("${claimbuoy.answer-after}") Duration answerAfter,
-      @Value("${claimbuoy.silence}") Duration silence) {
+      Silence silence,
+      AuthorizationDesk authorizations) {
     return new PartnerDesk(
-        mailbox, new TransactionTemplate(transactions), clock, answerAfter, silence);
+        mailbox,
+        new TransactionTemplate(transactions),
+        clock,
+        answerAfter,
+        silence,
+        authorizations);
   }
 
   @Bean
-  Stage stage(Mailbox mailbox, PlatformTransactionManager transactions, Clock clock) {
-    return new Stage(mailbox, new TransactionTemplate(transactions), clock);
+  Stage stage(
+      Mailbox mailbox,
+      AuthorizationStore authorizations,
+      PlatformTransactionManager transactions,
+      Clock clock) {
+    return new Stage(mailbox, authorizations, new TransactionTemplate(transactions), clock);
   }
 
   @Bean

@@ -43,7 +43,7 @@ class TenantIsolationIT extends TenantIsolation {
                     """
                     with one as (
                       insert into provider (tenant_id, practice_id, npi, first_name, last_name)
-                      select tenant_id, id, npi, 'Ada', 'Demo' from practice),
+                      select tenant_id, id, npi, 'Ada', 'Demo' from practice returning id),
                     two as (
                       insert into payer
                         (tenant_id, electronic_id, name, kind, claim_filing_indicator)
@@ -113,7 +113,23 @@ class TenantIsolationIT extends TenantIsolation {
                       insert into planned_visit
                         (tenant_id, practice_id, patient_id, coverage_id, visit_date, source)
                       select :tenant, practice_id, patient_id, id, '2026-07-31', 'PERSON'
-                        from fourteen)
+                        from fourteen),
+                    seventeen as (
+                      insert into prior_auth
+                        (tenant_id, practice_id, patient_id, coverage_id, provider_id, urgency,
+                         route)
+                      select :tenant, practice_id, patient_id, fourteen.id, one.id, 'STANDARD',
+                             'MANUAL' from fourteen, one
+                      returning id, practice_id),
+                    eighteen as (
+                      insert into prior_auth_line
+                        (prior_auth_id, tenant_id, practice_id, code, requested_units, wanted)
+                      select id, :tenant, practice_id, 'ZZ301', 2, '[2026-07-01,2026-08-01)'
+                        from seventeen),
+                    nineteen as (
+                      insert into prior_auth_answer
+                        (prior_auth_id, tenant_id, practice_id, at, state, counted)
+                      select id, :tenant, practice_id, now(), 'PENDED', true from seventeen)
                     insert into adjustment_role_map (tenant_id, group_code, reason_code, role)
                     values (:tenant, 'PROVIDER', 'ZZ001', 'CONTRACTUAL')
                     """)

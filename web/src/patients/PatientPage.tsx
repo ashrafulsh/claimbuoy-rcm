@@ -1,6 +1,7 @@
 import { useParams } from 'react-router'
 import { changeEstimate, changePatient, type Coverage, type EstimateChange, type Patient, type PatientChange, type PatientCoverages } from '../../target/generated/billing'
 import { asRead } from '../admin/fields'
+import { PatientAuths } from '../authorizations/PatientAuths'
 import { useSession } from '../session/session'
 import { dayIn } from '../setup/rules'
 import { ACTIVE_STATES } from '../setup/words'
@@ -170,6 +171,7 @@ function DetailSection({ patient, changed, newer }: { patient: Patient; changed:
 }
 
 export function PatientPage() {
+  const { may } = useSession()
   const { id = '' } = useParams()
   return (
     <PatientPart key={id} id={id}>
@@ -190,6 +192,7 @@ export function PatientPage() {
               </p>
             </PageHeader>
             {coverages ? <CoverageSection patient={id} coverages={coverages} today={today} /> : null}
+            {may('priorauth.read') ? <PatientAuths patient={patient} isCovered={coverages?.items.some((one) => ['now', 'later'].includes(coverageState(one, today))) ?? false} /> : null}
             {paysAlone || patient.estimateCents !== undefined ? <EstimateSection patient={patient} changed={changed} newer={newer} /> : null}
             <DetailSection patient={patient} changed={changed} newer={newer} />
           </>

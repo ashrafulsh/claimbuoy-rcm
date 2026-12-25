@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.springframework.dao.DuplicateKeyException;
@@ -308,6 +309,27 @@ class JdbcCodeSetStore implements CodeSetStore {
         .param("id", id)
         .query(this::set)
         .optional();
+  }
+
+  @Override
+  public Set<String> known(CodeSet.Kind kind, Map<String, LocalDate> codes) {
+    List<String> asked = List.copyOf(codes.keySet());
+    return database
+        .sql(
+            """
+            select distinct entry.code
+              from unnest(:codes::text[], :days::date[]) wanted (code, day)
+              join code_set on code_set.kind = :kind and code_set.status = 'ACTIVE'
+               and code_set.effective @> wanted.day
+              join code_entry entry on entry.code_set_id = code_set.id
+               and entry.code = wanted.code and entry.effective @> wanted.day
+            """)
+        .param("kind", kind.name())
+        .param("codes", asked.toArray(String[]::new))
+        .param(
+            "days", asked.stream().map(code -> codes.get(code).toString()).toArray(String[]::new))
+        .query(String.class)
+        .set();
   }
 
   @Override

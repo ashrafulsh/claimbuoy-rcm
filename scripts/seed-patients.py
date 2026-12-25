@@ -21,6 +21,7 @@ PARTNERS = HOME + "/api/edi/v1/partners"
 SIMULATOR = "http://127.0.0.1:21414/sim/admin/demo/open"
 CLEARINGHOUSE = "Harbour Clearing (DEMO)"
 VISITS_A_DAY = 25
+REQUESTS_A_PRACTICE = 30
 HERE = pathlib.Path(__file__).resolve().parent
 SEED = 20261222
 GAP = 0.055
@@ -130,6 +131,23 @@ class Desk:
         content = "\n".join(["practice,patient_number,visit_date", *rows])
         return self.ask("POST", API + "/planned-visits/imports", content, **{"Content-Type": "text/csv"})["planned"]
 
+    def authorize(self, practice, patients):
+        provider = self.ask("GET", f"{API}/providers?practiceId={practice}")["items"][0]["id"]
+        today = datetime.date.today()
+        for at, patient in enumerate(patients):
+            first = self.ask("GET", f"{API}/patients/{patient}/coverages")["items"][0]
+            services = [{"code": code, "units": 1 + at % 3} for code in ("ZZ301", "ZZ302")[: 1 + at % 2]]
+            days = {"firstDay": today.isoformat(), "lastDay": (today + datetime.timedelta(days=3 + at * 4)).isoformat()}
+            wanted = {
+                "coverageId": first["head"]["id"],
+                "providerId": provider,
+                "urgency": "URGENT" if at % 7 == 3 else "STANDARD",
+                "lines": [service | days for service in services],
+            }
+            added = self.ask("POST", API + "/prior-auths", wanted)
+            if at % 10 != 9:
+                self.ask("POST", f"{API}/prior-auths/{added['id']}/send")
+
     def estimate(self, details):
         address = f"{API}/patients/{self.look_up(details)[0]['id']}"
         patient = self.ask("GET", address)
@@ -199,16 +217,19 @@ def main(logins):
             connected = True
         payers = {payer["electronicId"]: payer["id"] for payer in desk.ask("GET", API + "/payers?limit=100")["items"]}
         numbers = collections.defaultdict(list)
+        covered = collections.defaultdict(list)
         for code, details, coverages in own:
             wanted = [one | {"payerId": payers[one["payerId"]]} for one in coverages]
             head = desk.add({"practiceId": desk.practices[code], "details": details, "coverages": wanted})
             if head:
                 added += 1
                 numbers[code] += [head["number"]] if coverages else []
+                covered[code] += [head["id"]] if coverages else []
             if not coverages:
                 desk.estimate(details)
         for code, planned in numbers.items():
             desk.plan(code, planned[: 5 * VISITS_A_DAY])
+            desk.authorize(desk.practices[code], covered[code][:REQUESTS_A_PRACTICE])
     print(f"demo patients are ready, {added} are new")
 
 

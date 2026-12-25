@@ -1,6 +1,7 @@
 package io.claimbuoy.testkit;
 
 import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -69,12 +70,13 @@ public final class SignedTokens {
                 grants.get(exchange.getRequestURI().getPath().substring(GRANTS.length()));
             answer(exchange, known == null ? 404 : 200, known == null ? Map.of() : known);
           });
-      server.createContext(
-          "/internal/v1/eligibility-checks/",
+      HttpHandler asked =
           exchange -> {
             Map<String, Object> known = questions.get(exchange.getRequestURI().getPath());
             answer(exchange, known == null ? 404 : 200, known == null ? Map.of() : known);
-          });
+          };
+      server.createContext("/internal/v1/eligibility-checks/", asked);
+      server.createContext("/internal/v1/prior-auths/", asked);
       server.start();
     } catch (IOException refused) {
       throw new UncheckedIOException(refused);
@@ -83,6 +85,10 @@ public final class SignedTokens {
 
   public void question(UUID check, Map<String, Object> question) {
     questions.put("/internal/v1/eligibility-checks/" + check + "/question", question);
+  }
+
+  public void authorization(UUID request, Map<String, Object> question) {
+    questions.put("/internal/v1/prior-auths/" + request + "/question", question);
   }
 
   Map<String, String> settings() {
