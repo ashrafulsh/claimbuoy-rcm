@@ -172,7 +172,8 @@ body {
 .cb-content :not(header, h2, p) + section {
   margin-top: var(--cb-space-6);
 }
-.cb-content .ant-btn + .cb-form {
+.cb-content .ant-btn + .cb-form,
+.cb-form + .cb-list {
   margin-top: var(--cb-space-5);
 }
 .cb-figures {
@@ -418,6 +419,9 @@ body {
   margin: 0;
   padding: var(--cb-space-3) var(--cb-space-4);
   border: 1px solid var(--cb-line);
+}
+.cb-form > .cb-entry {
+  margin-bottom: var(--cb-space-5);
 }
 .cb-entry legend {
   width: auto;
