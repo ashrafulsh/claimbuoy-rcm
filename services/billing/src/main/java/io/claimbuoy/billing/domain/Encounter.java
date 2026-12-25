@@ -16,6 +16,9 @@ public record Encounter(
     UUID patientId,
     UUID providerId,
     Charges charges,
+    List<KeptLine> lines,
+    UUID coverageId,
+    boolean isSelfPay,
     State state,
     UUID parentId,
     String externalRef,
@@ -42,6 +45,12 @@ public record Encounter(
     public boolean canBecome(State next) {
       return this == OPEN && next == FINALIZED || this == FINALIZED && next == VOIDED;
     }
+  }
+
+  public record KeptLine(UUID id, boolean isPriceChanged, UUID authorizationLine) {}
+
+  public Encounter {
+    lines = List.copyOf(lines);
   }
 
   public record Voiding(String reason, UUID requestedBy, UUID approvedBy) {}

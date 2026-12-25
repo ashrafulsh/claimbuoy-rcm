@@ -112,6 +112,9 @@ begin
          (to_jsonb(old) - '{state,void_reason,void_requested_by,void_approved_by,voided_at,version}'::text[]) then
     raise exception 'the encounter is final' using errcode = 'restrict_violation';
   end if;
+  if new.state = 'VOIDED' then
+    new.voided_at := now();
+  end if;
   if new.state = 'VOIDED' and new.void_approved_by is null then
     select time_zone into strict zone from practice where id = new.practice_id;
     if (new.voided_at at time zone zone)::date <> (old.finalized_at at time zone zone)::date then
