@@ -96,6 +96,33 @@ export const routes: RouteObject[] = [
               { path: '/setup/adjustment-roles/new', lazy: async () => ({ Component: (await import('./setup/NewAdjustmentRolePage')).NewAdjustmentRolePage }) },
             ],
           },
+          {
+            element: <OnlyWith permission="contract.read" />,
+            children: [
+              { path: '/setup/contracts', lazy: async () => ({ Component: (await import('./setup/ContractsPage')).ContractsPage }) },
+              { path: '/setup/contracts/:id', lazy: async () => ({ Component: (await import('./setup/ContractPage')).ContractPage }) },
+              { path: '/setup/contracts/:id/try', lazy: async () => ({ Component: (await import('./setup/TryPricePage')).TryPricePage }) },
+            ],
+          },
+          {
+            element: <OnlyWith permission="contract.write" />,
+            children: [
+              { path: '/setup/contracts/new', lazy: async () => ({ Component: (await import('./setup/NewContractPage')).NewContractPage }) },
+            ],
+          },
+          {
+            element: <OnlyWith permission="feeschedule.read" />,
+            children: [
+              { path: '/setup/fee-schedules', lazy: async () => ({ Component: (await import('./setup/FeeSchedulesPage')).FeeSchedulesPage }) },
+              { path: '/setup/fee-schedules/:id', lazy: async () => ({ Component: (await import('./setup/FeeSchedulePage')).FeeSchedulePage }) },
+            ],
+          },
+          {
+            element: <OnlyWith permission="feeschedule.write" />,
+            children: [
+              { path: '/setup/fee-schedules/new', lazy: async () => ({ Component: (await import('./setup/NewFeeSchedulePage')).NewFeeSchedulePage }) },
+            ],
+          },
           { path: '*', element: <PageNotFound /> },
         ],
       },

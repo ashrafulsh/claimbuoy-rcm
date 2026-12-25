@@ -38,7 +38,55 @@ function elementOf(field: unknown) {
   return element instanceof HTMLElement ? element : undefined
 }
 
-export function FormField({ name, label, check, children }: { name: string; label: string; check?: Check; children: ReactNode }) {
+type FieldPath = string | (string | number)[]
+
+export const useField = (name: (string | number)[]): unknown => Form.useWatch(name)
+
+interface FormListProps {
+  name: string
+  add: string
+  most: number
+  fresh: () => object
+  children: (at: number, remove: ReactNode) => ReactNode
+}
+
+export function FormList({ name, add, most, fresh, children }: FormListProps) {
+  return (
+    <Form.List name={name}>
+      {(entries, { add: append, remove }) => (
+        <div className="cb-entries">
+          {entries.map(({ key, name: at }) => (
+            <div key={key}>
+              {children(
+                at,
+                <Button
+                  onClick={() => {
+                    remove(at)
+                  }}
+                >
+                  Remove
+                </Button>,
+              )}
+            </div>
+          ))}
+          {entries.length < most ? (
+            <div>
+              <Button
+                onClick={() => {
+                  append(fresh())
+                }}
+              >
+                {add}
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      )}
+    </Form.List>
+  )
+}
+
+export function FormField({ name, label, check, children }: { name: FieldPath; label: string; check?: Check; children: ReactNode }) {
   const validator = (_rule: unknown, value: unknown) => {
     const fault = check?.(value)
     return fault ? Promise.reject(new Error(fault)) : Promise.resolve()

@@ -4,6 +4,8 @@ export const AREAS = [
     pages: [
       { to: '/setup/providers', label: 'Providers', permission: 'reference.read' },
       { to: '/setup/payers', label: 'Payers', permission: 'reference.read' },
+      { to: '/setup/contracts', label: 'Contracts', permission: 'contract.read' },
+      { to: '/setup/fee-schedules', label: 'Fee schedules', permission: 'feeschedule.read' },
       { to: '/setup/codes', label: 'Code lists', permission: 'reference.read' },
       { to: '/setup/adjustment-roles', label: 'Adjustment reasons', permission: 'reference.read' },
     ],

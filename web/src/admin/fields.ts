@@ -2,6 +2,10 @@ export function filled(what: string) {
   return (value: unknown) => (typeof value === 'string' && value.trim() ? undefined : `Write ${what}.`)
 }
 
+export function picked(what: string) {
+  return (value: unknown) => (value ? undefined : `Pick ${what}.`)
+}
+
 export function matches(pattern: RegExp, fault: string) {
   return (value: unknown) => (typeof value === 'string' && pattern.test(value) ? undefined : fault)
 }

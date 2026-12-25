@@ -31,7 +31,7 @@ test('a new person signs in, and loses access with the next change', async ({ pa
   await page.getByRole('textbox', { name: 'Confirm password' }).fill('own-password-27')
   await page.getByRole('button', { name: 'Submit' }).click()
   await expect(page.getByText(name)).toBeVisible()
-  await expect(page.getByText('Quillfeather Family Practice')).toBeVisible()
+  await expect(page.getByRole('banner').getByText('Quillfeather Family Practice')).toBeVisible()
   const me = () => page.request.get('/api/billing/v1/me').then((answer) => answer.status())
   expect(await me()).toBe(200)
 
