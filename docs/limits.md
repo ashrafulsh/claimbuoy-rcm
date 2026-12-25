@@ -1,0 +1,18 @@
+# Limits
+
+What ClaimBuoy does not do, so that nobody has to find out by surprise.
+
+## Prior authorization
+
+- **No clinical documents.** A payer that asks for records gets them outside of ClaimBuoy. There is no 275 and no FHIR attachment.
+- **No diagnosis in the request.** Payers that decide by diagnosis will ask back or deny.
+- **No questionnaires, and no look-up of the rules of a payer.** The codes that need an authorization are a list on the rule of the payer, and a person keeps it.
+- **The place of a service is always the office** (`11`) in a 278.
+- **FHIR answers are fetched, not received.** A payer that wants to call us when it has decided cannot. We ask every 6 hours.
+- **The FHIR route has the shape of the Da Vinci PAS guide and is not certified.** It was tried with the simulator of this repository only.
+- A change or a withdrawal is not sent to the payer. "Cancel" only stops the use of an authorization here.
+
+## Partners
+
+- Sending a file once needs the promise of the partner that the same file gets the first receipt. A real clearinghouse without this promise needs a rule of its own.
+- The payers, the partner and all people of the demo are invented. ClaimBuoy was not tried with a real clearinghouse.

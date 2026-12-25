@@ -13,7 +13,9 @@ All paths start with the address of the mailbox, for example `http://payersim:21
 | `GET /out` | Lists the files that wait for us. |
 | `GET /out/{id}` | Reads one of them. |
 | `POST /out/{id}/confirm` | Says that we have stored it. The partner then stops offering it. |
-| `POST /realtime` | Asks one question, for example a 270, as `application/edi-x12`. The answer is in the response. |
+| `POST /realtime` | Asks one question, a 270 or a 278, as `application/edi-x12`. The answer is in the response. |
+| `POST /fhir/Claim/$submit` | Asks for an authorization with a FHIR R4 bundle, as `application/fhir+json`. The answer is in the response. |
+| `POST /fhir/Claim/$inquire` | Asks what became of that request, with the same bundle. |
 
 ## A file can be sent again without harm
 
@@ -33,6 +35,16 @@ The partner knows a file by its sender, its control number (`ISA13`) and the SHA
 ## A question that is answered at once
 
 The answer has to be complete within 20 seconds. A partner that is slower gets the same stored bytes again from the queue, up to four times. Asking twice changes nothing at the partner. ClaimBuoy finds the answer to a question by the number in `TRN02`, never by a name, and keeps every answer as a file.
+
+## An authorization
+
+The rule of a payer says by which route it is asked: a 278 over `/realtime`, or a FHIR bundle. The states and the pages are the same for both.
+
+- One request keeps one trace number for its whole life, in `TRN02` or as the identifier of the `Claim`. A partner that gets the same trace again gives the decision it has, and never makes a second one.
+- "Decided later" is `HCR01` = `A4` in a 278 and `outcome` = `queued` in FHIR. ClaimBuoy then asks again every 6 hours, 60 times at most.
+- A partner may put a decided 278 into the mailbox at any time. It is taken like every other file. FHIR answers are only read in the response to a question.
+- An error is an `AAA` segment in a 278 and an `OperationOutcome` in FHIR, also with status 400 or 422.
+- An answer of more than 1 MB, or one with more than 50 levels, is not read. An address inside an answer is never opened.
 
 ## Signature
 

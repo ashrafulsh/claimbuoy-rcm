@@ -79,6 +79,7 @@ Who may do what: [roles and permissions](docs/security/permissions.md). What the
 ## Limits
 
 - All data is invented. No real patient, payer, provider number or code list is in this repository. A company loads the [code lists](docs/licensing/code-sets.md) it has a licence for.
+- What the product does not do: [limits](docs/limits.md).
 - The clearinghouse and the payers are simulated. Nothing is sent to a real one.
 - It has not been audited or certified, for HIPAA or anything else. Do not put real patient data into it.
 

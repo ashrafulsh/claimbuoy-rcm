@@ -84,6 +84,46 @@ test('a new member id ends the old coverage the day before', async ({ page }) =>
   await expect(coverages.getByRole('row', { name: /Jun 30, 2026/ })).toContainText('ended')
 })
 
+for (const { payer, route } of [
+  { payer: 'Quibble Health HMO', route: 'X12 278 message' },
+  { payer: 'Zorblatt Mutual', route: 'Online interface (FHIR)' },
+]) {
+  test(`asks authorization and sees it approved by ${route}`, async ({ page }) => {
+    test.setTimeout(60_000)
+    await page.goto('/patients/new')
+    await page.getByLabel('First name', { exact: true }).fill(payer.startsWith('Q') ? 'Hollis' : 'Greta')
+    await page.getByLabel('Last name', { exact: true }).fill(lastName)
+    await page.getByLabel('Birth date', { exact: true }).fill('1968-08-21')
+    await pick(page, 'Sex as a claim says it', 'Unknown')
+    await fillCoverage(page, 'Coverage 1', payer, `ZZM${own.slice(-7, -2)}01`)
+    await page.getByRole('button', { name: 'Register patient' }).click()
+    await page.getByRole('link', { name: 'New request' }).click()
+
+    const today = new Date().toISOString().slice(0, 10)
+    await pick(page, 'Who gives the service', 'Brackwater, Ottoline')
+    await page.getByLabel('Code').fill('ZZ301')
+    await page.getByLabel('Units').fill('2')
+    await page.getByLabel('From').fill(today)
+    await page.getByLabel('Last day').fill(today)
+    expect(await seriousFindings(page)).toEqual([])
+    await page.getByRole('button', { name: 'Write request' }).click()
+    await expect(page.getByText('The payer was not asked yet.')).toBeVisible()
+    await expect(page.getByText(route)).toBeVisible()
+    await page.getByRole('button', { name: 'Send', exact: true }).click()
+
+    await expect(page.getByText('The payer approved what was asked.')).toBeVisible({ timeout: 20_000 })
+    await expect(page.getByLabel('Services').getByRole('row', { name: /ZZ301/ })).toContainText('2 units')
+    await expect(page.getByLabel('Answers').getByRole('row', { name: /approved/ })).toContainText(/ZZA\d+/)
+    await expect(page).not.toHaveTitle(/Testerson/)
+    expect(await seriousFindings(page)).toEqual([])
+
+    await page.getByRole('link', { name: 'Prior authorizations' }).click()
+    await page.getByText('Ends within 14 days').click()
+    await expect(page.getByLabel('Requests').getByRole('row').nth(1)).toBeVisible()
+    expect(await seriousFindings(page)).toEqual([])
+  })
+}
+
 test('checks eligibility and applies an ended coverage', async ({ page }) => {
   test.setTimeout(60_000)
   const ended = `ZZM${own.slice(-7, -2)}19`
