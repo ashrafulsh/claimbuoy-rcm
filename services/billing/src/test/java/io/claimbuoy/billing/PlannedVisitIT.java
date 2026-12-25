@@ -15,6 +15,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
@@ -194,7 +195,8 @@ class PlannedVisitIT {
     Answer seen = desk.get(VISITS + "?practiceId=" + practice + "&date=" + TOMORROW);
 
     assertThat(seen.body().path("items").get(0).has("check")).isFalse();
-    assertThat(begin(TOMORROW.atTime(6, 0).toInstant(ZoneOffset.UTC), 500)).isEqualTo(1);
+    assertThat(begin(TOMORROW.atTime(1, 0).atZone(ZoneId.of("America/Chicago")).toInstant(), 500))
+        .isEqualTo(1);
   }
 
   @Test

@@ -74,6 +74,14 @@ class WebAutoConfiguration {
   }
 
   @Bean
+  JsonMapperBuilderCustomizer aDayIsNoNumber() {
+    return json ->
+        json.withCoercionConfig(
+            LogicalType.DateTime,
+            day -> day.setCoercion(CoercionInputShape.Integer, CoercionAction.Fail));
+  }
+
+  @Bean
   WebMvcConfigurer anEmptyDayIsNoDay() {
     return new WebMvcConfigurer() {
       @Override
