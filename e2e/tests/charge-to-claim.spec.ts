@@ -14,7 +14,7 @@ async function tabTo(page: Page, wanted: Locator, most = MOST_TABS): Promise<voi
 
 async function choose(page: Page, typed: string, option: string) {
   await page.keyboard.type(typed)
-  await expect(page.locator('.ant-select-dropdown:visible .ant-select-item-option', { hasText: option })).toBeVisible()
+  await expect(page.locator('.ant-select-dropdown:visible .ant-select-item-option', { hasText: option, hasNotText: 'used often' })).toBeVisible()
 }
 
 test.use({ storageState: sessionOf('coder.bo') })
