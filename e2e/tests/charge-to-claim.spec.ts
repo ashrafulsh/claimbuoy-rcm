@@ -73,6 +73,8 @@ test('enters and finalises by keyboard only', async ({ page }) => {
   expect(await seriousFindings(page)).toEqual([])
 
   await page.getByRole('link', { name: 'Visits', exact: true }).click()
+  await page.getByRole('combobox', { name: 'Client in view' }).click()
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option', { hasText: '(QFP)' }).click()
   await page.getByText('Final today').click()
   await expect(page.getByLabel('Visits', { exact: true }).getByRole('row', { name: /Testerson, Wobble/ }).first()).toContainText('$285.00')
   expect(await seriousFindings(page)).toEqual([])
