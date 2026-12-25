@@ -1,0 +1,30 @@
+@font-face {
+  font-family: 'Source Sans 3';
+  font-display: swap;
+  font-weight: 400;
+  src: url('../../web/src/ui/fonts/source-sans-3-latin-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Source Sans 3';
+  font-display: swap;
+  font-weight: 600;
+  src: url('../../web/src/ui/fonts/source-sans-3-latin-600-normal.woff2') format('woff2');
+}
+
+:root {
+  --sl-font: 'Source Sans 3';
+  --sl-color-accent-low: #08434e;
+  --sl-color-accent: #2d8a9a;
+  --sl-color-accent-high: #c4e2e7;
+}
+
+:root[data-theme='light'] {
+  --sl-color-accent-low: #e4f0f1;
+  --sl-color-accent: #0b5d6b;
+  --sl-color-accent-high: #08434e;
+}
+
+pre.mermaid:not([data-processed]) {
+  visibility: hidden;
+}

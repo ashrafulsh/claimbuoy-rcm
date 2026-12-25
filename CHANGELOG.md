@@ -27,3 +27,4 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - Schemas of all events and a check that refuses a change that a reader could not follow.
 - Health endpoints of the six services.
 - Continuous integration with unit, integration, browser, container and security jobs.
+- Documentation site, built from the documents of the repository and published with every change to them.
