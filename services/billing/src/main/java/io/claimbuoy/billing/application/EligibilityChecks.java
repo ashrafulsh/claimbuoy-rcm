@@ -44,6 +44,7 @@ public class EligibilityChecks {
   private static final Duration LONGEST_QUEUE = Duration.ofHours(1);
   private static final Pattern SERVICE_TYPE = Pattern.compile("[A-Z0-9]{1,2}");
   private static final Duration LONGEST_CALL = Duration.ofMinutes(1);
+  private static final int AT_ONCE = 500;
 
   private final EligibilityStore store;
   private final PatientStore patients;
@@ -152,21 +153,22 @@ public class EligibilityChecks {
   }
 
   private EligibilityCheck knownToday(Coverage coverage, String serviceType, LocalDate onDate) {
-    return cache
-        .of(coverage.id(), serviceType, onDate)
-        .flatMap(
-            id ->
-                store
-                    .newest(coverage.id(), serviceType, onDate)
-                    .filter(newest -> newest.id().equals(id)))
+    UUID kept = cache.of(coverage.id(), serviceType, onDate).orElse(null);
+    if (kept == null) {
+      return null;
+    }
+    return store
+        .newest(coverage.id(), serviceType, onDate)
         .filter(
-            check ->
-                check.coverageVersion() == coverage.version() && check.state().isKeptForTheDay())
+            newest ->
+                newest.id().equals(kept)
+                    && newest.coverageVersion() == coverage.version()
+                    && newest.state().isKeptForTheDay())
         .orElse(null);
   }
 
   private EligibilityCheck queued(UUID id) {
-    desk.askLater(store.queue(id));
+    desk.askLater(store.queue(id).stream().toList());
     return store.find(id).orElseThrow();
   }
 
@@ -271,10 +273,12 @@ public class EligibilityChecks {
   @Transactional
   public void followUp() {
     Instant now = clock.instant();
-    for (int left = store.giveUp(now.minus(LONGEST_WAIT), now); left > 0; left--) {
+    int givenUp = store.giveUp(now.minus(LONGEST_WAIT), now);
+    for (int left = givenUp; left > 0; left--) {
       settled.accept(State.FAILED);
     }
-    desk.askLater(store.queueSilentOnes(now.minus(LONGEST_CALL), now.minus(LONGEST_QUEUE), now));
+    desk.askLater(
+        store.queueSilentOnes(now.minus(LONGEST_CALL), now.minus(LONGEST_QUEUE), now, AT_ONCE));
   }
 
   private EligibilityCheck found(UUID id) {

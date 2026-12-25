@@ -128,7 +128,7 @@ class JdbcEligibilityStore implements EligibilityStore {
   }
 
   @Override
-  public List<EligibilityCheck> queue(UUID id) {
+  public Optional<EligibilityCheck> queue(UUID id) {
     return database
         .sql(
             """
@@ -138,23 +138,27 @@ class JdbcEligibilityStore implements EligibilityStore {
                 + COLUMNS)
         .param("id", id)
         .query((row, number) -> check(row, json))
-        .list();
+        .optional();
   }
 
   @Override
   public List<EligibilityCheck> queueSilentOnes(
-      Instant askedBefore, Instant queuedBefore, Instant now) {
+      Instant askedBefore, Instant queuedBefore, Instant now, int most) {
     return database
         .sql(
             """
             update eligibility_check known set state = 'PENDING', queued_at = :now
-             where state = 'REQUESTED' and requested_at < :asked
-                or state = 'PENDING' and queued_at < :queued
+             where id in (
+               select id from eligibility_check
+                where state = 'REQUESTED' and requested_at < :asked
+                   or state = 'PENDING' and queued_at < :queued
+                order by id limit :most for update skip locked)
             returning
             """
                 + COLUMNS)
         .param("asked", Timestamp.from(askedBefore))
         .param("queued", Timestamp.from(queuedBefore))
+        .param("most", most)
         .param("now", Timestamp.from(now))
         .query((row, number) -> check(row, json))
         .list();

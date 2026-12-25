@@ -31,6 +31,15 @@ class Good {
     return service.get().uri("/claims/{id}", id).retrieve().body(String.class);
   }
 
+  Claim goodWaitForOneRow(UUID id) {
+    Claim now;
+    do {
+      LockSupport.parkNanos(100);
+      now = claims.findById(id);
+    } while (now.isOpen());
+    return now;
+  }
+
   void goodLoopOverChunks(List<UUID> ids) {
     for (List<UUID> chunk : Chunks.of(ids, 500)) {
       database.sql("update claim set paid = true where id = any(?)").param(chunk).update();

@@ -26,9 +26,10 @@ public interface EligibilityStore {
 
   List<EligibilityCheck> ofCoverage(UUID coverage, UUID before, int most);
 
-  List<EligibilityCheck> queue(UUID id);
+  Optional<EligibilityCheck> queue(UUID id);
 
-  List<EligibilityCheck> queueSilentOnes(Instant askedBefore, Instant queuedBefore, Instant now);
+  List<EligibilityCheck> queueSilentOnes(
+      Instant askedBefore, Instant queuedBefore, Instant now, int most);
 
   int giveUp(Instant askedBefore, Instant now);
 

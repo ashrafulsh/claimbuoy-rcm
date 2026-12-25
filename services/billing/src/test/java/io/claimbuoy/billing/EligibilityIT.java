@@ -279,6 +279,32 @@ class EligibilityIT {
     assertThat(jobs()).hasSize(2).containsOnly("CheckEligibility " + check + " 5");
   }
 
+  @Test
+  void aCrowdOfLostQuestionsIsQueuedFiveHundredAtATime() {
+    ask(Map.of());
+    office.inside(
+        () ->
+            database
+                .sql(
+                    """
+                    insert into eligibility_check
+                      (tenant_id, practice_id, coverage_id, coverage_version, service_type, on_date,
+                       source, requested_at)
+                    select tenant_id, practice_id, id, version, '30', current_date + ahead,
+                           'PERSON', now() - interval '2 minutes'
+                      from coverage, generate_series(1, 501) ahead
+                    """)
+                .update());
+    int before = jobs().size();
+
+    followUp();
+    int first = jobs().size();
+    followUp();
+
+    assertThat(first - before).isEqualTo(500);
+    assertThat(jobs()).hasSize(before + 501);
+  }
+
   private void followUp() {
     office.inside(
         () -> {
