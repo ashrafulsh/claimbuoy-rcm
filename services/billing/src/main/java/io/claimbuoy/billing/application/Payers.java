@@ -3,6 +3,7 @@ package io.claimbuoy.billing.application;
 import io.claimbuoy.billing.domain.Days;
 import io.claimbuoy.billing.domain.Payer;
 import io.claimbuoy.billing.domain.PayerRule;
+import io.claimbuoy.billing.domain.pricing.CodeMatch;
 import io.claimbuoy.platform.audit.Audit;
 import io.claimbuoy.platform.audit.AuditAction;
 import io.claimbuoy.platform.audit.AuditField;
@@ -31,6 +32,9 @@ public class Payers {
   private static final Pattern FILING_INDICATOR = Pattern.compile("[A-Z0-9]{1,2}");
   private static final int LONGEST = 3650;
   private static final int MOST_LEVELS = 5;
+  private static final int MOST_MASKS = 50;
+  private static final int MOST_HOURS = 720;
+  private static final int MOST_DAYS = 365;
 
   private final PayerStore store;
   private final ReferenceEvents events;
@@ -197,7 +201,20 @@ public class Payers {
             isUsual(terms.correctedFilingDays()),
             "#/correctedFilingDays",
             "Write a number from 1 to 3650.")
-        .unless(terms.priorAuthRoute() != null, "#/priorAuthRoute", "Choose a way.")
+        .unless(terms.authorizations().route() != null, "#/priorAuthRoute", "Choose a way.")
+        .unless(
+            terms.authorizations().requiredFor().size() <= MOST_MASKS
+                && terms.authorizations().requiredFor().stream().allMatch(CodeMatch::isMask),
+            "#/authRequiredFor",
+            "Write up to 50 codes such as ZZ301, beginnings such as ZZ3*, or * for all.")
+        .unless(
+            isMissingOrUpTo(terms.authorizations().urgentHours(), MOST_HOURS),
+            "#/authUrgentHours",
+            "Write a number from 1 to 720, or leave it empty.")
+        .unless(
+            isMissingOrUpTo(terms.authorizations().standardDays(), MOST_DAYS),
+            "#/authStandardDays",
+            "Write a number from 1 to 365, or leave it empty.")
         .unless(
             terms.appealLevels().size() <= MOST_LEVELS
                 && terms.appealLevels().stream()
@@ -213,6 +230,10 @@ public class Payers {
             "#/overpaymentDays",
             "Write a number from 1 to 3650, or leave it empty.")
         .raise();
+  }
+
+  private static boolean isMissingOrUpTo(Integer value, int most) {
+    return value == null || value >= 1 && value <= most;
   }
 
   private static boolean isUsual(int days) {

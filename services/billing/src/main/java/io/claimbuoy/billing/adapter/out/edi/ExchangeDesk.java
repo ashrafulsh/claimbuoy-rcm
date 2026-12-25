@@ -8,12 +8,9 @@ import io.claimbuoy.billing.domain.EligibilityCheck.Source;
 import io.claimbuoy.billing.domain.Patient;
 import io.claimbuoy.platform.messaging.Message;
 import io.claimbuoy.platform.messaging.Outbox;
-import io.claimbuoy.platform.tenancy.TenantContext;
-import io.claimbuoy.platform.web.ServiceToken;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import java.net.http.HttpClient;
-import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
@@ -58,8 +55,8 @@ class ExchangeDesk implements PayerDesk {
 
   private static final Logger LOG = LoggerFactory.getLogger(ExchangeDesk.class);
   private static final Duration CONNECT = Duration.ofSeconds(1);
-  private static final int A_PERSON_WAITS = 5;
-  private static final int NOBODY_WAITS = 1;
+  static final int A_PERSON_WAITS = 5;
+  static final int NOBODY_WAITS = 1;
 
   private final RestClient waiting;
   private final RestClient quick;
@@ -67,30 +64,11 @@ class ExchangeDesk implements PayerDesk {
   private final MeterRegistry metrics;
 
   ExchangeDesk(
-      RestClient.Builder clients,
-      @Value("${claimbuoy.exchange}") String address,
-      @Value("${claimbuoy.accounts.address}") String accounts,
-      @Value("${claimbuoy.accounts.secret}") String secret,
+      ExchangeLine line,
       @Value("${claimbuoy.live-patience}") Duration patience,
       Outbox outbox,
-      MeterRegistry metrics,
-      Clock clock) {
-    ServiceToken token =
-        new ServiceToken(
-            clients, accounts + "/realms/claimbuoy", "claimbuoy-billing", secret, clock);
-    this.quick =
-        clients
-            .clone()
-            .baseUrl(address + "/internal/v1/eligibility")
-            .requestInterceptor(
-                (request, body, next) -> {
-                  request.getHeaders().setBearerAuth(token.get());
-                  request
-                      .getHeaders()
-                      .set("X-CB-Tenant", TenantContext.require().tenant().toString());
-                  return next.execute(request, body);
-                })
-            .build();
+      MeterRegistry metrics) {
+    this.quick = line.at("/internal/v1/eligibility");
     JdkClientHttpRequestFactory patient =
         new JdkClientHttpRequestFactory(
             HttpClient.newBuilder()

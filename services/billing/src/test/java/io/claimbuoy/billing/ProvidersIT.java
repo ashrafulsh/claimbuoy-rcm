@@ -75,6 +75,22 @@ class ProvidersIT {
   }
 
   @Test
+  void aPracticeANameOrAnNpiNarrowsTheList() {
+    UUID other = office.practice("OTH");
+    api.post(PROVIDERS, provider(practice, "9000000023"));
+    api.post(PROVIDERS, provider(other, "9000000031"));
+
+    assertThat(npis("?practiceId=" + other)).containsExactly("9000000031");
+    assertThat(npis("?q=900000002")).containsExactly("9000000023");
+    assertThat(npis("?q=nobody")).isEmpty();
+    assertThat(api.get(PROVIDERS + "?q=").status()).isEqualTo(422);
+  }
+
+  private List<String> npis(String query) {
+    return api.get(PROVIDERS + query).body().path("items").findValuesAsString("npi");
+  }
+
+  @Test
   void pagesFollowEachOther() {
     UUID other = office.practice("OTH");
     api.post(PROVIDERS, provider(practice, "9000000023"));

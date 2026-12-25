@@ -23,16 +23,11 @@ public interface PayerDesk {
       EligibilityCheck check, Coverage coverage, Patient patient, Payer payer, Practice practice) {
 
     public Coverage.Subscriber subscriber() {
-      return coverage.terms().subscriber() == null ? person() : coverage.terms().subscriber();
+      return coverage.holder(patient);
     }
 
     public Coverage.Subscriber dependent() {
-      return coverage.terms().subscriber() == null ? null : person();
-    }
-
-    private Coverage.Subscriber person() {
-      Patient.Details details = patient.details();
-      return new Coverage.Subscriber(details.name(), details.birthDate(), details.sex());
+      return coverage.dependent(patient);
     }
   }
 

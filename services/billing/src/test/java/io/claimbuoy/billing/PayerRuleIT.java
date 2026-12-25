@@ -87,9 +87,35 @@ class PayerRuleIT {
   }
 
   @Test
+  void whatNeedsAnAuthorizationAndHowLongItTakesIsKept() {
+    Map<String, Object> wanted = rule("2026-01-01", null, 90);
+    wanted.put("authRequiredFor", List.of("ZZ3*", "ZZ401"));
+    wanted.put("authUrgentHours", 72);
+    wanted.put("authStandardDays", 7);
+
+    var kept = add(wanted).body();
+
+    assertThat(kept.path("authRequiredFor").valueStream().map(JsonNode::asString))
+        .containsExactly("ZZ3*", "ZZ401");
+    assertThat(kept.path("authUrgentHours").asInt()).isEqualTo(72);
+    assertThat(kept.path("authStandardDays").asInt()).isEqualTo(7);
+  }
+
+  @Test
+  void aRuleWithoutWordsAboutAuthorizationsNeedsNone() {
+    var kept = add(rule("2026-01-01", null, 90)).body();
+
+    assertThat(kept.path("authRequiredFor").isEmpty()).isTrue();
+    assertThat(kept.has("authUrgentHours")).isFalse();
+  }
+
+  @Test
   void wrongTermsAreNamed() {
     Map<String, Object> wrong = rule("2026-07-01", "2026-06-30", 0);
     wrong.put("appealLevels", List.of(Map.of("days", 0, "basis", "SENT")));
+    wrong.put("authRequiredFor", List.of("zz*3"));
+    wrong.put("authUrgentHours", 0);
+    wrong.put("authStandardDays", 366);
     wrong.put("noticePresumedDays", 61);
     wrong.put("overpaymentDays", 0);
 
@@ -100,6 +126,9 @@ class PayerRuleIT {
         .containsExactly(
             "#/lastDay",
             "#/filingValue",
+            "#/authRequiredFor",
+            "#/authUrgentHours",
+            "#/authStandardDays",
             "#/appealLevels",
             "#/noticePresumedDays",
             "#/overpaymentDays");

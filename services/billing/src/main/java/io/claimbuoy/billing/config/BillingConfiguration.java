@@ -4,6 +4,8 @@ import io.claimbuoy.billing.application.Accounts;
 import io.claimbuoy.billing.application.AdjustmentRoleStore;
 import io.claimbuoy.billing.application.AdjustmentRoles;
 import io.claimbuoy.billing.application.AnswerCache;
+import io.claimbuoy.billing.application.AuthorizationDesk;
+import io.claimbuoy.billing.application.AuthorizationMetrics;
 import io.claimbuoy.billing.application.CheckAnnouncer;
 import io.claimbuoy.billing.application.CheckedTiers;
 import io.claimbuoy.billing.application.CodeCache;
@@ -34,6 +36,8 @@ import io.claimbuoy.billing.application.PracticeStore;
 import io.claimbuoy.billing.application.Practices;
 import io.claimbuoy.billing.application.PriceCache;
 import io.claimbuoy.billing.application.Prices;
+import io.claimbuoy.billing.application.PriorAuthStore;
+import io.claimbuoy.billing.application.PriorAuths;
 import io.claimbuoy.billing.application.ProviderStore;
 import io.claimbuoy.billing.application.Providers;
 import io.claimbuoy.billing.application.ReferenceEvents;
@@ -217,6 +221,38 @@ class BillingConfiguration {
       @Value("${claimbuoy.night-questions-of-a-payer:500}") int mostOfOnePayer) {
     return new PlannedVisits(
         store, checks, patients, practices, desk, audit, clock, mostOfOnePayer);
+  }
+
+  @Bean
+  AuthorizationMetrics authorizationMetrics(MeterRegistry metrics) {
+    return new AuthorizationMetrics(metrics);
+  }
+
+  @Bean
+  PriorAuths priorAuths(
+      PriorAuthStore store,
+      PatientStore patients,
+      PayerStore payers,
+      PracticeStore practices,
+      ProviderStore providers,
+      Codes codes,
+      AuthorizationDesk desk,
+      AuthorizationMetrics metrics,
+      Audit audit,
+      Clock clock,
+      PlatformTransactionManager transactions) {
+    return new PriorAuths(
+        store,
+        patients,
+        payers,
+        practices,
+        providers,
+        codes,
+        desk,
+        metrics,
+        audit,
+        clock,
+        new TransactionTemplate(transactions));
   }
 
   @Bean

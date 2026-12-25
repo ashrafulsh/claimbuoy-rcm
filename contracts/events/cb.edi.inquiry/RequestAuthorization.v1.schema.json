@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RequestAuthorization",
+  "description": "Ask the payer for an authorization, or ask again what became of the request. The job names the request only. edi reads what to ask from billing.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["authorizationId", "trace", "round"],
+  "properties": {
+    "authorizationId": { "type": "string", "format": "uuid" },
+    "trace": { "type": "string", "pattern": "^[A-Z0-9]{20}$" },
+    "round": { "type": "integer", "minimum": 0, "maximum": 60, "description": "0 sends the request, each later one asks what became of it" }
+  }
+}

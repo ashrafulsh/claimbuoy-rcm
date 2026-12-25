@@ -2,9 +2,57 @@ package io.claimbuoy.billing.domain;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
-public final class PriorAuth {
+public record PriorAuth(
+    UUID id,
+    UUID practiceId,
+    UUID patientId,
+    UUID coverageId,
+    UUID providerId,
+    Urgency urgency,
+    Route route,
+    State state,
+    String trace,
+    int round,
+    Instant createdAt,
+    Instant sentAt,
+    Instant dueAt,
+    String number,
+    String reasonCode,
+    Trouble trouble,
+    boolean texts,
+    List<Line> lines,
+    int version) {
+
+  public enum Route {
+    X12_278,
+    FHIR,
+    MANUAL;
+
+    public static Route of(PayerRule.PriorAuthRoute named) {
+      return named == PayerRule.PriorAuthRoute.NONE ? MANUAL : valueOf(named.name());
+    }
+  }
+
+  public enum Trouble {
+    NO_ANSWER,
+    NO_PARTNER,
+    NOT_WRITABLE,
+    REFUSED,
+    UNCLEAR,
+    NO_NUMBER,
+    TWO_NUMBERS
+  }
+
+  public record Asked(String code, int units, Days days) {}
+
+  public record Line(Asked asked, Integer approvedUnits, int usedUnits, Days valid) {}
 
   public enum State {
     DRAFT,
@@ -41,5 +89,61 @@ public final class PriorAuth {
     }
   }
 
-  private PriorAuth() {}
+  public record Granted(String code, Integer units, Days valid) {}
+
+  public record Answer(
+      State state,
+      String number,
+      String reasonCode,
+      Trouble trouble,
+      boolean texts,
+      List<Granted> lines) {
+
+    public Answer {
+      lines = List.copyOf(lines);
+    }
+  }
+
+  public PriorAuth {
+    lines = List.copyOf(lines);
+  }
+
+  public Answer settled(Answer said) {
+    if (said.state() == State.PENDED || said.state() == State.FAILED) {
+      return said;
+    }
+    Map<String, Granted> given =
+        said.lines().stream().collect(Collectors.toMap(Granted::code, one -> one));
+    List<Granted> all = lines.stream().map(line -> granted(line.asked(), said, given)).toList();
+    if (said.state() == State.DENIED) {
+      return with(State.DENIED, said, all);
+    }
+    if (all.stream().allMatch(one -> one.units() == 0)) {
+      return new Answer(
+          State.FAILED, null, said.reasonCode(), Trouble.UNCLEAR, said.texts(), List.of());
+    }
+    boolean isWhole =
+        IntStream.range(0, all.size())
+            .allMatch(at -> all.get(at).units() >= lines.get(at).asked().units());
+    return with(isWhole ? said.state() : State.PARTIAL, said, all);
+  }
+
+  private static Answer with(State state, Answer said, List<Granted> lines) {
+    return new Answer(state, said.number(), said.reasonCode(), said.trouble(), said.texts(), lines);
+  }
+
+  private static Granted granted(Asked asked, Answer said, Map<String, Granted> given) {
+    Granted known = given.get(asked.code());
+    boolean isGiven = known == null ? said.state() == State.APPROVED : said.state() != State.DENIED;
+    int units = known == null || known.units() == null ? asked.units() : known.units();
+    if (!isGiven || units == 0) {
+      return new Granted(asked.code(), 0, null);
+    }
+    return new Granted(
+        asked.code(), units, known == null || known.valid() == null ? asked.days() : known.valid());
+  }
+
+  public boolean isLate(Instant now) {
+    return (state == State.SENT || state == State.PENDED) && dueAt != null && dueAt.isBefore(now);
+  }
 }

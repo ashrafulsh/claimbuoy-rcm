@@ -94,10 +94,13 @@ public class Providers {
   }
 
   @Transactional(readOnly = true)
-  public Page<Provider> page(String cursor, Integer limit) {
+  public Page<Provider> page(UUID practice, String text, String cursor, Integer limit) {
+    if (text != null) {
+      new Faults().search(text, "#/q", 60).raise();
+    }
     int size = Page.size(limit);
     return Page.of(
-        store.after(Page.after(cursor), size + 1),
+        store.after(Page.after(cursor), practice, text, size + 1),
         size,
         provider -> provider.npi() + provider.practiceId());
   }

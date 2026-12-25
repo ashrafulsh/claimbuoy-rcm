@@ -27,6 +27,10 @@ tags:
     description: What each payer agreed to pay, and the price that follows from it
   - name: Patients
     description: Who was treated, and which insurance pays first on which day
+  - name: Eligibility
+    description: Whether an insurance is active, and the visits that are planned
+  - name: PriorAuths
+    description: What the payer has to allow before a service is given, and what it decided
   - name: Users
     description: People of a tenant, their roles and their practices
   - name: Tenants
@@ -182,6 +186,8 @@ paths:
       parameters:
         - { $ref: "#/components/parameters/Limit" }
         - { $ref: "#/components/parameters/Cursor" }
+        - { name: practiceId, in: query, description: "Only providers of this practice", schema: { type: string, format: uuid } }
+        - { name: q, in: query, description: "Only providers whose name holds this text or whose NPI begins with it", schema: { type: string, minLength: 1, maxLength: 60, pattern: "^[^\\x00]+$" } }
       responses:
         "200":
           description: One page
@@ -1134,6 +1140,182 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/PlannedVisitsLoaded" }
         default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/prior-auths:
+    get:
+      tags: [PriorAuths]
+      operationId: listPriorAuths
+      summary: Requests for an authorization of a practice. Every look is recorded.
+      x-permission: priorauth.read
+      parameters:
+        - name: practiceId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+        - name: patientId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: tab
+          in: query
+          description: "Which ones, ALL without it"
+          schema: { $ref: "#/components/schemas/PriorAuthTab" }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PriorAuthPage" }
+        default: { $ref: "#/components/responses/Refused" }
+    post:
+      tags: [PriorAuths]
+      operationId: addPriorAuth
+      summary: Write a request for an authorization
+      x-permission: priorauth.write
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewPriorAuth" }
+      responses:
+        "201":
+          description: Written and not yet sent
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PriorAuthHead" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/prior-auths/need:
+    get:
+      tags: [PriorAuths]
+      operationId: getPriorAuthNeed
+      summary: Whether a service needs an authorization of the payer and has one
+      x-permission: priorauth.read
+      parameters:
+        - name: coverageId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+        - name: code
+          in: query
+          required: true
+          schema: { type: string, pattern: "^[A-Z0-9.-]{1,20}$" }
+        - name: "on"
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: units
+          in: query
+          required: true
+          schema: { type: integer, format: int32, minimum: 1, maximum: 999 }
+      responses:
+        "200":
+          description: What is known on that day
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PriorAuthNeed" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/prior-auths/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [PriorAuths]
+      operationId: getPriorAuth
+      summary: One request with the answers of the payer. Every look is recorded.
+      x-permission: priorauth.read
+      responses:
+        "200":
+          description: The request
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PriorAuthDetail" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/prior-auths/{id}/words:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [PriorAuths]
+      operationId: getPriorAuthWords
+      summary: The texts that the payer wrote in its last answer. Every look is recorded.
+      x-permission: priorauth.read
+      responses:
+        "200":
+          description: What may name a person
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PriorAuthWords" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/prior-auths/{id}/send:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [PriorAuths]
+      operationId: sendPriorAuth
+      summary: Send a request to the payer, or ask now what became of it
+      description: >-
+        The payer is asked from a queue and the answer comes later. A request that waits for its answer is asked again,
+        once a minute at most.
+      x-repeatable: true
+      x-permission: priorauth.write
+      responses:
+        "202":
+          description: It is on its way
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PriorAuthHead" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/prior-auths/{id}/record:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [PriorAuths]
+      operationId: recordPriorAuth
+      summary: Write down what the payer decided by phone or on its page
+      x-repeatable: true
+      x-permission: priorauth.write
+      parameters:
+        - { $ref: "#/components/parameters/IfMatch" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PriorAuthDecision" }
+      responses:
+        "200":
+          description: Written down
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PriorAuthHead" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/prior-auths/{id}/cancel:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [PriorAuths]
+      operationId: cancelPriorAuth
+      summary: Cancel an approved authorization
+      x-repeatable: true
+      x-permission: priorauth.write
+      parameters:
+        - { $ref: "#/components/parameters/IfMatch" }
+      responses:
+        "200":
+          description: Cancelled
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PriorAuthHead" }
+        default: { $ref: "#/components/responses/Refused" }
   /api/billing/v1/roles:
     get:
       tags: [Users]
@@ -1402,6 +1584,29 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/EligibilityQuestion" }
+        default: { $ref: "#/components/responses/Refused" }
+  /internal/v1/prior-auths/{id}/question:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [PriorAuths]
+      operationId: getPriorAuthQuestion
+      summary: What the payer has to be asked for an authorization
+      x-callers: [edi]
+      security:
+        - serviceSignIn: []
+      parameters:
+        - name: X-CB-Tenant
+          in: header
+          required: true
+          description: Tenant of the caller's own work
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: The question
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PriorAuthQuestion" }
         default: { $ref: "#/components/responses/Refused" }
   /internal/v1/session-events:
     post:
@@ -1769,13 +1974,16 @@ components:
         correctedClaimPolicy: { $ref: "#/components/schemas/CorrectedClaimPolicy" }
         correctedFilingDays: { type: integer, format: int32, minimum: 1, maximum: 3650, description: "Counted from the first remittance" }
         priorAuthRoute: { $ref: "#/components/schemas/PriorAuthRoute" }
+        authRequiredFor: { type: array, maxItems: 50, items: { type: string, minLength: 1, maxLength: 20 }, description: "Codes that need an authorization, ZZ3* for a beginning" }
+        authUrgentHours: { type: integer, format: int32, minimum: 1, maximum: 720, description: "Hours until this payer answers an urgent request, missing when there is no rule" }
+        authStandardDays: { type: integer, format: int32, minimum: 1, maximum: 365, description: "Days until this payer answers any other request, missing when there is no rule" }
         appealLevels: { type: array, maxItems: 5, items: { $ref: "#/components/schemas/AppealLevel" } }
         noticePresumedDays: { type: integer, format: int32, minimum: 0, maximum: 60, description: "Days until a letter counts as received" }
         overpaymentDays: { type: integer, format: int32, minimum: 1, maximum: 3650, description: "Days to return money, missing when there is no rule" }
         omitsPatientShareInReversal: { type: boolean, description: "This payer leaves the share of the patient out when it takes a payment back" }
     PayerRule:
       type: object
-      required: [id, firstDay, filingUnit, filingValue, secondaryFilingBasis, correctedClaimPolicy, correctedFilingDays, priorAuthRoute, appealLevels, noticePresumedDays, omitsPatientShareInReversal]
+      required: [id, firstDay, filingUnit, filingValue, secondaryFilingBasis, correctedClaimPolicy, correctedFilingDays, priorAuthRoute, authRequiredFor, appealLevels, noticePresumedDays, omitsPatientShareInReversal]
       properties:
         id: { type: string, format: uuid }
         firstDay: { type: string, format: date }
@@ -1786,6 +1994,9 @@ components:
         correctedClaimPolicy: { $ref: "#/components/schemas/CorrectedClaimPolicy" }
         correctedFilingDays: { type: integer, format: int32, minimum: 1, maximum: 3650, description: "Counted from the first remittance" }
         priorAuthRoute: { $ref: "#/components/schemas/PriorAuthRoute" }
+        authRequiredFor: { type: array, maxItems: 50, items: { type: string, minLength: 1, maxLength: 20 }, description: "Codes that need an authorization, ZZ3* for a beginning" }
+        authUrgentHours: { type: integer, format: int32, minimum: 1, maximum: 720, description: "Hours until this payer answers an urgent request, missing when there is no rule" }
+        authStandardDays: { type: integer, format: int32, minimum: 1, maximum: 365, description: "Days until this payer answers any other request, missing when there is no rule" }
         appealLevels: { type: array, maxItems: 5, items: { $ref: "#/components/schemas/AppealLevel" } }
         noticePresumedDays: { type: integer, format: int32, minimum: 0, maximum: 60, description: "Days until a letter counts as received" }
         overpaymentDays: { type: integer, format: int32, minimum: 1, maximum: 3650, description: "Days to return money, missing when there is no rule" }
@@ -2172,6 +2383,184 @@ components:
         known: { type: integer, format: int32, description: Visits that were planned before }
         refused: { type: integer, format: int32 }
         badRows: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/BadRow" } }
+    PriorAuthTab:
+      type: string
+      description: "WAITING has no answer yet, LATE is past the time the payer has, ENDING ends within 14 days with units left"
+      enum: [ALL, WAITING, LATE, ENDING, DENIED]
+    PriorAuthState:
+      type: string
+      enum: [DRAFT, SENT, PENDED, APPROVED, PARTIAL, DENIED, FAILED, EXPIRED, USED_UP, CANCELLED]
+    PriorAuthSentBy:
+      type: string
+      description: How the payer is asked. With MANUAL a person asks and writes down the answer.
+      enum: [X12_278, FHIR, MANUAL]
+    PriorAuthUrgency:
+      type: string
+      enum: [URGENT, STANDARD]
+    PriorAuthTrouble:
+      type: string
+      description: Why there is no answer to use, only with FAILED
+      enum: [NO_ANSWER, NO_PARTNER, NOT_WRITABLE, REFUSED, UNCLEAR, NO_NUMBER, TWO_NUMBERS]
+    NewPriorAuth:
+      type: object
+      required: [coverageId, providerId, urgency, lines]
+      properties:
+        coverageId: { type: string, format: uuid }
+        providerId: { type: string, format: uuid, description: Who will give the service }
+        urgency: { $ref: "#/components/schemas/PriorAuthUrgency" }
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items: { $ref: "#/components/schemas/NewPriorAuthLine" }
+    NewPriorAuthLine:
+      type: object
+      required: [code, units, firstDay, lastDay]
+      properties:
+        code: { type: string, pattern: "^[A-Z0-9.-]{1,20}$" }
+        units: { type: integer, format: int32, minimum: 1, maximum: 999 }
+        firstDay: { type: string, format: date }
+        lastDay: { type: string, format: date, description: One year after the first day at most }
+    PriorAuthHead:
+      type: object
+      required: [id, version, state]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer, format: int32 }
+        state: { $ref: "#/components/schemas/PriorAuthState" }
+    PriorAuthLine:
+      type: object
+      required: [code, requestedUnits, wantedFrom, wantedTo, usedUnits]
+      properties:
+        code: { type: string }
+        requestedUnits: { type: integer, format: int32 }
+        wantedFrom: { type: string, format: date }
+        wantedTo: { type: string, format: date }
+        approvedUnits: { type: integer, format: int32 }
+        usedUnits: { type: integer, format: int32 }
+        validFrom: { type: string, format: date }
+        validTo: { type: string, format: date }
+    PriorAuth:
+      type: object
+      required: [id, version, practiceId, patientId, patientNumber, firstName, lastName, coverageId, payerName, providerId, providerName, urgency, sentBy, state, createdAt, late, rounds, texts, lines]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer, format: int32 }
+        practiceId: { type: string, format: uuid }
+        patientId: { type: string, format: uuid }
+        patientNumber: { type: string }
+        firstName: { type: string }
+        lastName: { type: string }
+        coverageId: { type: string, format: uuid }
+        payerName: { type: string }
+        providerId: { type: string, format: uuid }
+        providerName: { type: string }
+        urgency: { $ref: "#/components/schemas/PriorAuthUrgency" }
+        sentBy: { $ref: "#/components/schemas/PriorAuthSentBy" }
+        state: { $ref: "#/components/schemas/PriorAuthState" }
+        createdAt: { type: string, format: date-time }
+        sentAt: { type: string, format: date-time }
+        dueAt: { type: string, format: date-time, description: "When the payer should have answered, if its rule names a time" }
+        late: { type: boolean, description: The time of the payer is over and there is no answer }
+        rounds: { type: integer, format: int32, description: How often the payer was asked again }
+        number: { type: string, description: The number that the payer gave }
+        reasonCode: { type: string }
+        trouble: { $ref: "#/components/schemas/PriorAuthTrouble" }
+        texts: { type: boolean, description: The payer wrote a text }
+        endsOn: { type: string, format: date, description: Last day of the first line that ends with units left }
+        lines:
+          type: array
+          items: { $ref: "#/components/schemas/PriorAuthLine" }
+    PriorAuthPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/PriorAuth" }
+        next: { type: string }
+    PriorAuthAnswer:
+      type: object
+      required: [at, state, byPerson, counted]
+      properties:
+        at: { type: string, format: date-time }
+        state: { $ref: "#/components/schemas/PriorAuthState" }
+        number: { type: string }
+        reasonCode: { type: string }
+        trouble: { $ref: "#/components/schemas/PriorAuthTrouble" }
+        byPerson: { type: boolean, description: Somebody wrote it down }
+        counted: { type: boolean, description: False when the request was decided before and stayed as it was }
+    PriorAuthDetail:
+      type: object
+      required: [request, answers]
+      properties:
+        request: { $ref: "#/components/schemas/PriorAuth" }
+        answers:
+          type: array
+          description: The newest first
+          items: { $ref: "#/components/schemas/PriorAuthAnswer" }
+    PriorAuthWords:
+      type: object
+      required: [texts]
+      properties:
+        texts:
+          type: array
+          items: { type: string }
+    PriorAuthDecision:
+      type: object
+      required: [state]
+      properties:
+        state: { type: string, enum: [APPROVED, PARTIAL, DENIED] }
+        number: { type: string, pattern: "^[!-~]{1,50}$", description: Needed unless the payer denied }
+        reasonCode: { type: string, pattern: "^[A-Z0-9]{1,30}$" }
+        lines:
+          type: array
+          description: What was given for each code of the request. Not read when the payer denied.
+          maxItems: 20
+          items: { $ref: "#/components/schemas/PriorAuthGiven" }
+    PriorAuthGiven:
+      type: object
+      required: [code, units]
+      properties:
+        code: { type: string, pattern: "^[A-Z0-9.-]{1,20}$" }
+        units: { type: integer, format: int32, minimum: 0, maximum: 99999 }
+        firstDay: { type: string, format: date, description: Needed when there are units }
+        lastDay: { type: string, format: date, description: Needed when there are units }
+    PriorAuthNeed:
+      type: object
+      required: [result]
+      properties:
+        result: { type: string, enum: [NOT_NEEDED, COVERED, MISSING, EXPIRED, NOT_ENOUGH_UNITS] }
+        priorAuthId: { type: string, format: uuid }
+        unitsLeft: { type: integer, format: int32 }
+    PriorAuthQuestion:
+      type: object
+      required: [authorizationId, practiceId, trace, route, urgent, payerId, payerName, payerCode, providerName, npi, performer, memberId, subscriber, lines]
+      properties:
+        authorizationId: { type: string, format: uuid }
+        practiceId: { type: string, format: uuid }
+        trace: { type: string }
+        route: { $ref: "#/components/schemas/PriorAuthSentBy" }
+        urgent: { type: boolean }
+        payerId: { type: string, format: uuid }
+        payerName: { type: string }
+        payerCode: { type: string }
+        providerName: { type: string }
+        npi: { type: string }
+        performer: { $ref: "#/components/schemas/PriorAuthPerformer" }
+        memberId: { type: string }
+        subscriber: { $ref: "#/components/schemas/AskedPerson" }
+        patient: { $ref: "#/components/schemas/AskedPerson" }
+        lines:
+          type: array
+          items: { $ref: "#/components/schemas/NewPriorAuthLine" }
+    PriorAuthPerformer:
+      type: object
+      required: [firstName, lastName, npi]
+      properties:
+        firstName: { type: string }
+        lastName: { type: string }
+        npi: { type: string }
     StatementAddress:
       type: object
       required: [name]

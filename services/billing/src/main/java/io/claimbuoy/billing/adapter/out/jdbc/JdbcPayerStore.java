@@ -33,7 +33,8 @@ class JdbcPayerStore implements PayerStore {
       """
       id, lower(effective) as first_day, upper(effective) - 1 as last_day, filing_unit,
       filing_value, secondary_filing_basis, corrected_claim_policy, corrected_filing_days,
-      prior_auth_route, appeal_levels::text, notice_presumed_days, overpayment_days,
+      prior_auth_route, auth_required_masks, auth_urgent_hours, auth_standard_days,
+      appeal_levels::text, notice_presumed_days, overpayment_days,
       omits_pr_in_reversal
       """;
 
@@ -162,11 +163,11 @@ class JdbcPayerStore implements PayerStore {
         insert into payer_rule
           (tenant_id, created_by, payer_id, effective, filing_unit, filing_value,
            secondary_filing_basis, corrected_claim_policy, corrected_filing_days,
-           prior_auth_route, appeal_levels, notice_presumed_days, overpayment_days,
-           omits_pr_in_reversal)
+           prior_auth_route, auth_required_masks, auth_urgent_hours, auth_standard_days,
+           appeal_levels, notice_presumed_days, overpayment_days, omits_pr_in_reversal)
         values (:tenant, :actor, :payer, daterange(:first, :last, '[]'), :filingUnit,
-                :filingValue, :basis, :policy, :correctedDays, :route, :levels::jsonb,
-                :presumed, :overpayment, :omits)
+                :filingValue, :basis, :policy, :correctedDays, :route, :masks, :urgentHours,
+                :standardDays, :levels::jsonb, :presumed, :overpayment, :omits)
         returning\s""",
         payer,
         null,
@@ -182,7 +183,8 @@ class JdbcPayerStore implements PayerStore {
            set effective = daterange(:first, :last, '[]'), filing_unit = :filingUnit,
                filing_value = :filingValue, secondary_filing_basis = :basis,
                corrected_claim_policy = :policy, corrected_filing_days = :correctedDays,
-               prior_auth_route = :route, appeal_levels = :levels::jsonb,
+               prior_auth_route = :route, auth_required_masks = :masks,
+               auth_urgent_hours = :urgentHours, auth_standard_days = :standardDays, appeal_levels = :levels::jsonb,
                notice_presumed_days = :presumed, overpayment_days = :overpayment,
                omits_pr_in_reversal = :omits
          where id = :id and payer_id = :payer
@@ -195,6 +197,7 @@ class JdbcPayerStore implements PayerStore {
 
   private PayerRule written(
       String statement, UUID payer, UUID id, Days effective, PayerRule.Terms terms) {
+    PayerRule.Authorizations authorizations = terms.authorizations();
     try {
       return database
           .sql(statement + RULE_COLUMNS)
@@ -209,7 +212,10 @@ class JdbcPayerStore implements PayerStore {
           .param("basis", terms.secondaryFilingBasis().name())
           .param("policy", terms.correctedClaimPolicy().name())
           .param("correctedDays", terms.correctedFilingDays())
-          .param("route", terms.priorAuthRoute().name())
+          .param("route", authorizations.route().name())
+          .param("masks", authorizations.requiredFor().toArray(String[]::new))
+          .param("urgentHours", authorizations.urgentHours())
+          .param("standardDays", authorizations.standardDays())
           .param("levels", json.writeValueAsString(terms.appealLevels()))
           .param("presumed", terms.noticePresumedDays())
           .param("overpayment", terms.overpaymentDays())
@@ -238,7 +244,11 @@ class JdbcPayerStore implements PayerStore {
             PayerRule.SecondaryFilingBasis.valueOf(row.getString("secondary_filing_basis")),
             PayerRule.CorrectedClaimPolicy.valueOf(row.getString("corrected_claim_policy")),
             row.getInt("corrected_filing_days"),
-            PayerRule.PriorAuthRoute.valueOf(row.getString("prior_auth_route")),
+            new PayerRule.Authorizations(
+                PayerRule.PriorAuthRoute.valueOf(row.getString("prior_auth_route")),
+                List.of((String[]) row.getArray("auth_required_masks").getArray()),
+                row.getObject("auth_urgent_hours", Integer.class),
+                row.getObject("auth_standard_days", Integer.class)),
             List.of(json.readValue(row.getString("appeal_levels"), PayerRule.AppealLevel[].class)),
             row.getInt("notice_presumed_days"),
             row.getObject("overpayment_days", Integer.class),

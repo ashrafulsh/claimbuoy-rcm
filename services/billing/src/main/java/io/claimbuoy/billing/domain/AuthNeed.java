@@ -1,5 +1,6 @@
 package io.claimbuoy.billing.domain;
 
+import io.claimbuoy.billing.domain.pricing.CodeMatch;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
@@ -30,7 +31,7 @@ public record AuthNeed(Result result, UUID authorization, Integer unitsLeft) {
 
   public static AuthNeed of(
       List<String> masks, List<Granted> granted, String code, LocalDate on, int units) {
-    if (masks.stream().noneMatch(mask -> matches(mask, code))) {
+    if (masks.isEmpty() || !new CodeMatch(masks).covers(code)) {
       return new AuthNeed(Result.NOT_NEEDED, null, null);
     }
     List<Granted> known =
@@ -50,11 +51,5 @@ public record AuthNeed(Result result, UUID authorization, Integer unitsLeft) {
         .filter(wanted)
         .findFirst()
         .map(one -> new AuthNeed(result, one.authorization(), one.left()));
-  }
-
-  private static boolean matches(String mask, String code) {
-    return mask.endsWith("*")
-        ? code.startsWith(mask.substring(0, mask.length() - 1))
-        : code.equals(mask);
   }
 }

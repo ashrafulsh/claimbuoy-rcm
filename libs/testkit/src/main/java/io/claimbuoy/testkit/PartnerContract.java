@@ -33,7 +33,9 @@ public final class PartnerContract {
         .anyMatch(
             known ->
                 known.getValue().containsKey(method.toLowerCase(Locale.ROOT))
-                    && Pattern.matches(known.getKey().replaceAll("\\{[^}]+}", "[^/]+"), plain));
+                    && Pattern.matches(
+                        Pattern.quote(known.getKey()).replaceAll("\\{[^}]+}", "\\\\E[^/]+\\\\Q"),
+                        plain));
   }
 
   public static List<String> faults(String schema, String answer) {

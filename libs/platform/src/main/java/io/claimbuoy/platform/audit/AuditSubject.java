@@ -12,6 +12,7 @@ public enum AuditSubject {
   PATIENT("patients"),
   COVERAGE("coverages"),
   ELIGIBILITY_CHECK("eligibility-checks"),
+  PRIOR_AUTH("prior-auths"),
   PLANNED_VISIT("planned-visits"),
   PARTNER("partners"),
   FILE("files"),

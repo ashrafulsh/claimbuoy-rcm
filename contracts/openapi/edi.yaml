@@ -295,6 +295,24 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/EligibilityWords" }
         default: { $ref: "#/components/responses/Refused" }
+  /internal/v1/authorizations/{id}/words:
+    get:
+      tags: [Inquiries]
+      operationId: getAuthorizationWords
+      summary: The texts of the payer in its last answer about an authorization
+      x-callers: [billing]
+      security:
+        - serviceSignIn: []
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - { $ref: "#/components/parameters/Tenant" }
+      responses:
+        "200":
+          description: The texts
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthorizationWords" }
+        default: { $ref: "#/components/responses/Refused" }
 components:
   securitySchemes:
     signIn:
@@ -572,6 +590,13 @@ components:
         share: { type: number }
         inNetwork: { type: string }
         procedure: { type: string }
+    AuthorizationWords:
+      type: object
+      required: [texts]
+      properties:
+        texts:
+          type: array
+          items: { type: string }
     EligibilityWords:
       type: object
       required: [memberId, texts]

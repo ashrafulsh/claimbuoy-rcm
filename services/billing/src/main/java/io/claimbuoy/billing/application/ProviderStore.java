@@ -13,5 +13,5 @@ public interface ProviderStore {
 
   Provider save(Provider changed);
 
-  List<Provider> after(String npi, int most);
+  List<Provider> after(String position, UUID practice, String text, int most);
 }
