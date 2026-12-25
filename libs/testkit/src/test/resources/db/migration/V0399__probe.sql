@@ -18,3 +18,13 @@ create table probe_step (
 select platform.enable_tenant_rls('probe_step', false);
 
 grant select, insert, update on probe_effect, probe_step to ledger_app;
+
+create table probe_secret (
+  id uuid primary key,
+  tenant_id uuid not null,
+  word bytea not null
+);
+
+select platform.enable_tenant_rls('probe_secret', false);
+
+grant select, insert, update on probe_secret to ledger_app;

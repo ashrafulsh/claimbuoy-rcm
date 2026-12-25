@@ -64,9 +64,7 @@ record Received(
   }
 
   TenantScope scope() {
-    return event == null || event.tenantId().equals(TenantScope.SYSTEM)
-        ? TenantScope.system(null)
-        : TenantScope.wholeTenant(event.tenantId());
+    return TenantScope.wholeTenant(event == null ? TenantScope.SYSTEM : event.tenantId());
   }
 
   String place() {

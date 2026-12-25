@@ -3,6 +3,10 @@ package io.claimbuoy.testkit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.claimbuoy.platform.crypto.FieldCipher;
+import io.claimbuoy.platform.crypto.SealedColumn;
+import io.claimbuoy.platform.crypto.SensitiveString;
+import io.claimbuoy.platform.crypto.UnreadableValue;
 import io.claimbuoy.platform.tenancy.TenantContext;
 import io.claimbuoy.platform.tenancy.TenantScope;
 import io.claimbuoy.platform.tenancy.TenantTables;
@@ -23,6 +27,7 @@ public abstract class TenantIsolation {
   @Autowired private JdbcClient database;
   @Autowired private PlatformTransactionManager transactions;
   @Autowired private TenantTables tables;
+  @Autowired private FieldCipher cipher;
 
   protected UUID tenantWithARowInEveryTable() {
     return withMessages(UUID.randomUUID());
@@ -65,6 +70,21 @@ public abstract class TenantIsolation {
                   """)
               .param(tenant)
               .update();
+          client
+              .sql(
+                  """
+                  with chain as (insert into audit_chain_head (tenant_id) values (:tenant)),
+                       key as (
+                         insert into data_key (tenant_id, purpose, version, wrapped_key)
+                         values (:tenant, 'field', 1, '\\x00'))
+                  insert into audit_log
+                    (tenant_id, seq, id, at, actor_kind, action, entity_type, outcome, detail,
+                     prev_hash, hash)
+                  values (:tenant, 1, gen_random_uuid(), now(), 'SYSTEM', 'NOTHING', 'NOBODY', 'OK',
+                          '{}', sha256(''), sha256(''))
+                  """)
+              .param("tenant", tenant)
+              .update();
           if (tables.ofTenants().contains("practice_ref")) {
             client
                 .sql(
@@ -73,6 +93,17 @@ public abstract class TenantIsolation {
                       (practice_id, tenant_id, code, name, npi, time_zone, version)
                     values (gen_random_uuid(), ?, 'QFP', 'Quill Family Practice', '9000000015',
                             'America/Chicago', 0)
+                    """)
+                .param(tenant)
+                .update();
+          }
+          if (tables.ofTenants().contains("audit_copy")) {
+            client
+                .sql(
+                    """
+                    insert into audit_copy
+                      (tenant_id, service, seq, at, action, entity_type, outcome, hash)
+                    values (?, 'billing', 1, now(), 'NOTHING', 'NOBODY', 'OK', sha256(''))
                     """)
                 .param(tenant)
                 .update();
@@ -168,6 +199,20 @@ public abstract class TenantIsolation {
                         .single())
                 .as(table)
                 .isZero());
+  }
+
+  @Test
+  void aNewTenantCanSealAValueInThisService() {
+    SealedColumn column = new SealedColumn("nowhere", "nothing");
+    UUID tenant = UUID.randomUUID();
+    UUID row = UUID.randomUUID();
+
+    SensitiveString sealed = as(tenant, client -> cipher.seal(column, row, "Quill"));
+
+    String opened = as(tenant, client -> cipher.open(column, row, sealed));
+    assertThat(opened).isEqualTo("Quill");
+    assertThatThrownBy(() -> as(UUID.randomUUID(), client -> cipher.open(column, row, sealed)))
+        .isInstanceOf(UnreadableValue.class);
   }
 
   @Test

@@ -12,3 +12,9 @@ spring:
     password: ${elasticsearch_insight}
     connection-timeout: 2s
     socket-timeout: 5s
+claimbuoy:
+  transit:
+    billing: http://${BILLING_ADDRESS:127.0.0.1:21410}
+    realm: ${KEYCLOAK_ADDRESS:http://127.0.0.1:21426}/realms/claimbuoy
+    secret: ${keycloak_insight_client}
+    private-key: ${transit_private_key_insight}

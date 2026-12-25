@@ -8,6 +8,7 @@ RUN java -Djarmode=tools -jar service.jar extract --layers --launcher --destinat
 FROM ${JRE_IMAGE}
 RUN apk upgrade --no-cache
 RUN addgroup -S -g 10001 claimbuoy && adduser -S -D -H -u 10001 -G claimbuoy claimbuoy
+RUN install -d -o 10001 -g 10001 /anchors
 WORKDIR /service
 COPY --from=layers /layers/extracted/dependencies/ ./
 COPY --from=layers /layers/extracted/spring-boot-loader/ ./

@@ -6,3 +6,9 @@ spring:
     name: ledger
   config:
     import: classpath:platform.yaml
+claimbuoy:
+  transit:
+    billing: http://${BILLING_ADDRESS:127.0.0.1:21410}
+    realm: ${KEYCLOAK_ADDRESS:http://127.0.0.1:21426}/realms/claimbuoy
+    secret: ${keycloak_ledger_client}
+    private-key: ${transit_private_key_ledger}

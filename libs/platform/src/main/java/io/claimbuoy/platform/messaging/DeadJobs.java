@@ -15,6 +15,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.locks.LockSupport;
+import java.util.function.Consumer;
 import org.springframework.amqp.AmqpException;
 import org.springframework.amqp.AmqpIOException;
 import org.springframework.amqp.core.Message;
@@ -49,35 +50,39 @@ final class DeadJobs {
         queue, (channel, letters) -> letters.stream().map(letter -> shown(queue, letter)).toList());
   }
 
-  Optional<String> replay(Catalogue.Queue queue, String id) {
-    return take(queue, id, true);
+  Optional<String> replay(Catalogue.Queue queue, String id, Consumer<String> before) {
+    return take(queue, id, true, before);
   }
 
-  Optional<String> discard(Catalogue.Queue queue, String id) {
-    return take(queue, id, false);
+  Optional<String> discard(Catalogue.Queue queue, String id, Consumer<String> before) {
+    return take(queue, id, false, before);
   }
 
-  private Optional<String> take(Catalogue.Queue queue, String id, boolean again) {
-    Optional<String> tenant = tenantOfTaken(queue, id, again);
+  private Optional<String> take(
+      Catalogue.Queue queue, String id, boolean again, Consumer<String> before) {
+    Optional<String> tenant = tenantOfTaken(queue, id, again, before);
     for (int look = 1; look < LOOKS && tenant.isEmpty(); look++) {
       LockSupport.parkNanos(BETWEEN_LOOKS.toNanos());
-      tenant = tenantOfTaken(queue, id, again);
+      tenant = tenantOfTaken(queue, id, again, before);
     }
     return tenant;
   }
 
-  private Optional<String> tenantOfTaken(Catalogue.Queue queue, String id, boolean again) {
+  private Optional<String> tenantOfTaken(
+      Catalogue.Queue queue, String id, boolean again, Consumer<String> before) {
     return reading(
         queue,
         (channel, letters) -> {
           for (GetResponse letter : letters) {
             if (id.equals(letter.getProps().getMessageId())) {
+              String tenant = String.valueOf(headers(letter).get(RabbitBroker.TENANT));
+              before.accept(tenant);
               if (again) {
                 sendAgain(queue, letter);
               }
               channel.basicAck(letter.getEnvelope().getDeliveryTag(), false);
               letters.remove(letter);
-              return Optional.of(String.valueOf(headers(letter).get(RabbitBroker.TENANT)));
+              return Optional.of(tenant);
             }
           }
           return Optional.empty();

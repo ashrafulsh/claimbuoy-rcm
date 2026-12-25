@@ -26,6 +26,8 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 @RestControllerAdvice
 public class Problems extends ResponseEntityExceptionHandler {
 
+  static final String TYPE = "urn:claimbuoy:problem:";
+
   private static final Logger LOG = LoggerFactory.getLogger(Problems.class);
   private static final Set<String> CANNOT_BE_STORED_AS_TEXT = Set.of("22021", "22P05");
   private static final String LOCK_NOT_FREE = "55P03";
@@ -92,7 +94,7 @@ public class Problems extends ResponseEntityExceptionHandler {
 
   public static ProblemDetail of(HttpStatus status, String code, String detail) {
     ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
-    problem.setType(URI.create("urn:claimbuoy:problem:" + code));
+    problem.setType(URI.create(TYPE + code));
     return problem;
   }
 

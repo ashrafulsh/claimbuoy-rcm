@@ -33,6 +33,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 class RoundTripsIT {
 
   private static final String ROOT = "/api/billing/v1/";
+  private static final int AUDIT = 2;
 
   @LocalServerPort private int port;
   @Autowired private JdbcClient database;
@@ -56,7 +57,7 @@ class RoundTripsIT {
   @Test
   void manyPracticesAreGivenAsOneIs() {
     assertSameCount(
-        8,
+        8 + AUDIT,
         filled ->
             filled
                 .admin()

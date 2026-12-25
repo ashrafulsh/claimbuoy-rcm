@@ -6,6 +6,8 @@ import static io.claimbuoy.platform.messaging.ProbeApplication.WORK;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import io.claimbuoy.platform.tenancy.TenantContext;
+import io.claimbuoy.platform.tenancy.TenantScope;
 import io.claimbuoy.testkit.LocalService;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -57,7 +59,7 @@ class TelemetryIT extends MessagingTest {
         .until(() -> measured("cb.dead.letter.open", "source", FACTS) == open + 1);
 
     assertThat(measured("cb.outbox.oldest", "channel", "KAFKA")).isZero();
-    letters.discard("unsent:" + refused);
+    discard("unsent:" + refused);
   }
 
   @Test
@@ -80,7 +82,7 @@ class TelemetryIT extends MessagingTest {
     double open = measured("cb.dead.letter.open", "source", FACTS);
     assertThat(open).isPositive();
 
-    letters.discard("event:ledger.facts:" + event);
+    discard("event:ledger.facts:" + event);
 
     assertThat(measured("cb.dead.letter.open", "source", FACTS)).isEqualTo(open - 1);
   }
@@ -155,5 +157,10 @@ class TelemetryIT extends MessagingTest {
     Gauge gauge = metrics.find(name).tag("service", "ledger").tag(label, value).gauge();
     assertThat(gauge).as("%s %s", name, value).isNotNull();
     return gauge.value();
+  }
+
+  private void discard(String letter) {
+    TenantContext.run(
+        TenantScope.system(null), () -> letters.discard(letter, "It cannot be sent at all."));
   }
 }

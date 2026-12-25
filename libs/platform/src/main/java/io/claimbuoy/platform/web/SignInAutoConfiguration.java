@@ -5,7 +5,12 @@ import static org.springframework.security.config.Customizer.withDefaults;
 import com.nimbusds.jose.jwk.source.JWKSourceBuilder;
 import com.nimbusds.jose.proc.SecurityContext;
 import com.nimbusds.jose.util.DefaultResourceRetriever;
+import io.claimbuoy.platform.audit.Audit;
+import io.claimbuoy.platform.audit.AuditField;
+import io.claimbuoy.platform.audit.AuditSubject;
+import io.claimbuoy.platform.tenancy.TenantContext;
 import jakarta.servlet.DispatcherType;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.net.URL;
@@ -14,6 +19,7 @@ import java.util.List;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
@@ -42,6 +48,7 @@ import org.springframework.security.web.access.intercept.RequestAuthorizationCon
 import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.firewall.RequestRejectedHandler;
 import org.springframework.security.web.firewall.StrictHttpFirewall;
+import org.springframework.web.ErrorResponseException;
 import tools.jackson.databind.json.JsonMapper;
 
 @AutoConfiguration(
@@ -82,7 +89,8 @@ class SignInAutoConfiguration {
   }
 
   @Bean
-  SecurityFilterChain protectedByToken(HttpSecurity http, JsonMapper json) {
+  SecurityFilterChain protectedByToken(
+      HttpSecurity http, JsonMapper json, ObjectProvider<Audit> audit) {
     AuthenticationEntryPoint signInFirst =
         (request, response, refused) -> {
           String path = request.getRequestURI();
@@ -119,7 +127,7 @@ class SignInAutoConfiguration {
                     .requestMatchers("/api/**")
                     .access(madeFor("cb-api"))
                     .requestMatchers("/internal/**")
-                    .access(madeFor("cb-internal"))
+                    .access(madeFor(Callers.FOR_SERVICES))
                     .anyRequest()
                     .denyAll())
         .oauth2ResourceServer(
@@ -150,13 +158,7 @@ class SignInAutoConfiguration {
                           if (refused instanceof CsrfException) {
                             signInFirst.commence(request, response, null);
                           } else {
-                            write(
-                                response,
-                                json,
-                                Problems.of(
-                                    HttpStatus.FORBIDDEN,
-                                    "access-denied",
-                                    "This is not open to you."));
+                            write(response, json, refusal(audit.getObject(), request));
                           }
                         }))
         .sessionManagement(
@@ -193,6 +195,26 @@ class SignInAutoConfiguration {
             person.get() instanceof JwtAuthenticationToken signedIn
                 && signedIn.getToken().getAudience() != null
                 && signedIn.getToken().getAudience().contains(audience));
+  }
+
+  private static ProblemDetail refusal(Audit audit, HttpServletRequest request) {
+    Caller stranger =
+        Callers.strangerWith(
+            ((JwtAuthenticationToken) request.getUserPrincipal()).getToken(),
+            request.getHeader(Callers.ADDRESS_HEADER));
+    stranger.remember();
+    try {
+      TenantContext.run(
+          stranger.scope(),
+          () ->
+              audit.denied(
+                  AuditSubject.REQUEST,
+                  null,
+                  note -> note.with(AuditField.SUBJECT, stranger.name())));
+      return Problems.of(HttpStatus.FORBIDDEN, "access-denied", "This is not open to you.");
+    } catch (ErrorResponseException unavailable) {
+      return unavailable.getBody();
+    }
   }
 
   private static void write(HttpServletResponse response, JsonMapper json, ProblemDetail problem)

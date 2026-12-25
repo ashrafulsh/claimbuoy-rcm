@@ -5,6 +5,11 @@ import static io.claimbuoy.platform.web.Permissions.TENANT_ADMIN;
 
 import io.claimbuoy.billing.application.Accounts.NewAccount;
 import io.claimbuoy.billing.domain.Person;
+import io.claimbuoy.platform.audit.Audit;
+import io.claimbuoy.platform.audit.AuditAction;
+import io.claimbuoy.platform.audit.AuditField;
+import io.claimbuoy.platform.audit.AuditSubject;
+import io.claimbuoy.platform.audit.Audited;
 import io.claimbuoy.platform.tenancy.TenantContext;
 import io.claimbuoy.platform.tenancy.TenantScope;
 import io.claimbuoy.platform.web.EntityTags;
@@ -56,6 +61,7 @@ public class People {
   private final Accounts accounts;
   private final GrantsCache grants;
   private final Permissions permissions;
+  private final Audit audit;
   private final TransactionTemplate transaction;
   private final Semaphore places = new Semaphore(MOST_IN_LINE);
   private final Semaphore turn = new Semaphore(1, true);
@@ -66,15 +72,18 @@ public class People {
       Accounts accounts,
       GrantsCache grants,
       Permissions permissions,
+      Audit audit,
       TransactionTemplate transaction) {
     this.store = store;
     this.practices = practices;
     this.accounts = accounts;
     this.grants = grants;
     this.permissions = permissions;
+    this.audit = audit;
     this.transaction = transaction;
   }
 
+  @Audited(AuditAction.PERSON_ADDED)
   public Person add(NewPerson wanted) {
     Faults faults =
         new Faults()
@@ -116,6 +125,14 @@ public class People {
           UUID id = store.add(subject, wanted.username(), wanted.name(), wanted.email());
           store.setRoles(id, roles);
           store.setPractices(id, wanted.allPractices(), seen);
+          audit
+              .note(AuditSubject.PERSON, id, null)
+              .with(AuditField.USERNAME, wanted.username())
+              .with(AuditField.PERSON_NAME, wanted.name())
+              .with(AuditField.EMAIL, wanted.email())
+              .with(AuditField.ROLES, roles)
+              .with(AuditField.ALL_PRACTICES, wanted.allPractices())
+              .with(AuditField.PRACTICES, seen);
           LOG.atInfo()
               .addKeyValue("roles", roles)
               .addKeyValue("actor", scope.actor())
@@ -124,6 +141,7 @@ public class People {
         });
   }
 
+  @Audited(AuditAction.PERSON_ROLES_CHANGED)
   public Person changeRoles(UUID id, String ifMatch, List<String> wanted) {
     Faults faults = new Faults();
     checkRoles(faults, wanted);
@@ -133,6 +151,7 @@ public class People {
         () -> {
           Person person = getOpen(id);
           if (person.roles().equals(roles)) {
+            audit.unchanged();
             return person;
           }
           EntityTags.require(ifMatch, person.version());
@@ -141,6 +160,9 @@ public class People {
             keepAnAdministrator(person);
           }
           store.setRoles(id, roles);
+          audit
+              .note(AuditSubject.PERSON, id, null)
+              .changed(AuditField.ROLES, person.roles(), roles);
           LOG.atInfo()
               .addKeyValue("roles_before", person.roles())
               .addKeyValue("roles", roles)
@@ -152,6 +174,7 @@ public class People {
     return bringToKeycloak(id);
   }
 
+  @Audited(AuditAction.PERSON_PRACTICES_CHANGED)
   public Person changePractices(UUID id, String ifMatch, boolean all, List<UUID> wanted) {
     Faults faults = new Faults();
     checkPractices(faults, wanted);
@@ -163,6 +186,10 @@ public class People {
           EntityTags.require(ifMatch, person.version());
           requireKnown(seen);
           store.setPractices(id, all, seen);
+          audit
+              .note(AuditSubject.PERSON, id, null)
+              .changed(AuditField.ALL_PRACTICES, person.allPractices(), all)
+              .changed(AuditField.PRACTICES, person.practices(), seen);
           LOG.atInfo()
               .addKeyValue("practices", all ? "all" : seen)
               .addKeyValue("actor", TenantContext.require().actor())
@@ -172,6 +199,7 @@ public class People {
         });
   }
 
+  @Audited(AuditAction.PERSON_DEACTIVATED)
   public Person deactivate(UUID id) {
     oneAtATime(
         () -> {
@@ -180,10 +208,15 @@ public class People {
           if (person.status() == Person.Status.ACTIVE) {
             keepAnAdministrator(person);
             store.deactivate(id);
+            audit
+                .note(AuditSubject.PERSON, id, null)
+                .changed(AuditField.STATUS, person.status(), Person.Status.DEACTIVATED);
             LOG.atInfo()
                 .addKeyValue("actor", TenantContext.require().actor())
                 .log("the person {} was deactivated", id);
             forgetGrants(person);
+          } else {
+            audit.unchanged();
           }
           return person;
         });

@@ -2,6 +2,10 @@ package io.claimbuoy.billing.application;
 
 import io.claimbuoy.billing.domain.SystemCheck;
 import io.claimbuoy.billing.domain.Tier;
+import io.claimbuoy.platform.audit.Audit;
+import io.claimbuoy.platform.audit.AuditAction;
+import io.claimbuoy.platform.audit.AuditSubject;
+import io.claimbuoy.platform.audit.Audited;
 import io.claimbuoy.platform.tenancy.TenantContext;
 import io.claimbuoy.platform.tenancy.TenantScope;
 import java.time.Clock;
@@ -26,6 +30,7 @@ public class SystemChecks {
   private final CheckedTiers tiers;
   private final Clock clock;
   private final Executor background;
+  private final Audit audit;
   private final TransactionTemplate transaction;
 
   public SystemChecks(
@@ -34,15 +39,18 @@ public class SystemChecks {
       CheckedTiers tiers,
       Clock clock,
       Executor background,
+      Audit audit,
       TransactionTemplate transaction) {
     this.store = store;
     this.announcer = announcer;
     this.tiers = tiers;
     this.clock = clock;
     this.background = background;
+    this.audit = audit;
     this.transaction = transaction;
   }
 
+  @Audited(AuditAction.SYSTEM_CHECK_STARTED)
   public UUID start() {
     SystemCheck check = SystemCheck.startedAt(clock.instant(), tiers.expected());
     UUID id =
@@ -50,6 +58,7 @@ public class SystemChecks {
             () -> {
               UUID added = store.add(check);
               announcer.announce(added);
+              audit.note(AuditSubject.SYSTEM_CHECK, added, null);
               return added;
             });
     answered(Map.of(id, Set.of(Tier.POSTGRES)));

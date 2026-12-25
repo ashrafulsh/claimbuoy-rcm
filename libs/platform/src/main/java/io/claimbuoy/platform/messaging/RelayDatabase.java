@@ -4,7 +4,9 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.Properties;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.transaction.support.TransactionTemplate;
 
 record RelayDatabase(DriverManagerDataSource source) implements Relay.Connections {
 
@@ -21,6 +23,12 @@ record RelayDatabase(DriverManagerDataSource source) implements Relay.Connection
   @Override
   public Connection open() throws SQLException {
     return source.getConnection();
+  }
+
+  TransactionTemplate transaction() {
+    DataSourceTransactionManager alone = new DataSourceTransactionManager(source);
+    alone.setTransactionSynchronization(DataSourceTransactionManager.SYNCHRONIZATION_NEVER);
+    return new TransactionTemplate(alone);
   }
 
   JdbcClient client() {

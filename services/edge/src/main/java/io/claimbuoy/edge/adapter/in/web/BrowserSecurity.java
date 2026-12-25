@@ -2,9 +2,11 @@ package io.claimbuoy.edge.adapter.in.web;
 
 import static org.springframework.security.web.server.util.matcher.ServerWebExchangeMatchers.pathMatchers;
 
+import io.claimbuoy.edge.adapter.out.billing.SessionEvents;
 import io.claimbuoy.edge.adapter.out.keycloak.SignInService;
 import io.claimbuoy.edge.adapter.out.redis.SignedInSessions;
 import io.claimbuoy.edge.config.EdgeSettings;
+import io.claimbuoy.edge.domain.SignedIn;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.net.URI;
 import java.time.Duration;
@@ -28,6 +30,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.client.oidc.authentication.logout.OidcLogoutToken;
 import org.springframework.security.oauth2.client.web.server.ServerOAuth2AuthorizedClientRepository;
+import org.springframework.security.oauth2.core.OAuth2AuthorizationException;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.web.server.SecurityWebFilterChain;
 import org.springframework.security.web.server.WebFilterExchange;
@@ -43,7 +46,7 @@ import org.springframework.security.web.server.firewall.StrictServerWebExchangeF
 import org.springframework.security.web.server.header.ReferrerPolicyServerHttpHeadersWriter.ReferrerPolicy;
 import org.springframework.security.web.server.header.StaticServerHttpHeadersWriter;
 import org.springframework.security.web.server.header.XFrameOptionsServerHttpHeadersWriter.Mode;
-import org.springframework.web.reactive.function.client.WebClientRequestException;
+import org.springframework.web.reactive.function.client.WebClientException;
 import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.WebFilter;
 import org.springframework.web.server.WebFilterChain;
@@ -94,7 +97,7 @@ class BrowserSecurity {
     ServerLogoutHandler end =
         (exchange, message) ->
             message.getPrincipal() instanceof OidcLogoutToken token && token.getSessionId() != null
-                ? sessions.end(token.getSessionId())
+                ? sessions.end(token.getSessionId(), "")
                 : Mono.empty();
     return http.securityMatcher(pathMatchers("/logout/**"))
         .headers(BrowserSecurity::safe)
@@ -118,6 +121,7 @@ class BrowserSecurity {
       LoginStart loginStart,
       Limits limits,
       SignedInSessions sessions,
+      SessionEvents events,
       SignInService signIn,
       ServerOAuth2AuthorizedClientRepository tokens,
       MeterRegistry metrics) {
@@ -138,13 +142,13 @@ class BrowserSecurity {
                 login
                     .authorizationRequestResolver(loginStart)
                     .authenticationMatcher(pathMatchers(CALLBACK))
-                    .authenticationSuccessHandler(signedIn(sessions, metrics))
+                    .authenticationSuccessHandler(signedIn(sessions, events, metrics))
                     .authenticationFailureHandler(refused(metrics)))
         .logout(
             logout ->
                 logout
                     .requiresLogout(pathMatchers(HttpMethod.POST, LOGOUT))
-                    .logoutSuccessHandler(signedOut(signIn, tokens)))
+                    .logoutSuccessHandler(signedOut(sessions, signIn, tokens)))
         .authorizeExchange(paths -> paths.anyExchange().authenticated())
         .exceptionHandling(
             refusals ->
@@ -198,12 +202,16 @@ class BrowserSecurity {
             .onErrorResume(
                 outage ->
                     outage instanceof TimeoutException
-                        || outage instanceof WebClientRequestException,
+                        || outage instanceof WebClientException
+                        || outage instanceof OAuth2AuthorizationException,
                 outage -> {
                   LOG.atWarn()
                       .addKeyValue("failure", outage.getClass().getSimpleName())
                       .log("a login could not be finished");
-                  return open(exchange, UNAVAILABLE);
+                  return exchange
+                      .getSession()
+                      .flatMap(WebSession::invalidate)
+                      .then(open(exchange, UNAVAILABLE));
                 })
         : answer;
   }
@@ -216,17 +224,26 @@ class BrowserSecurity {
   }
 
   private static ServerAuthenticationSuccessHandler signedIn(
-      SignedInSessions sessions, MeterRegistry metrics) {
+      SignedInSessions sessions, SessionEvents events, MeterRegistry metrics) {
     return (exchange, person) -> {
-      metrics.counter("cb.login", "result", "signed-in").increment();
       ServerWebExchange answer = exchange.getExchange();
       Mono<CsrfToken> csrf = answer.getAttribute(CsrfToken.class.getName());
       return csrf.then(answer.getSession())
           .flatMap(
               session -> {
                 String page = LoginStart.returnPage(session);
-                String login = ((OidcUser) person.getPrincipal()).getClaimAsString("sid");
-                return sessions.remember(login, session.getId()).then(open(answer, page));
+                OidcUser user = (OidcUser) person.getPrincipal();
+                SignedIn login =
+                    SignedIn.of(
+                        session.getId(), user.getClaimAsString("tenant_id"), user.getName());
+                return events
+                    .signedIn(login, Limits.addressOf(answer))
+                    .then(sessions.remember(user.getClaimAsString("sid"), login))
+                    .onErrorResume(
+                        failure -> session.invalidate().onErrorComplete().then(Mono.error(failure)))
+                    .doOnSuccess(
+                        done -> metrics.counter("cb.login", "result", "signed-in").increment())
+                    .then(Mono.defer(() -> open(answer, page)));
               });
     };
   }
@@ -246,14 +263,24 @@ class BrowserSecurity {
   }
 
   private static ServerLogoutSuccessHandler signedOut(
-      SignInService signIn, ServerOAuth2AuthorizedClientRepository tokens) {
+      SignedInSessions sessions,
+      SignInService signIn,
+      ServerOAuth2AuthorizedClientRepository tokens) {
     return (exchange, person) ->
-        refreshToken(exchange, person, tokens)
+        end(sessions, exchange, person)
+            .then(refreshToken(exchange, person, tokens))
             .flatMap(signIn::signOut)
             .then(exchange.getExchange().getSession())
             .flatMap(WebSession::invalidate)
             .doOnSuccess(
                 done -> exchange.getExchange().getResponse().setStatusCode(HttpStatus.NO_CONTENT));
+  }
+
+  private static Mono<Void> end(
+      SignedInSessions sessions, WebFilterExchange exchange, Authentication person) {
+    return person.getPrincipal() instanceof OidcUser user
+        ? sessions.end(user.getClaimAsString("sid"), Limits.addressOf(exchange.getExchange()))
+        : Mono.empty();
   }
 
   private static Mono<String> refreshToken(

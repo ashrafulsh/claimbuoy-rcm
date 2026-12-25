@@ -2,9 +2,9 @@ package io.claimbuoy.billing.adapter.out.keycloak;
 
 import io.claimbuoy.billing.application.Accounts;
 import io.claimbuoy.platform.web.Problems;
+import io.claimbuoy.platform.web.ServiceToken;
 import java.net.URI;
 import java.time.Clock;
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -19,7 +19,6 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
-import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -28,16 +27,11 @@ import org.springframework.web.client.RestClientResponseException;
 @Component
 class KeycloakAccounts implements Accounts {
 
-  private record Token(String access_token, long expires_in) {}
-
   private record Role(String id, String name) {}
-
-  private record Held(String value, Instant end) {}
 
   private static final Logger LOG = LoggerFactory.getLogger(KeycloakAccounts.class);
   private static final String TENANT = "tenant_id";
   private static final String BEHIND = "sign-in-behind";
-  private static final int ENDS_SOON_SECONDS = 20;
   private static final ParameterizedTypeReference<Map<String, Object>> ACCOUNT =
       new ParameterizedTypeReference<>() {};
   private static final ParameterizedTypeReference<List<Map<String, Object>>> ACCOUNTS =
@@ -45,27 +39,23 @@ class KeycloakAccounts implements Accounts {
   private static final ParameterizedTypeReference<List<Role>> ROLES =
       new ParameterizedTypeReference<>() {};
 
-  private final RestClient signIn;
   private final RestClient http;
-  private final String secret;
-  private final Clock clock;
-  private volatile Held token = new Held("", Instant.EPOCH);
 
   KeycloakAccounts(
       RestClient.Builder clients,
       @Value("${claimbuoy.accounts.address}") String address,
       @Value("${claimbuoy.accounts.secret}") String secret,
       Clock clock) {
-    this.secret = secret;
-    this.clock = clock;
-    this.signIn = clients.clone().baseUrl(address + "/realms/claimbuoy").build();
+    ServiceToken token =
+        new ServiceToken(
+            clients, address + "/realms/claimbuoy", "claimbuoy-billing", secret, clock);
     this.http =
         clients
             .clone()
             .baseUrl(address + "/admin/realms/claimbuoy")
             .requestInterceptor(
                 (request, body, next) -> {
-                  request.getHeaders().setBearerAuth(token());
+                  request.getHeaders().setBearerAuth(token.get());
                   return next.execute(request, body);
                 })
             .build();
@@ -231,31 +221,6 @@ class KeycloakAccounts implements Accounts {
 
   private void signOut(UUID subject) {
     http.post().uri("/users/{id}/logout", subject).retrieve().toBodilessEntity();
-  }
-
-  private String token() {
-    Held held = token;
-    if (clock.instant().isBefore(held.end())) {
-      return held.value();
-    }
-    Token fresh =
-        signIn
-            .post()
-            .uri("/protocol/openid-connect/token")
-            .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-            .body(
-                MultiValueMap.fromSingleValue(
-                    Map.of(
-                        "grant_type", "client_credentials",
-                        "client_id", "claimbuoy-billing",
-                        "client_secret", secret)))
-            .retrieve()
-            .requiredBody(Token.class);
-    token =
-        new Held(
-            fresh.access_token(),
-            clock.instant().plusSeconds(fresh.expires_in() - ENDS_SOON_SECONDS));
-    return fresh.access_token();
   }
 
   private static RuntimeException notAccepted(String answer) {

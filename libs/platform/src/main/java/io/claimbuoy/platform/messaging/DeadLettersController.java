@@ -59,7 +59,7 @@ class DeadLettersController {
     new Faults()
         .matches(discard.reason(), REASON, "#/reason", "Write 10 to 500 characters on one line.")
         .raise();
-    String tenant = letters.discard(id);
+    String tenant = letters.discard(id, discard.reason());
     LOG.atInfo()
         .addKeyValue("actor", TenantContext.require().actor())
         .addKeyValue("letter", id)

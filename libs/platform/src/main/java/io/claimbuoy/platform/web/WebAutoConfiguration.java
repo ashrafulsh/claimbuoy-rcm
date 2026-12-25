@@ -1,5 +1,6 @@
 package io.claimbuoy.platform.web;
 
+import io.claimbuoy.platform.audit.Audit;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import org.springframework.beans.factory.ObjectProvider;
@@ -38,10 +39,11 @@ class WebAutoConfiguration {
       Operations operations,
       Permissions permissions,
       ObjectProvider<GrantsSource> grants,
+      ObjectProvider<Audit> audit,
       ObjectProvider<IdempotentCalls> calls,
       MeterRegistry metrics,
       Clock clock) {
-    Callers callers = new Callers(service, permissions, grants, metrics, clock);
+    Callers callers = new Callers(service, permissions, grants, audit, metrics, clock);
     return new WebMvcRegistrations() {
       @Override
       public RequestMappingHandlerAdapter getRequestMappingHandlerAdapter() {

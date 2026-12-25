@@ -66,13 +66,18 @@ class SessionIT extends EdgeTest {
 
   @Test
   void theServiceGetsTheTokenAndNothingOfTheSession() {
-    Page answer = signedIn().get(ME, "X-CB-Tenant", "elsewhere", "X-CB-CSRF", "x");
+    Page answer =
+        signedIn()
+            .get(ME, "X-CB-Tenant", "elsewhere", "X-CB-CSRF", "x", "X-CB-Client", "203.0.113.9");
 
     assertThat(claims(answer).path("aud").toString()).contains("cb-api");
     assertThat(claims(answer).path("auth_time").asLong()).isPositive();
     assertThat(answer.response().body())
         .doesNotContainIgnoringCase("cookie")
-        .doesNotContainIgnoringCase("x-cb-");
+        .doesNotContainIgnoringCase("x-cb-tenant")
+        .doesNotContainIgnoringCase("x-cb-csrf")
+        .doesNotContain("203.0.113.9");
+    assertThat(answer.json().path("X-cb-client").path(0).asString()).isEqualTo("127.0.0.1");
   }
 
   @Test

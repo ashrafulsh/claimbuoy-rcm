@@ -19,3 +19,7 @@ claimbuoy:
     address: ${KEYCLOAK_ADDRESS:http://127.0.0.1:21426}
     secret: ${keycloak_billing_client}
   search: ${CLAIMBUOY_SEARCH:false}
+  transit:
+    readers:
+      claimbuoy-ledger: ${transit_public_key_ledger}
+      claimbuoy-insight: ${transit_public_key_insight}

@@ -9,8 +9,9 @@ rules:
         - /libs/platform/src/main/java/io/claimbuoy/platform/messaging/RabbitBroker.java
         - /libs/platform/src/main/java/io/claimbuoy/platform/messaging/DeadTopics.java
         - /libs/platform/src/main/java/io/claimbuoy/platform/messaging/Housekeeping.java
+        - /libs/platform/src/main/java/io/claimbuoy/platform/audit/VerifyChains.java
     metadata:
-      excluded-because: The two relays and the dead letter topics hand over a whole batch and wait once for all confirms, RelayBatchIT and ConsumerPollIT count it. Housekeeping deletes 5,000 rows per call.
+      excluded-because: The two relays and the dead letter topics hand over a whole batch and wait once for all confirms, RelayBatchIT and ConsumerPollIT count it. Housekeeping deletes 5,000 rows per call. VerifyChains is started by an operator, and row security shows it one company at a time.
     pattern-either:
       - patterns:
           - pattern-either:
@@ -52,8 +53,10 @@ rules:
     paths:
       exclude:
         - /libs/platform/src/main/java/io/claimbuoy/platform/reference/TenantRefs.java
+        - /services/billing/src/main/java/io/claimbuoy/billing/adapter/out/jdbc/RegisteredTenants.java
+        - /libs/platform/src/main/java/io/claimbuoy/platform/audit/VerifyChains.java
     metadata:
-      excluded-because: A schedule walks over every active company, a few hundred ids, each in its own transaction.
+      excluded-because: A schedule walks over every active company, a few hundred ids, each in its own transaction. VerifyChains checks the chain of every company, started by an operator.
     patterns:
       - pattern-either:
           - pattern: "$C.sql($SQL). ... .list()"

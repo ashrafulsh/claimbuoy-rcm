@@ -78,3 +78,4 @@ claimbuoy:
     issuer: ${KEYCLOAK_ISSUER:http://localhost:21426/realms/claimbuoy}
     sign-in: ${KEYCLOAK_ADDRESS:http://127.0.0.1:21426}/realms/claimbuoy
     secret: ${keycloak_edge_client}
+    billing: http://${BILLING_ADDRESS:127.0.0.1:21410}

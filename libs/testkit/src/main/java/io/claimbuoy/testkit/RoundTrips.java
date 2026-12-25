@@ -20,7 +20,7 @@ import org.springframework.web.context.request.RequestContextHolder;
 
 public final class RoundTrips implements BeanPostProcessor, ClientHttpRequestInterceptor {
 
-  private static final String TENANT_SETTING = "set_config('app.tenant_id'";
+  private static final String TENANT_SETTING = "select set_config('app.tenant_id'";
 
   private final List<String> seen = new CopyOnWriteArrayList<>();
   private volatile Thread measured;
@@ -75,7 +75,7 @@ public final class RoundTrips implements BeanPostProcessor, ClientHttpRequestInt
                   : sql;
           if (target instanceof Statement
               && method.getName().startsWith("execute")
-              && !text.contains(TENANT_SETTING)) {
+              && !text.startsWith(TENANT_SETTING)) {
             count(text);
           }
           Object result = answer(target, method, arguments);

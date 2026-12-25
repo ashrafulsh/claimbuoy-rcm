@@ -65,7 +65,9 @@ record Api(int port, String token) {
       HttpResponse<String> response =
           HTTP.send(request.build(), HttpResponse.BodyHandlers.ofString());
       return new Answer(
-          response.statusCode(), JsonMapper.shared().readTree(response.body()), response);
+          response.statusCode(),
+          JsonMapper.shared().readTree(response.body().isEmpty() ? "{}" : response.body()),
+          response);
     } catch (IOException failure) {
       throw new IllegalStateException(failure);
     } catch (InterruptedException stopped) {

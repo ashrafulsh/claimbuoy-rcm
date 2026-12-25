@@ -24,6 +24,20 @@ for name in postgres_superuser postgres_billing_relay keycloak_admin redis_billi
 done
 echo "PASS passwords have 32 characters"
 
+for name in billing edi ledger insight; do
+  grep -qxE '[0-9a-f]{64}' "$CLAIMBUOY_SECRETS_DIR/master_key_$name" || { echo "FAIL master_key_$name is no key of 32 bytes"; exit 1; }
+done
+different=$(cat "$CLAIMBUOY_SECRETS_DIR"/master_key_* | fold -w 64 | sort -u | grep -c .)
+[ "$different" -eq 4 ] || { echo "FAIL two services share a master key"; exit 1; }
+for name in ledger insight; do
+  made=$(openssl base64 -A -d -in "$CLAIMBUOY_SECRETS_DIR/transit_private_key_$name" | openssl pkey -inform DER -pubout -outform DER | openssl base64 -A)
+  [ "$made" = "$(cat "$CLAIMBUOY_SECRETS_DIR/transit_public_key_$name")" ] || { echo "FAIL the transit keys of $name are no pair"; exit 1; }
+  [ "${#made}" -eq 564 ] || { echo "FAIL the transit key of $name has not 3072 bits"; exit 1; }
+  form=$(openssl base64 -A -d -in "$CLAIMBUOY_SECRETS_DIR/transit_private_key_$name" | openssl asn1parse -inform DER)
+  [[ $form == *rsaEncryption* ]] || { echo "FAIL the transit key of $name is not in the form that Java reads (PKCS 8)"; exit 1; }
+done
+echo "PASS each service has its own master key and each reader its own key pair"
+
 [ "$(stat -c %a "$CLAIMBUOY_SECRETS_DIR")" = 700 ] || { echo "FAIL the folder is open to others"; exit 1; }
 [ -z "$(find "$CLAIMBUOY_SECRETS_DIR" -name '*payersim*' ! -name 'postgres_*')" ] || { echo "FAIL payersim has a login beyond its database"; exit 1; }
 python3 - "$CLAIMBUOY_SECRETS_DIR" <<'PYTHON'

@@ -25,10 +25,11 @@ class Limits {
   }
 
   Mono<Void> countLogin(ServerWebExchange exchange) {
-    return count(
-        "login",
-        exchange.getRequest().getRemoteAddress().getAddress().getHostAddress(),
-        Duration.ofSeconds(6));
+    return count("login", addressOf(exchange), Duration.ofSeconds(6));
+  }
+
+  static String addressOf(ServerWebExchange exchange) {
+    return exchange.getRequest().getRemoteAddress().getAddress().getHostAddress();
   }
 
   Mono<Void> countRequest(ServerWebExchange exchange, WebFilterChain chain) {

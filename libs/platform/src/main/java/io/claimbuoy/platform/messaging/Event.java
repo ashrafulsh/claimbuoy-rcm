@@ -73,8 +73,6 @@ public record Event(
   }
 
   TenantScope scope() {
-    return tenantId.equals(TenantScope.SYSTEM)
-        ? TenantScope.system(actorId)
-        : new TenantScope(tenantId, actorId, true, Set.of());
+    return new TenantScope(tenantId, actorId, true, Set.of());
   }
 }
