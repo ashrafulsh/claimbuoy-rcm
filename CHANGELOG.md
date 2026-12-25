@@ -33,7 +33,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - Coverages with an order, days, and the person who holds the insurance. One place in the order is taken once on a day, and a new member id begins a new coverage. Hints show a missing first payer and the birthday rule, and decide nothing.
 - Good faith estimate for a patient who pays alone.
 - 400 invented patients with 520 coverages, registered through the pages' own interface.
-- Three dashboards and six alerts in Grafana, each alert with a runbook.
+- Exchange of files with partners over a signed mailbox. Each file is taken in once, kept sealed as it came, and confirmed only after it is stored. A reused control number, a broken file or one of another partner is held back until a person releases it. [ADR-008](docs/adr/008-files-taken-once.md), [Partner protocol](docs/partner-protocol.md)
+- Control numbers for envelope, group and transaction. A file whose sending timed out is asked about before the same bytes go out again.
+- Answers to envelopes (TA1) and to remittance files (999), and the answers of partners matched with what we sent.
+- Pages for partners with a test of the line, and for files with their envelopes, transactions, answers and text.
+- A simulated partner with its own page: sample files, the same file again, a reused number, a broken file, refused envelopes, and a button that makes waiting answers due.
+- Three dashboards and eight alerts in Grafana, each alert with a runbook.
 - `scripts/kafka.sh` and `scripts/rabbit.sh` to look into the brokers; the rights of every service on them come from `contracts/messages.yaml`.
 - Schemas of all events and a check that refuses a change that a reader could not follow.
 - Health endpoints of the six services.

@@ -2,6 +2,7 @@ package io.claimbuoy.x12;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import io.claimbuoy.x12.X12Event.AckClaim;
 import io.claimbuoy.x12.X12Event.AckGroup;
@@ -14,12 +15,33 @@ import java.io.IOException;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class AnswersTest {
+  @Test
+  void anAnswerWithManyFaultsKeepsTheFirstHundred() {
+    String[] segments =
+        IntStream.range(0, 2_000)
+            .mapToObj(
+                at ->
+                    switch (at) {
+                      case 0 -> "AK1*HC*7";
+                      case 1 -> "AK2*837*0001";
+                      case 1_998 -> "IK5*R*5";
+                      case 1_999 -> "AK9*R*1*1*0";
+                      default -> "IK3*CLM*%d**8".formatted(at);
+                    })
+            .toArray(String[]::new);
+
+    List<X12Event> events = Samples.read(Interchange.syntaxAnswer().with(segments).text());
+
+    assertThat(Samples.only(events, AckTransaction.class).getFirst().issues()).hasSize(100);
+  }
+
   @Test
   void readsAnAcceptedAndARefusedTransaction() {
     List<X12Event> events =
@@ -128,6 +150,58 @@ class AnswersTest {
     assertThat(Samples.only(events, TaOne.class)).containsExactly(answer);
     assertThat(Samples.issueTypes(events)).isEmpty();
     assertThat(events.getLast()).isEqualTo(new InterchangeEnd(41, true));
+  }
+
+  @Test
+  void writesAndReadsTheAnswerToGroups() throws IOException {
+    List<SyntaxAnswer> answers =
+        List.of(
+            new SyntaxAnswer(
+                "HP",
+                7,
+                "005010X221A1",
+                List.of(
+                    new SyntaxAnswer.Set("835", "0001", true),
+                    new SyntaxAnswer.Set("835", "0002", false))),
+            new SyntaxAnswer(
+                "HP", 8, "005010X221A1", List.of(new SyntaxAnswer.Set("835", "0001", true))),
+            new SyntaxAnswer(
+                "HP", 9, "005010X221A1", List.of(new SyntaxAnswer.Set("835", "0001", false))));
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+
+    SyntaxAnswer.write(out, Samples.ENVELOPE, 5, 21, answers);
+    List<X12Event> events = Samples.read(out.toByteArray());
+
+    assertThat(Samples.issueTypes(events)).isEmpty();
+    assertThat(Samples.only(events, X12Event.TransactionStart.class))
+        .extracting(X12Event.TransactionStart::setControl)
+        .containsExactly("000000021", "000000022", "000000023");
+    assertThat(Samples.only(events, AckTransaction.class))
+        .extracting(AckTransaction::groupControl, AckTransaction::setControl, AckTransaction::code)
+        .containsExactly(
+            tuple(7, "0001", "A"),
+            tuple(7, "0002", "R"),
+            tuple(8, "0001", "A"),
+            tuple(9, "0001", "R"));
+    assertThat(Samples.only(events, AckGroup.class))
+        .containsExactly(
+            new AckGroup(7, "P", 2, 2, 1, List.of()),
+            new AckGroup(8, "A", 1, 1, 1, List.of()),
+            new AckGroup(9, "R", 1, 1, 0, List.of()));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"00*01", "001", "0001~", ""})
+  void neverWritesABrokenAnswerToASet(String setControl) {
+    SyntaxAnswer answer =
+        new SyntaxAnswer(
+            "HP", 7, "005010X221A1", List.of(new SyntaxAnswer.Set("835", setControl, true)));
+
+    assertThatThrownBy(
+            () ->
+                SyntaxAnswer.write(
+                    new ByteArrayOutputStream(), Samples.ENVELOPE, 5, 1, List.of(answer)))
+        .isInstanceOf(ContentException.class);
   }
 
   @Test

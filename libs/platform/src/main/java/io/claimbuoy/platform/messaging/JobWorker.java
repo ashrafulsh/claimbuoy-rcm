@@ -8,5 +8,9 @@ public interface JobWorker {
     return false;
   }
 
+  default int atOnce() {
+    return 1;
+  }
+
   void handle(Event job);
 }

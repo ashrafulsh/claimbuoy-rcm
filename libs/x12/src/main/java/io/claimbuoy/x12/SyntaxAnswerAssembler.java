@@ -7,6 +7,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 final class SyntaxAnswerAssembler implements Assembler {
+  private static final int MOST_ISSUES = 100;
+
   private final X12Handler handler;
   private final List<AckIssue> issues = new ArrayList<>();
   private int groupControl;
@@ -30,7 +32,7 @@ final class SyntaxAnswerAssembler implements Assembler {
       }
       case "IK4" -> {
         elementSeen = true;
-        issues.add(issue(segment.text(3), segment.number(1), segment.number(1, 2)));
+        note(segment.text(3), segment.number(1), segment.number(1, 2));
       }
       case "IK5" -> {
         flushSegmentError();
@@ -62,13 +64,21 @@ final class SyntaxAnswerAssembler implements Assembler {
 
   private void flushSegmentError() {
     if (segmentError != null && !elementSeen) {
-      issues.add(issue(segmentError.text(4), 0, 0));
+      note(segmentError.text(4), 0, 0);
     }
     segmentError = null;
   }
 
-  private AckIssue issue(String code, int element, int part) {
-    return new AckIssue(
-        segmentError.text(1), segmentError.number(2), segmentError.text(3), code, element, part);
+  private void note(String code, int element, int part) {
+    if (issues.size() < MOST_ISSUES) {
+      issues.add(
+          new AckIssue(
+              segmentError.text(1),
+              segmentError.number(2),
+              segmentError.text(3),
+              code,
+              element,
+              part));
+    }
   }
 }

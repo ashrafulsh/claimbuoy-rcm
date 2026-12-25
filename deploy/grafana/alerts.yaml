@@ -107,3 +107,37 @@ groups:
         labels: { severity: critical, runbook: docs/runbooks/sealed-value-unreadable.md }
         annotations:
           summary: '{{ $labels.service_name }} holds a protected value that it cannot open.'
+      - uid: partner-silent
+        title: A partner does not answer
+        condition: over
+        data:
+          - refId: value
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: value, instant: true, expr: 'max(cb_edi_poll_age_seconds)' }
+          - refId: over
+            datasourceUid: __expr__
+            model: { refId: over, type: threshold, expression: value, conditions: [{ evaluator: { type: gt, params: [600] } }] }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels: { severity: warning, runbook: docs/runbooks/partner-down.md }
+        annotations:
+          summary: 'The longest silence of a partner is over 10 minutes.'
+      - uid: file-quarantined
+        title: A file is held back
+        condition: over
+        data:
+          - refId: value
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: value, instant: true, expr: 'max(cb_edi_file_quarantined)' }
+          - refId: over
+            datasourceUid: __expr__
+            model: { refId: over, type: threshold, expression: value, conditions: [{ evaluator: { type: gt, params: [0] } }] }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels: { severity: warning, runbook: docs/runbooks/partner-down.md }
+        annotations:
+          summary: 'A file waits in quarantine for more than an hour.'

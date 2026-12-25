@@ -1,10 +1,39 @@
 server:
   port: 21414
+  address: ${CB_LISTEN:127.0.0.1}
   shutdown: graceful
 spring:
   application:
     name: payersim
   config:
-    import: classpath:telemetry.yaml
+    import: optional:configtree:/run/secrets/,classpath:telemetry.yaml
   lifecycle:
     timeout-per-shutdown-phase: 20s
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_ADDRESS:127.0.0.1:21420}/payersim
+    username: payersim_app
+    password: ${postgres_payersim_app}
+    hikari:
+      maximum-pool-size: 5
+      connection-timeout: 2000
+      data-source-properties:
+        connectTimeout: 2
+        socketTimeout: 10
+  flyway:
+    url: ${spring.datasource.url}?connectTimeout=2&socketTimeout=60
+    user: payersim_owner
+    password: ${postgres_payersim_owner}
+  mvc:
+    problemdetails:
+      enabled: true
+management:
+  endpoint:
+    health:
+      group:
+        readiness:
+          include: readinessState,db
+claimbuoy:
+  simulator: ${CB_SIMULATOR:off}
+  mailbox-key: ${payersim_mailbox_key}
+  hosts: 127.0.0.1:21414,localhost:21414
+  answer-after: 15s

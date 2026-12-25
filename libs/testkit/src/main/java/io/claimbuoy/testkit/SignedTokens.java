@@ -1,5 +1,6 @@
 package io.claimbuoy.testkit;
 
+import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -19,15 +20,18 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import tools.jackson.databind.json.JsonMapper;
 
 public final class SignedTokens {
 
   public static final SignedTokens LOCAL = new SignedTokens();
 
+  private static final String GRANTS = "/internal/v1/grants/";
   private static final JsonMapper JSON = JsonMapper.shared();
   private static final Base64.Encoder BASE64 = Base64.getUrlEncoder().withoutPadding();
 
+  private final Map<String, Map<String, Object>> grants = new ConcurrentHashMap<>();
   private final Map<String, KeyPair> published = new HashMap<>();
   private final String address;
   private final String first;
@@ -52,6 +56,17 @@ public final class SignedTokens {
               }
             }
           });
+      server.createContext(
+          "/realms/claimbuoy/protocol/openid-connect/token",
+          exchange ->
+              answer(exchange, 200, Map.of("access_token", service("edi"), "expires_in", 300)));
+      server.createContext(
+          GRANTS,
+          exchange -> {
+            Map<String, Object> known =
+                grants.get(exchange.getRequestURI().getPath().substring(GRANTS.length()));
+            answer(exchange, known == null ? 404 : 200, known == null ? Map.of() : known);
+          });
       server.start();
     } catch (IOException refused) {
       throw new UncheckedIOException(refused);
@@ -60,6 +75,20 @@ public final class SignedTokens {
 
   Map<String, String> settings() {
     return Map.of("SIGN_IN_ISSUER", issuer(), "SIGN_IN_KEYS", address + "/keys");
+  }
+
+  public Map<String, String> grantsSettings() {
+    return Map.of("BILLING_ADDRESS", address.replace("http://", ""), "KEYCLOAK_ADDRESS", address);
+  }
+
+  private static void answer(HttpExchange exchange, int status, Map<String, Object> content)
+      throws IOException {
+    byte[] body = JSON.writeValueAsBytes(content);
+    exchange.getResponseHeaders().set("Content-Type", "application/json");
+    exchange.sendResponseHeaders(status, body.length);
+    try (exchange) {
+      exchange.getResponseBody().write(body);
+    }
   }
 
   public String issuer() {
@@ -80,6 +109,21 @@ public final class SignedTokens {
   }
 
   public String person(UUID tenant, UUID subject, String... roles) {
+    return person(tenant, subject, true, roles);
+  }
+
+  public String person(UUID tenant, UUID subject, boolean allPractices, String... roles) {
+    grants.put(
+        subject.toString(),
+        Map.of(
+            "user",
+            subject,
+            "roles",
+            List.of(roles),
+            "allPractices",
+            allPractices,
+            "practices",
+            List.of()));
     return token(
         Map.of(
             "sub", subject.toString(),

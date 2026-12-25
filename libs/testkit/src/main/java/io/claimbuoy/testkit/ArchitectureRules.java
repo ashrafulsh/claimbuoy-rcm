@@ -251,6 +251,8 @@ public final class ArchitectureRules {
         .that()
         .resideInAPackage(APPLICATION)
         .and()
+        .resideOutsideOfPackage(SIMULATOR)
+        .and()
         .areNotAnnotatedWith(NOT_AUDITED)
         .should(HAVE_AN_ENTRY_FOR_EACH_WRITE)
         .allowEmptyShould(true);

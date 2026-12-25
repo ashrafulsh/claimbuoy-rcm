@@ -1,6 +1,6 @@
 package io.claimbuoy.edi.application;
 
-public interface Partner {
+public interface PingLine {
 
   void ping();
 }

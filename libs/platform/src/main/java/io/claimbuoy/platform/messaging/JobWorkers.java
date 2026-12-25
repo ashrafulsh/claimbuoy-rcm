@@ -52,6 +52,7 @@ final class JobWorkers implements SmartLifecycle {
     Catalogue.Queue queue = catalogue.queue(worker.queue());
     DirectMessageListenerContainer container = new DirectMessageListenerContainer(rabbit);
     container.setQueueNames(queue.name());
+    container.setConsumersPerQueue(worker.atOnce());
     container.setPrefetchCount(PREFETCH);
     container.setAcknowledgeMode(AcknowledgeMode.MANUAL);
     container.setMissingQueuesFatal(false);

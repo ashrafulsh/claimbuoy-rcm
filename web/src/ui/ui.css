@@ -255,6 +255,16 @@ body {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+.cb-raw {
+  max-height: 480px;
+  overflow: auto;
+  margin: var(--cb-space-4) 0 0;
+  padding: var(--cb-space-3) var(--cb-space-4);
+  border: 1px solid var(--cb-line);
+  background: var(--cb-surface);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
 .cb-list {
   outline: none;
   scroll-margin-top: calc(var(--cb-header) + var(--cb-space-4));

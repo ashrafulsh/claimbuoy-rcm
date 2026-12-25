@@ -65,6 +65,12 @@ spring:
               uri: http://${BILLING_ADDRESS:127.0.0.1:21410}
               predicates:
                 - Path=/api/billing/**
+            - id: edi-file
+              uri: http://${EDI_ADDRESS:127.0.0.1:21411}
+              predicates:
+                - Path=/api/edi/v1/files,/api/edi/v1/files/{id}/content
+              metadata:
+                response-timeout: 600000
             - id: edi
               uri: http://${EDI_ADDRESS:127.0.0.1:21411}
               predicates:

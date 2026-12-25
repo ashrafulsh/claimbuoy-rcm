@@ -11,6 +11,8 @@ public enum AuditSubject {
   FEE_SCHEDULE("fee-schedules"),
   PATIENT("patients"),
   COVERAGE("coverages"),
+  PARTNER("partners"),
+  FILE("files"),
   PERSON("users"),
   SYSTEM_CHECK("system-checks"),
   DEAD_LETTER("dead-letters"),

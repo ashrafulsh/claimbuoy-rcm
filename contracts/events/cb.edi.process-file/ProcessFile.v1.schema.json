@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ProcessFile",
+  "description": "Read a stored file and record what is in it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["rawFileId"],
+  "properties": {
+    "rawFileId": { "type": "string", "format": "uuid" }
+  }
+}

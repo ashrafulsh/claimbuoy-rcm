@@ -12,10 +12,10 @@ import org.springframework.stereotype.Service;
 @NotAudited(because = "the start of the system check has the entry")
 public class PartnerCheck {
 
-  private final Partner partner;
+  private final PingLine partner;
   private final Outbox outbox;
 
-  PartnerCheck(Partner partner, Outbox outbox) {
+  PartnerCheck(PingLine partner, Outbox outbox) {
     this.partner = partner;
     this.outbox = outbox;
   }

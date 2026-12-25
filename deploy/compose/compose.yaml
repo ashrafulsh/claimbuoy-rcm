@@ -85,7 +85,10 @@ services:
       KAFKA_ADDRESS: kafka:9092
       RABBITMQ_ADDRESS: rabbitmq:5672
       PARTNER_ADDRESS: http://payersim:21414
-    secrets: [postgres_edi_owner, postgres_edi_app, postgres_edi_relay, kafka_edi, rabbitmq_edi, master_key_edi]
+      PARTNER_ORIGINS: http://payersim:21414
+      BILLING_ADDRESS: billing:21410
+      KEYCLOAK_ADDRESS: http://keycloak:8080
+    secrets: [postgres_edi_owner, postgres_edi_app, postgres_edi_relay, kafka_edi, rabbitmq_edi, master_key_edi, keycloak_edi_client]
     volumes: ["audit-anchor:/anchors:ro"]
     depends_on: *brokers-and-database
     profiles: [core, search, full]
@@ -142,6 +145,14 @@ services:
   payersim:
     <<: *service
     image: claimbuoy/payersim:local
+    environment:
+      <<: *service-environment
+      POSTGRES_ADDRESS: postgres:5432
+      CB_SIMULATOR: local
+      CB_LISTEN: 0.0.0.0
+    secrets: [postgres_payersim_owner, postgres_payersim_app, payersim_mailbox_key]
+    depends_on:
+      postgres: { condition: service_healthy }
     profiles: [core, search, full]
     mem_limit: 320m
     ports: ["127.0.0.1:21414:21414"]
@@ -293,7 +304,7 @@ services:
       - |
         export KC_BOOTSTRAP_ADMIN_PASSWORD="$$(</run/secrets/keycloak_admin)" KC_DB_PASSWORD="$$(</run/secrets/postgres_keycloak)"
         export EDGE_CLIENT_SECRET="$$(</run/secrets/keycloak_edge_client)" BILLING_CLIENT_SECRET="$$(</run/secrets/keycloak_billing_client)"
-        export LEDGER_CLIENT_SECRET="$$(</run/secrets/keycloak_ledger_client)" INSIGHT_CLIENT_SECRET="$$(</run/secrets/keycloak_insight_client)"
+        export EDI_CLIENT_SECRET="$$(</run/secrets/keycloak_edi_client)" LEDGER_CLIENT_SECRET="$$(</run/secrets/keycloak_ledger_client)" INSIGHT_CLIENT_SECRET="$$(</run/secrets/keycloak_insight_client)"
         exec /opt/keycloak/bin/kc.sh start-dev --import-realm
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
@@ -307,7 +318,7 @@ services:
       EDGE_ADDRESS: http://localhost:21400
       EDGE_INSIDE_ADDRESS: http://edge:21400
       JAVA_OPTS_KC_HEAP: -XX:MaxRAMPercentage=55
-    secrets: [keycloak_admin, keycloak_edge_client, keycloak_billing_client, keycloak_ledger_client, keycloak_insight_client, postgres_keycloak]
+    secrets: [keycloak_admin, keycloak_edge_client, keycloak_billing_client, keycloak_edi_client, keycloak_ledger_client, keycloak_insight_client, postgres_keycloak]
     tmpfs: ["/tmp:size=64m,mode=1777", "/opt/keycloak/data:size=64m,uid=1000,gid=0"]
     volumes:
       - ../keycloak/HealthProbe.java:/probe/HealthProbe.java:ro
@@ -460,6 +471,8 @@ secrets:
   keycloak_admin: { file: ../../.local/secrets/keycloak_admin }
   keycloak_edge_client: { file: ../../.local/secrets/keycloak_edge_client }
   keycloak_billing_client: { file: ../../.local/secrets/keycloak_billing_client }
+  keycloak_edi_client: { file: ../../.local/secrets/keycloak_edi_client }
+  payersim_mailbox_key: { file: ../../.local/secrets/payersim_mailbox_key }
   keycloak_ledger_client: { file: ../../.local/secrets/keycloak_ledger_client }
   keycloak_insight_client: { file: ../../.local/secrets/keycloak_insight_client }
   master_key_billing: { file: ../../.local/secrets/master_key_billing }

@@ -1,0 +1,60 @@
+package io.claimbuoy.payersim.config;
+
+import io.claimbuoy.payersim.application.Mailbox;
+import io.claimbuoy.payersim.application.PartnerDesk;
+import io.claimbuoy.payersim.application.Stage;
+import java.time.Clock;
+import java.time.Duration;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.EnableScheduling;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+@EnableScheduling
+@Configuration(proxyBeanMethods = false)
+class SimulatorConfiguration {
+
+  private static final String WANTED = "local";
+
+  SimulatorConfiguration(@Value("${claimbuoy.simulator}") String allowed) {
+    if (!WANTED.equals(allowed)) {
+      throw new IllegalStateException(
+          "the simulator has no sign-in and starts only with CB_SIMULATOR=local");
+    }
+  }
+
+  @Bean
+  Clock clock() {
+    return Clock.systemUTC();
+  }
+
+  @Bean
+  PartnerDesk partnerDesk(
+      Mailbox mailbox,
+      PlatformTransactionManager transactions,
+      Clock clock,
+      @Value("${claimbuoy.answer-after}") Duration answerAfter) {
+    return new PartnerDesk(mailbox, new TransactionTemplate(transactions), clock, answerAfter);
+  }
+
+  @Bean
+  Stage stage(Mailbox mailbox, PlatformTransactionManager transactions, Clock clock) {
+    return new Stage(mailbox, new TransactionTemplate(transactions), clock);
+  }
+
+  @Bean
+  Deliveries deliveries(Stage stage) {
+    return new Deliveries(stage);
+  }
+
+  record Deliveries(Stage stage) {
+
+    @Scheduled(fixedDelay = 1000)
+    void everySecond() {
+      stage.deliverDue();
+    }
+  }
+}
