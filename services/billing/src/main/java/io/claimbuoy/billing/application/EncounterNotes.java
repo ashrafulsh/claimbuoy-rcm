@@ -112,11 +112,7 @@ public class EncounterNotes {
   }
 
   private List<Long> listed(UUID practice, Charges charges, Set<String> services) {
-    PriceList prices =
-        schedules
-            .priceList(practice, charges.serviceDate())
-            .map(list -> new PriceList(list, schedules.fees(Set.of(list), services)))
-            .orElseGet(PriceList::none);
+    PriceList prices = schedules.prices(practice, charges.serviceDate(), services);
     List<Long> listed = new ArrayList<>();
     charges
         .lines()

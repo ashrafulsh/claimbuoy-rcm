@@ -159,7 +159,8 @@ public class Encounters {
   }
 
   private Content content(UUID practice, UUID provider, Charges charges) {
-    return content(provider, charges, prices(practice, charges));
+    Set<String> codes = charges.lines().stream().map(WantedLine::code).collect(Collectors.toSet());
+    return content(provider, charges, schedules.prices(practice, charges.serviceDate(), codes));
   }
 
   static Content content(UUID provider, Charges charges, PriceList prices) {
@@ -174,17 +175,6 @@ public class Encounters {
                   return listed != null && !listed.equals(line.chargeCents());
                 })
             .toList());
-  }
-
-  private PriceList prices(UUID practice, Charges charges) {
-    if (charges.lines().isEmpty()) {
-      return PriceList.none();
-    }
-    Set<String> wanted = charges.lines().stream().map(WantedLine::code).collect(Collectors.toSet());
-    return schedules
-        .priceList(practice, charges.serviceDate())
-        .map(list -> new PriceList(list, schedules.fees(Set.of(list), wanted)))
-        .orElseGet(PriceList::none);
   }
 
   @Audited(AuditAction.ENCOUNTER_FINALIZED)

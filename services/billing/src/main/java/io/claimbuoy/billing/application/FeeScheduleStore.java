@@ -5,6 +5,7 @@ import io.claimbuoy.billing.domain.Days;
 import io.claimbuoy.billing.domain.FeeRow;
 import io.claimbuoy.billing.domain.FeeSchedule;
 import io.claimbuoy.billing.domain.pricing.Fee;
+import io.claimbuoy.billing.domain.pricing.PriceList;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -16,6 +17,11 @@ public interface FeeScheduleStore {
   FeeSchedule add(UUID payer, UUID practice, String name, String version, Days effective);
 
   Optional<UUID> priceList(UUID practice, LocalDate day);
+
+  default PriceList prices(UUID practice, LocalDate day, Set<String> codes) {
+    UUID list = codes.isEmpty() ? null : priceList(practice, day).orElse(null);
+    return list == null ? PriceList.none() : new PriceList(list, fees(Set.of(list), codes));
+  }
 
   Optional<FeeSchedule> find(UUID id);
 
