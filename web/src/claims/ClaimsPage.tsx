@@ -1,11 +1,24 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { getListClaimsQueryKey, sendClaims, useListClaims, type ClaimPage, type ClaimRow, type ClaimsSent, type ClaimsToSend, type ClaimView } from '../../target/generated/billing'
+import {
+  getListClaimsQueryKey,
+  sendClaims,
+  useListClaimRejects,
+  useListClaims,
+  type ClaimPage,
+  type ClaimRejectGroup,
+  type ClaimRejects,
+  type ClaimRow,
+  type ClaimsSent,
+  type ClaimsToSend,
+  type ClaimView,
+} from '../../target/generated/billing'
 import { ClientChoice, useClientOfPage } from '../session/ClientOfPage'
 import { useSession } from '../session/session'
-import { ActionButton, ConfirmAction, DataTable, PageHeader, Segmented, useAddress, type Column } from '../ui'
-import { CLAIM_STATES, TASKS } from './words'
+import { ActionButton, Button, ConfirmAction, DataTable, PageHeader, Segmented, useAddress, type Column } from '../ui'
+import { fixOf } from './rejects'
+import { CLAIM_STATES, REJECTED_OR_DENIED, STAGES, TASKS } from './words'
 
 const VIEWS: { value: ClaimView; label: string; empty: string }[] = [
   { value: 'READY', label: 'Ready', empty: 'No claim waits to be sent' },
@@ -29,6 +42,43 @@ const COLUMNS: Column<ClaimRow>[] = [
   { name: 'expected', title: 'Expected', type: 'amount', value: ({ expectedCents }) => expectedCents },
 ]
 const TASK: Column<ClaimRow> = { name: 'task', title: 'What to look at', type: 'text', width: 280, value: ({ task }) => (task ? TASKS[task] : null) }
+
+const GROUPS: Column<ClaimRejectGroup>[] = [
+  { name: 'reason', title: 'Reason', type: 'text', value: ({ reason }) => reason, to: ({ code }) => `?view=REJECTED&reason=${encodeURIComponent(code)}` },
+  { name: 'stage', title: 'Turned away at', type: 'text', width: 190, value: ({ stage }) => STAGES[stage] },
+  { name: 'claims', title: 'Claims', type: 'number', unit: '', width: 90, value: ({ claims }) => claims },
+  { name: 'charge', title: 'Charge', type: 'amount', value: ({ chargeCents }) => chargeCents },
+]
+
+const REJECTED = (may: (permission: string) => boolean): Column<ClaimRow>[] => [
+  ...COLUMNS.filter(({ name }) => !['state', 'charge', 'expected'].includes(name)),
+  { name: 'reason', title: 'Reason', type: 'text', width: 360, value: ({ reject }) => reject?.reason },
+  { name: 'fix', title: 'Fix', type: 'text', width: 220, value: (row) => fixOf(row, may)?.label ?? 'See the claim', to: (row) => fixOf(row, may)?.to ?? `/claims/${row.id}` },
+]
+
+function Reasons({ practiceId, chosen, showAll }: { practiceId: string; chosen: string | null; showAll: () => void }) {
+  const groups = useListClaimRejects<ClaimRejects, Error>({ practiceId }, { query: { enabled: Boolean(practiceId) } })
+  return (
+    <>
+      <p className="cb-muted">{REJECTED_OR_DENIED}</p>
+      <section>
+        <h2>By reason</h2>
+        <DataTable
+          name="claim-rejects"
+          label="Reasons"
+          answer={{ ...groups, data: groups.data?.items }}
+          columns={GROUPS}
+          rowId={({ stage, code }) => `${stage} ${code}`}
+          empty={{ title: 'No claim was rejected' }}
+        />
+      </section>
+      <div className="cb-section-head">
+        <h2>{chosen ? 'Claims with this reason' : 'All rejected claims'}</h2>
+        {chosen ? <Button onClick={showAll}>Show all</Button> : null}
+      </div>
+    </>
+  )
+}
 
 const counted = (claims: number) => (claims === 1 ? '1 claim' : `${String(claims)} claims`)
 
@@ -80,7 +130,9 @@ export function ClaimsPage() {
   const [outcome, setOutcome] = useState<ClaimsSent>()
   const view = VIEWS.find(({ value }) => value === read('view')) ?? FIRST
   const practiceId = client.practice?.id ?? ''
-  const list = useListClaims<ClaimPage, Error>({ practiceId, view: view.value, ...client.cursor }, { query: { enabled: Boolean(client.practice) } })
+  const isRejected = view.value === 'REJECTED'
+  const reason = isRejected ? read('reason') : null
+  const list = useListClaims<ClaimPage, Error>({ practiceId, view: view.value, ...(reason ? { rejectCode: reason } : {}), ...client.cursor }, { query: { enabled: Boolean(client.practice) } })
   const items = list.data?.items
   const sends = view.value === 'READY' && may('claim.write')
   const chosen = marked.filter((id) => items?.some((claim) => claim.id === id))
@@ -102,7 +154,7 @@ export function ClaimsPage() {
         id="claims-client"
         client={client}
         onChange={() => {
-          change({})
+          change({ reason: undefined })
         }}
       />
       <Segmented
@@ -112,16 +164,25 @@ export function ClaimsPage() {
         options={VIEWS.map(({ value, label }) => ({ value, label }))}
         onChange={(value) => {
           setOutcome(undefined)
-          change({ view: value === FIRST.value ? undefined : value })
+          change({ view: value === FIRST.value ? undefined : value, reason: undefined })
         }}
       />
       {outcome ? <Outcome {...outcome} /> : null}
       {sends && items?.length ? <Sending practiceId={practiceId} chosen={chosen} onSent={sent} /> : null}
+      {isRejected ? (
+        <Reasons
+          practiceId={practiceId}
+          chosen={reason}
+          showAll={() => {
+            change({ reason: undefined })
+          }}
+        />
+      ) : null}
       <DataTable
         name={`claims-${view.value}`}
         label="Claims"
         answer={{ ...list, data: items }}
-        columns={view.value === 'NEEDS_PERSON' ? [...COLUMNS, TASK] : COLUMNS}
+        columns={isRejected ? REJECTED(may) : view.value === 'NEEDS_PERSON' ? [...COLUMNS, TASK] : COLUMNS}
         rowId={({ id }) => id}
         next={list.data?.next}
         empty={{ title: view.empty }}

@@ -20,9 +20,12 @@ function Facts({ batch, file }: { batch: ClaimBatch; file: OutboundBatch | undef
     ['Claims', batch.claims],
     ['Still to leave', batch.queued || undefined],
     ['Sent', batch.submitted || undefined],
+    ['Accepted', batch.accepted || undefined],
+    ['Rejected', batch.rejected || undefined],
     ['Left out of the file', batch.omitted || undefined],
     ['Handed over', <When key="made" at={batch.createdAt} />],
     ['Taken by the clearinghouse', batch.sentAt ? <When at={batch.sentAt} /> : undefined],
+    ['Readable for the clearinghouse', batch.readableAt ? <When at={batch.readableAt} /> : undefined],
     ['Last try', file?.lastSendingAt ? <When at={file.lastSendingAt} /> : undefined],
     ['File', file?.fileId && may('edi.file.read') ? <Link to={`/edi/files/${file.fileId}`}>Number {file.controlNumber}</Link> : file?.controlNumber],
   ]
@@ -98,6 +101,11 @@ export function BatchPage() {
         </div>
         <p>{BATCH_MEANING[batch.state]}</p>
         {code && batch.state !== 'SENT' ? <p>{whyHeld(code)}</p> : null}
+        {batch.rejected > 0 ? (
+          <p>
+            <Link to="/claims?view=REJECTED">See the claims that were rejected</Link>
+          </p>
+        ) : null}
         {batch.omitted > 0 ? (
           <p>
             <Link to="/claims?view=TO_FIX">See the claims that were left out</Link>

@@ -23,12 +23,14 @@ import { EntryNotFound } from '../session/access'
 import { useSession } from '../session/session'
 import { ActionButton, Amount, ButtonLink, ClaimPassage, ConfirmAction, DataTable, DaysLeft, PageHeader, Segmented, StateView, stationTimes, StatusTag, useAddress, When, type Column } from '../ui'
 import { NO_PRICE } from '../setup/prices'
-import { CLAIM_STATES, FREQUENCIES, happened, LIMITS, SUBMISSION_STATES, TASKS } from './words'
+import { fixOf } from './rejects'
+import { CLAIM_STATES, FREQUENCIES, happened, LIMITS, REJECTED_OR_DENIED, STAGE_MEANING, STAGES, SUBMISSION_STATES, TASKS } from './words'
 
 const BETWEEN_READS = 3_000
 const MOST_READS = 100
 const LONGEST_REASON = 200
 const DECIDED = ['ADJUDICATED_PAID', 'ADJUDICATED_PARTIAL', 'ADJUDICATED_DENIED', 'CLOSED']
+const CHECKED_AGAIN = ['DRAFT', 'SCRUB_FAILED', 'REJECTED']
 const TAKES_NO_CORRECTION = 'urn:claimbuoy:problem:appeal-instead'
 
 const LINES: Column<ClaimLine>[] = [
@@ -144,7 +146,7 @@ function Next({ claim, changed }: { claim: Claim; changed: () => Promise<unknown
           }}
         />
       ) : null}
-      {head.state === 'DRAFT' || head.state === 'SCRUB_FAILED' ? (
+      {CHECKED_AGAIN.includes(head.state) ? (
         <ActionButton
           action="Check again"
           running="Checking"
@@ -181,12 +183,30 @@ function Task({ claim, changed }: { claim: Claim; changed: () => Promise<unknown
   )
 }
 
+function Rejected({ head }: { head: Claim['head'] }) {
+  const { may } = useSession()
+  const { reject } = head
+  if (!reject) return null
+  const fix = fixOf(head, may)
+  return (
+    <section>
+      <h2>Rejected: {STAGES[reject.stage].toLowerCase()}</h2>
+      <p dir="auto">{reject.reason}</p>
+      <p>
+        {STAGE_MEANING[reject.stage]} {fix ? <Link to={fix.to}>{fix.label}</Link> : null}
+      </p>
+      <p className="cb-muted">{REJECTED_OR_DENIED}</p>
+    </section>
+  )
+}
+
 function Whole({ claim, changed }: { claim: Claim; changed: () => Promise<unknown> }) {
   const { may } = useSession()
   const { head, lines, submissions, events, changedSince } = claim
   return (
     <>
       <Task claim={claim} changed={changed} />
+      <Rejected head={head} />
       <section aria-label="Where the claim is">
         <ClaimPassage state={head.state} due={head.dueOn} deadline={head.deadline} times={stationTimes(events)} />
         {head.state === 'SCRUB_FAILED' ? (

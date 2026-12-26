@@ -5,7 +5,8 @@ import type { Claim, ClaimBatch, ClaimRow } from '../../target/generated/billing
 import type { OutboundBatch } from '../../target/generated/edi'
 import { BILLER, openApp, QFP, refusal, serve } from '../testing'
 import { stationTimes } from '../ui'
-import { happened, whyHeld } from './words'
+import { fixOf } from './rejects'
+import { CLAIM_STATES, happened, whyHeld } from './words'
 
 const ME = 'GET /api/billing/v1/me'
 const API = '/api/billing/v1'
@@ -54,6 +55,8 @@ const BATCH: ClaimBatch = {
   queued: 0,
   submitted: 1,
   omitted: 0,
+  accepted: 0,
+  rejected: 0,
 }
 const FILE = { id: 'b-1', state: 'SENT', fileId: 'f-1', controlNumber: 12, maySendAgain: false, mayBeMarkedNotSent: false } as OutboundBatch
 const writer = { ...BILLER, permissions: ['claim.read', 'claim.write', 'edi.file.read'] } as typeof BILLER
@@ -148,6 +151,75 @@ test('a person who only reads sees the claims and no way to send them', async ()
   expect(await screen.findByText('No price: no term of the contract covers this code.')).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Submit' })).toBeNull()
   expect(screen.queryByText('Balance')).toBeNull()
+})
+
+const NOT_FOUND: ClaimRow = {
+  ...ROW,
+  state: 'REJECTED',
+  reject: { stage: 'FRONT_DOOR', codes: ['ZZA3:ZZS01:IL'], reason: 'Demo rejected (ZZA3): Demo member not found (ZZS01)' },
+}
+const REJECTS = `GET ${API}/claim-rejects?practiceId=${QFP.id}`
+
+test('rejected claims are grouped by reason, and one reason shows only its claims', async () => {
+  const group = { stage: 'FRONT_DOOR', code: 'ZZA3:ZZS01:IL', reason: 'Member not found', claims: 2, chargeCents: 57_000 }
+  serve({
+    ...BASE,
+    [list('REJECTED')]: [200, { items: [NOT_FOUND, { ...NOT_FOUND, id: 'c-2', firstName: 'Perdita' }] }],
+    [`${list('REJECTED')}&rejectCode=ZZA3%3AZZS01%3AIL`]: [200, { items: [NOT_FOUND] }],
+    [REJECTS]: [200, { items: [group] }],
+  })
+  const app = openApp('/claims?view=REJECTED')
+
+  expect(await screen.findByText(/A rejected claim was never judged/)).toBeTruthy()
+  expect(await screen.findAllByRole('link', { name: 'Open coverage of the patient' })).toHaveLength(2)
+  expect(screen.getAllByText('4 days left')).toHaveLength(2)
+  await userEvent.click(screen.getByRole('link', { name: 'Member not found' }))
+
+  expect(await screen.findByRole('heading', { name: 'Claims with this reason' })).toBeTruthy()
+  await waitFor(() => {
+    expect(screen.getAllByRole('link', { name: 'Open coverage of the patient' })).toHaveLength(1)
+  })
+  await userEvent.click(screen.getByRole('button', { name: 'Show all' }))
+  expect(app.address()).toBe('/claims?view=REJECTED')
+})
+
+test('a rejected claim says where it was turned away and is checked again', async () => {
+  let isChecked = false
+  const calls = serve({
+    ...BASE,
+    [`GET ${API}/claims/c-1`]: () => [200, isChecked ? CLAIM : { ...CLAIM, head: NOT_FOUND }],
+    [`POST ${API}/claims/c-1/scrub`]: () => {
+      isChecked = true
+      return [204]
+    },
+  })
+  openApp('/claims/c-1')
+
+  expect(await screen.findByRole('heading', { name: 'Rejected: front door' })).toBeTruthy()
+  expect(screen.getByText(/Demo member not found/)).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'Open coverage of the patient' }).getAttribute('href')).toBe('/patients/p-1')
+  await userEvent.click(screen.getByRole('button', { name: 'Check again' }))
+
+  expect(await screen.findByRole('button', { name: 'Submit' })).toBeTruthy()
+  expect(calls.filter(({ method }) => method === 'POST')).toHaveLength(1)
+})
+
+test('the fix leads to the record that the reject is about', () => {
+  const to = (stage: NonNullable<ClaimRow['reject']>['stage'], code: string) => fixOf({ ...ROW, reject: { stage, codes: [code], reason: '' } }, () => true)?.to
+  expect(to('FRONT_DOOR', 'ZZA3:ZZS01:QC')).toBe('/patients/p-1')
+  expect(to('FRONT_DOOR', 'ZZA3:ZZS01')).toBe('/encounters/v-1')
+  expect(to('FILE', 'priorAuthorization:TOO_LONG')).toBe('/patients/p-1/prior-auths/new')
+  expect(to('FILE', 'lines[0].code:DELIMITER')).toBe('/encounters/v-1')
+  expect(to('ENVELOPE', '006')).toBeUndefined()
+  expect(fixOf(ROW, () => true)).toBeUndefined()
+})
+
+test('rejected and denied differ in word, colour and picture', () => {
+  const { REJECTED, ADJUDICATED_DENIED } = CLAIM_STATES
+  expect(REJECTED.word).not.toBe(ADJUDICATED_DENIED.word)
+  expect(REJECTED.tone).not.toBe(ADJUDICATED_DENIED.tone)
+  expect(REJECTED.icon).toBeDefined()
+  expect(REJECTED.icon).not.toBe(ADJUDICATED_DENIED.icon)
 })
 
 test('a claim that waits for a person says why and is closed against its version', async () => {

@@ -11,6 +11,7 @@ import { CODE_KINDS } from './words'
 
 const TEXTS = 'code,description,effective_from,effective_to'
 const HEADERS: Partial<Record<CodeKind, string>> = {
+  CLAIM_STATUS_CATEGORY: `${TEXTS},role`,
   PAIR_EDIT: 'column_one,column_two,modifier_allowed,effective_from,effective_to',
   UNIT_EDIT: 'code,max_units,basis',
 }
