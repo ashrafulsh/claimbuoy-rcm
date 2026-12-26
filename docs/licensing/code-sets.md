@@ -12,10 +12,13 @@ A company that uses the product loads the lists it has a licence for.
 | List | First line |
 |---|---|
 | codes with a text | `code,description,effective_from,effective_to` |
+| claim status categories | `code,description,effective_from,effective_to,role` |
 | pairs that may not be billed together | `column_one,column_two,modifier_allowed,effective_from,effective_to` |
 | most units | `code,max_units,basis` |
 
 Days are written `2026-01-31`. An empty `effective_to` means no end, and the last day counts. `modifier_allowed` is `1` or `0`, `basis` is `LINE` or `DAY`.
+
+`role` says what a category means for a claim: `ACCEPTED`, `REJECTED`, `PENDING` or `FINALIZED`. ClaimBuoy moves a claim by this word and never by the code itself. An answer with a category that no list explains changes nothing and gives a person a task.
 
 Every row is checked. If one is wrong, nothing of the file is kept, and the page shows the first 100 wrong rows.
 

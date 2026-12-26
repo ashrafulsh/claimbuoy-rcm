@@ -39,6 +39,12 @@ What ClaimBuoy does not do, so that nobody has to find out by surprise.
 - Visits that were made final before claims existed have none, and neither has a visit whose insurance was written down later. Take the visit back and write it again.
 - A coverage with a claim keeps its payer and its place in the order, and while the claim is at the payer its member number too. A new number begins with a new coverage.
 
+## Answers to claims
+
+- **Only what is in the answer moves a claim.** A file of answers that names no claim of ours is kept and shown under **Files**, and changes nothing.
+- When a whole file is sent back, each of its claims is checked again before it can leave again.
+- A 277 that asks for more information is not understood.
+
 ## Ledger
 
 - **One currency, and no export to a general ledger product.**

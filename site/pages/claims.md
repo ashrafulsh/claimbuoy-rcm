@@ -13,6 +13,12 @@ stateDiagram-v2
   QUEUED --> SUBMITTED: the clearinghouse has the file
   QUEUED --> READY: the batch did not go out
   QUEUED --> SCRUB_FAILED: left out of the file
+  SUBMITTED --> ACCEPTED_BY_CLEARINGHOUSE: taken in, no payer number yet
+  SUBMITTED --> ACCEPTED_BY_PAYER: the payer has it
+  ACCEPTED_BY_CLEARINGHOUSE --> ACCEPTED_BY_PAYER: the payer has it
+  SUBMITTED --> REJECTED: turned away
+  ACCEPTED_BY_CLEARINGHOUSE --> REJECTED: turned away
+  REJECTED --> READY: corrected and checked again
 ```
 
 A biller opens **Claims**, chooses from the claims that are ready, and presses **Submit**. The claims become one batch for each payer. Each batch leaves as one 837 file and has a page of its own that follows it.
@@ -49,4 +55,4 @@ A correction that does not reach the payer changes nothing about its decision. T
 
 ## Filing limits
 
-Every payer has a time in which it takes a claim, counted from the date of service, and another one for corrections. **Filing limit near** lists what ends within 30 days. The limit is met when the claim is sent in time.
+Every payer has a time in which it takes a claim, counted from the date of service, and another one for corrections. **Filing limit near** lists what ends within 30 days. The limit is met when the payer says that it has the claim, not when the claim is sent. [Rejected or denied](rejected-or-denied.md) says why.

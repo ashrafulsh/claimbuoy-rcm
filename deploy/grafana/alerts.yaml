@@ -192,6 +192,23 @@ groups:
         labels: { severity: critical, runbook: docs/runbooks/batch-unknown.md }
         annotations:
           summary: 'A partner has a file that was marked as not sent. Its claims may be there twice.'
+      - uid: claim-rejects-high
+        title: Many claims of a batch were rejected
+        condition: over
+        data:
+          - refId: value
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: value, instant: true, expr: 'sum(increase(cb_claim_batches_rejected_total[1h]))' }
+          - refId: over
+            datasourceUid: __expr__
+            model: { refId: over, type: threshold, expression: value, conditions: [{ evaluator: { type: gt, params: [0] } }] }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels: { severity: warning, runbook: docs/runbooks/claims-rejected.md }
+        annotations:
+          summary: 'More than 20% of the claims of a batch came back as rejected.'
       - uid: claim-queue-old
         title: Claims wait to be sent
         condition: over
