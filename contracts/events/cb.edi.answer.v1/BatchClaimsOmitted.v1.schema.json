@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BatchClaimsOmitted",
+  "description": "Claims that a file cannot carry. The rest of the batch goes on.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "batchId",
+    "practiceId",
+    "claims"
+  ],
+  "properties": {
+    "batchId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "practiceId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "claims": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 5000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "submissionId",
+          "code"
+        ],
+        "properties": {
+          "submissionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "field": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          }
+        }
+      }
+    }
+  }
+}

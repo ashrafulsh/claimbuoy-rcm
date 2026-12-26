@@ -259,7 +259,7 @@ class ContractController implements ContractsApi {
         .lastDay(schedule.effective().last());
   }
 
-  private static PricedLine shown(io.claimbuoy.billing.domain.pricing.PricedLine line) {
+  static PricedLine shown(io.claimbuoy.billing.domain.pricing.PricedLine line) {
     return new PricedLine(
             line.steps().stream()
                 .map(

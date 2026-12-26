@@ -46,7 +46,13 @@ public interface ScrubStore {
       boolean isFirstPass,
       boolean isLatest,
       Instant at,
-      List<Kept> findings) {}
+      List<Kept> findings) {
+
+    boolean hasErrors() {
+      return findings.stream()
+          .anyMatch(one -> one.severity() == ScrubRule.Severity.ERROR && !one.isOverridden());
+    }
+  }
 
   record Group(String code, String name, ScrubRule.Severity severity, long count) {}
 

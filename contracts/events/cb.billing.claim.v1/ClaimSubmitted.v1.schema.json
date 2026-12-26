@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ClaimSubmitted",
+  "description": "A submission left. It is said once for each submission.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "claimId",
+    "practiceId",
+    "submissionId",
+    "batchId",
+    "seq",
+    "pcn",
+    "frequency",
+    "at"
+  ],
+  "properties": {
+    "claimId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "practiceId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "submissionId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "batchId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "pcn": {
+      "type": "string",
+      "pattern": "^[0-9A-HJKMNP-TV-Z]{17}$"
+    },
+    "frequency": {
+      "enum": [
+        "1",
+        "7",
+        "8"
+      ]
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

@@ -36,8 +36,6 @@ public class Patients {
   public static final long MOST_CENTS = 9_999_999_999L;
 
   private static final Pattern NUMBER = Pattern.compile("P[0-9]{8}");
-  private static final Pattern STATE = Pattern.compile("[A-Z]{2}");
-  private static final Pattern POSTAL_CODE = Pattern.compile("[0-9]{5}([0-9]{4})?");
   private static final Pattern PHONE = Pattern.compile("[0-9]{10}");
   private static final Pattern EMAIL = Pattern.compile("[^\\s@]{1,64}@[^\\s@]{1,100}");
 
@@ -273,18 +271,7 @@ public class Patients {
             CoverageRules.NAME);
     Address address = wanted.address();
     if (address != null) {
-      faults.text(address.line1(), "#/details/address/line1", 1, 55);
-      if (address.line2() != null) {
-        faults.text(address.line2(), "#/details/address/line2", 1, 55);
-      }
-      faults
-          .text(address.city(), "#/details/address/city", 1, 30)
-          .matches(address.state(), STATE, "#/details/address/state", "Write 2 capital letters.")
-          .matches(
-              address.postalCode(),
-              POSTAL_CODE,
-              "#/details/address/postalCode",
-              "Write 5 or 9 digits.");
+      PostalAddress.check(faults, address, "#/details/address");
     }
   }
 }

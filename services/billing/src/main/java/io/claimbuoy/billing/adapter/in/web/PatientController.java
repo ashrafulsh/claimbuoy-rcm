@@ -195,20 +195,12 @@ class PatientController implements PatientsApi {
 
   private static Details details(PatientDetails given) {
     PatientDetails wanted = given == null ? new PatientDetails() : given;
-    Address address = wanted.getAddress();
     PersonName guarantor = wanted.getGuarantor();
     return new Details(
         new Name(wanted.getFirstName(), wanted.getLastName()),
         wanted.getBirthDate(),
         sex(wanted.getSex()),
-        address == null
-            ? null
-            : new io.claimbuoy.billing.domain.Patient.Address(
-                address.getLine1(),
-                address.getLine2(),
-                address.getCity(),
-                address.getState(),
-                address.getPostalCode()),
+        address(wanted.getAddress()),
         wanted.getPhone(),
         wanted.getEmail(),
         guarantor == null ? null : new Name(guarantor.getFirstName(), guarantor.getLastName()));
@@ -248,7 +240,18 @@ class PatientController implements PatientsApi {
     return name == null ? null : new PersonName(name.first(), name.last());
   }
 
-  private static Address shown(io.claimbuoy.billing.domain.Patient.Address address) {
+  static io.claimbuoy.billing.domain.Patient.Address address(Address given) {
+    return given == null
+        ? null
+        : new io.claimbuoy.billing.domain.Patient.Address(
+            given.getLine1(),
+            given.getLine2(),
+            given.getCity(),
+            given.getState(),
+            given.getPostalCode());
+  }
+
+  static Address shown(io.claimbuoy.billing.domain.Patient.Address address) {
     return address == null
         ? null
         : new Address(address.line1(), address.city(), address.state(), address.postalCode())

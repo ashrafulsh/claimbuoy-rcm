@@ -36,14 +36,22 @@ public class Scrubs {
 
   private final ScrubStore store;
   private final RuleSets rules;
+  private final ClaimFlow claims;
   private final MeterRegistry metrics;
   private final Audit audit;
   private final Clock clock;
   private final Timer time;
 
-  public Scrubs(ScrubStore store, RuleSets rules, MeterRegistry metrics, Audit audit, Clock clock) {
+  public Scrubs(
+      ScrubStore store,
+      RuleSets rules,
+      ClaimFlow claims,
+      MeterRegistry metrics,
+      Audit audit,
+      Clock clock) {
     this.store = store;
     this.rules = rules;
+    this.claims = claims;
     this.metrics = metrics;
     this.audit = audit;
     this.clock = clock;
@@ -91,7 +99,12 @@ public class Scrubs {
                 findings,
                 (int) Math.min(TimeUnit.NANOSECONDS.toMicros(nanos), Integer.MAX_VALUE),
                 now));
-    return store.run(run).orElseThrow();
+    return told(store.run(run).orElseThrow());
+  }
+
+  private Run told(Run run) {
+    claims.checked(run.encounter(), run.hasErrors(), run.isFirstPass());
+    return run;
   }
 
   @NotAudited(because = "whoever saves the visit records that")
@@ -133,6 +146,9 @@ public class Scrubs {
     if (!known.isOfLatestRun()) {
       throw refused("finding-old", "The claim was checked again. Look at the newer findings.");
     }
+    if (known.code().startsWith("EDI-")) {
+      throw refused("only-rules", "The file cannot carry this. Correct it, then check again.");
+    }
     if (known.severity() != ScrubRule.Severity.ERROR) {
       throw refused("only-errors", "A warning stops nothing, so there is nothing to override.");
     }
@@ -143,7 +159,7 @@ public class Scrubs {
         .note(AuditSubject.SCRUB_FINDING, finding, known.practice())
         .with(AuditField.CODE, known.code())
         .with(AuditField.REASON, "given");
-    return store.latest(known.encounter()).orElseThrow();
+    return told(store.latest(known.encounter()).orElseThrow());
   }
 
   @NotAudited(because = "it counts and names nobody")

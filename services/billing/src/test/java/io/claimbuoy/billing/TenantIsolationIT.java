@@ -183,6 +183,41 @@ class TenantIsolationIT extends TenantIsolation {
             select run.tenant_id, practice_id, run.id, rule.id, rule.code, 'ERROR', '{}', 'Seen',
                    content_hash
               from scrub_run run, scrub_rule rule
+            """,
+            """
+            insert into claim
+              (tenant_id, practice_id, encounter_id, coverage_id, payer_id, order_no, service_date,
+               charge_cents)
+            select visit.tenant_id, visit.practice_id, visit.id, cover.id, cover.payer_id, 1,
+                   visit.service_date, 10000
+              from encounter visit, coverage cover
+            """,
+            """
+            insert into claim_line
+              (tenant_id, practice_id, claim_id, charge_line_id, line_no, charge_cents, no_price,
+               price_steps)
+            select claim.tenant_id, claim.practice_id, claim.id, line.id, 1, 10000, 'NO_FEE', '[]'
+              from claim, charge_line line
+            """,
+            """
+            insert into claim_batch (tenant_id, practice_id, payer_id, claims)
+            select tenant_id, practice_id, payer_id, 1 from claim
+            """,
+            """
+            insert into claim_submission
+              (id, tenant_id, practice_id, claim_id, seq, pcn, frequency, coverage_id, content_enc,
+               content_hash, batch_id, from_state)
+            select gen_random_uuid(), claim.tenant_id, claim.practice_id, claim.id, 1,
+                   repeat('A', 17), '1', coverage_id, '', sha256(''), batch.id, 'READY'
+              from claim, claim_batch batch
+            """,
+            """
+            insert into claim_event (tenant_id, practice_id, claim_id, kind, at)
+            select tenant_id, practice_id, id, 'BUILT', now() from claim
+            """,
+            """
+            insert into deadline (tenant_id, practice_id, kind, claim_id, due_on, basis)
+            select tenant_id, practice_id, 'FILING_ORIGINAL', id, '2026-10-29', '{}' from claim
             """)) {
       owner.inside(() -> database.sql(sql).update());
     }
