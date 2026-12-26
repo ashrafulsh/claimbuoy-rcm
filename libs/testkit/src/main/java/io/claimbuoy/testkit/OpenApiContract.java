@@ -50,7 +50,11 @@ public abstract class OpenApiContract {
 
   @Test
   void answersToATenantFollowTheContract() {
-    check(tokenOf(Permissions.TENANT_ADMIN), allowed(Permissions.TENANT_ADMIN));
+    answersFollowTheContractFor(Permissions.TENANT_ADMIN);
+  }
+
+  protected final void answersFollowTheContractFor(String role) {
+    check(tokenOf(role), allowed(role));
   }
 
   @Test

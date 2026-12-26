@@ -212,6 +212,43 @@ class EncounterIT {
   }
 
   @Test
+  void aVisitWithMoneyStaysFinal() {
+    UUID visit = finished(line("ZZ301", 1, 15_000));
+    StubExchange.LOCAL.booked(visit, "REMITTANCE", "WRITE_OFF");
+
+    Answer refused = act(coder, visit, "void", Map.of("reason", "Wrong patient"));
+
+    assertThat(refused.status()).isEqualTo(409);
+    assertThat(refused.problem()).isEqualTo("visit-has-money");
+    assertThat(refused.body().path("detail").asString()).contains("remittance, write off");
+    assertThat(events()).containsExactly("EncounterFinalized");
+  }
+
+  @Test
+  void withoutAnAnswerOfTheJournalNothingIsTakenBack() {
+    UUID visit = finished(line("ZZ301", 1, 15_000));
+    StubExchange.LOCAL.journalIsAwayFor(visit);
+
+    assertThat(act(coder, visit, "void", Map.of("reason", " ")).status()).isEqualTo(422);
+    Answer refused = act(coder, visit, "void", Map.of("reason", "Wrong patient"));
+
+    assertThat(refused.status()).isEqualTo(503);
+    assertThat(refused.problem()).isEqualTo("journal-unavailable");
+    assertThat(events()).containsExactly("EncounterFinalized");
+  }
+
+  @Test
+  void moneyThatCameBeforeTheSecondPersonAgreedIsSeen() {
+    UUID visit = finishedYesterday();
+    act(clinic.manager, visit, "void", Map.of("reason", "Billed twice"));
+    StubExchange.LOCAL.booked(visit, "PATIENT_PAYMENT");
+    Api second = new Api(port, clinic.office.worker(List.of("BILLING_MANAGER"), true).token());
+
+    assertThat(act(second, visit, "void/approve", "").problem()).isEqualTo("visit-has-money");
+    assertThat(events()).isEmpty();
+  }
+
+  @Test
   void voidNextDayNeedsSecondPerson() {
     UUID visit = finishedYesterday();
     assertThatThrownBy(

@@ -1,9 +1,54 @@
 package io.claimbuoy.ledger.config;
 
+import io.claimbuoy.ledger.application.Charges;
+import io.claimbuoy.ledger.application.Journal;
+import io.claimbuoy.ledger.application.JournalReads;
+import io.claimbuoy.ledger.application.JournalStore;
+import io.claimbuoy.ledger.application.JournalViews;
+import io.claimbuoy.ledger.application.LedgerCheckStore;
+import io.claimbuoy.ledger.application.LedgerChecks;
+import io.claimbuoy.ledger.application.MoneyEvents;
+import io.claimbuoy.ledger.application.PatientAccountStore;
+import io.claimbuoy.ledger.application.PeriodStore;
+import io.claimbuoy.ledger.application.Periods;
+import io.claimbuoy.ledger.application.PracticeDays;
+import io.claimbuoy.platform.audit.Audit;
 import io.claimbuoy.platform.reference.PayerReferenceConfiguration;
+import java.time.Clock;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
+@EnableScheduling
 @Configuration(proxyBeanMethods = false)
 @Import(PayerReferenceConfiguration.class)
-class LedgerConfiguration {}
+class LedgerConfiguration {
+
+  @Bean
+  Journal journal(JournalStore store, MoneyEvents events) {
+    return new Journal(store, events);
+  }
+
+  @Bean
+  Charges charges(
+      Journal journal, JournalStore store, PracticeDays practices, PatientAccountStore accounts) {
+    return new Charges(journal, store, practices, accounts);
+  }
+
+  @Bean
+  JournalViews journalViews(JournalReads reads, Audit audit) {
+    return new JournalViews(reads, audit);
+  }
+
+  @Bean
+  Periods periods(
+      PeriodStore store, PracticeDays practices, MoneyEvents events, Audit audit, Clock clock) {
+    return new Periods(store, practices, events, audit, clock);
+  }
+
+  @Bean
+  LedgerChecks ledgerChecks(LedgerCheckStore store) {
+    return new LedgerChecks(store);
+  }
+}

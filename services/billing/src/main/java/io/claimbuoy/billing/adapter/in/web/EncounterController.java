@@ -26,6 +26,7 @@ import io.claimbuoy.billing.application.EncounterStore.Filter;
 import io.claimbuoy.billing.application.EncounterStore.Shown;
 import io.claimbuoy.billing.application.EncounterStore.Tab;
 import io.claimbuoy.billing.application.Encounters;
+import io.claimbuoy.billing.application.Voids;
 import io.claimbuoy.billing.domain.ChargeNote;
 import io.claimbuoy.billing.domain.Encounter.Charges;
 import io.claimbuoy.billing.domain.Encounter.KeptLine;
@@ -49,14 +50,17 @@ class EncounterController implements EncountersApi {
   private static final String NO_GAPS = "Send a list without empty places.";
 
   private final Encounters encounters;
+  private final Voids voids;
   private final EncounterImports imports;
   private final io.claimbuoy.billing.application.EncounterNotes notes;
 
   EncounterController(
       Encounters encounters,
+      Voids voids,
       EncounterImports imports,
       io.claimbuoy.billing.application.EncounterNotes notes) {
     this.encounters = encounters;
+    this.voids = voids;
     this.imports = imports;
     this.notes = notes;
   }
@@ -110,12 +114,12 @@ class EncounterController implements EncountersApi {
   @Override
   public ResponseEntity<EncounterHead> voidEncounter(
       UUID id, EncounterVoidReason why, String ifMatch) {
-    return head(HttpStatus.OK, encounters.makeVoid(id, ifMatch, why.getReason()));
+    return head(HttpStatus.OK, voids.makeVoid(id, ifMatch, why.getReason()));
   }
 
   @Override
   public ResponseEntity<EncounterHead> approveEncounterVoid(UUID id, String ifMatch) {
-    return head(HttpStatus.OK, encounters.agreeToVoid(id, ifMatch));
+    return head(HttpStatus.OK, voids.agree(id, ifMatch));
   }
 
   @Override

@@ -37,6 +37,12 @@
         "type": "string",
         "format": "uuid"
       }
+    },
+    "chargeCents": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 499999999950,
+      "description": "What the lines cost together. 0 when the visit never had an entry in the journal"
     }
   }
 }

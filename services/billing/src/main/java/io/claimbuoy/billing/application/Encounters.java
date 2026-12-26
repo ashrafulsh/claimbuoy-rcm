@@ -274,12 +274,7 @@ public class Encounters {
   @Audited(AuditAction.ENCOUNTER_VOIDED)
   @Transactional
   public Encounter makeVoid(UUID id, String ifMatch, String reason) {
-    Encounter known = last(id, ifMatch);
-    new Faults().text(reason, "#/reason", 1, 200).raise();
-    if (known.voiding() != null) {
-      throw Problems.refusal(
-          HttpStatus.CONFLICT, "void-asked", "Another person was asked to agree already.");
-    }
+    Encounter known = askable(id, ifMatch, reason);
     UUID actor = TenantContext.require().actor();
     boolean alone =
         Encounter.isVoidedByOne(known.finalizedAt(), clock.instant(), zone(known.practiceId()));
@@ -293,21 +288,14 @@ public class Encounters {
   @Audited(AuditAction.ENCOUNTER_VOIDED)
   @Transactional
   public Encounter agreeToVoid(UUID id, String ifMatch) {
-    Encounter known = last(id, ifMatch);
-    if (known.voiding() == null) {
-      throw Problems.refusal(
-          HttpStatus.CONFLICT, "void-not-asked", "Nobody asked to take this visit back.");
-    }
-    UUID actor = TenantContext.require().actor();
-    if (actor.equals(known.voiding().requestedBy())) {
-      throw Problems.refusal(
-          HttpStatus.CONFLICT,
-          "second-person-needed",
-          "Another person must agree, not the one who asked.");
-    }
+    Encounter known = agreeable(id, ifMatch);
     boolean changed =
         store.makeVoid(
-            id, known.version(), known.voiding().reason(), known.voiding().requestedBy(), actor);
+            id,
+            known.version(),
+            known.voiding().reason(),
+            known.voiding().requestedBy(),
+            TenantContext.require().actor());
     return taken(known, changed);
   }
 
@@ -396,6 +384,41 @@ public class Encounters {
           HttpStatus.CONFLICT,
           "encounter-final",
           "This visit is final. Add a late charge or take it back.");
+    }
+    return known;
+  }
+
+  @Transactional(readOnly = true)
+  public void requireMayVoid(UUID id, String ifMatch, String reason) {
+    askable(id, ifMatch, reason);
+  }
+
+  @Transactional(readOnly = true)
+  public void requireMayAgree(UUID id, String ifMatch) {
+    agreeable(id, ifMatch);
+  }
+
+  private Encounter askable(UUID id, String ifMatch, String reason) {
+    Encounter known = last(id, ifMatch);
+    new Faults().text(reason, "#/reason", 1, 200).raise();
+    if (known.voiding() != null) {
+      throw Problems.refusal(
+          HttpStatus.CONFLICT, "void-asked", "Another person was asked to agree already.");
+    }
+    return known;
+  }
+
+  private Encounter agreeable(UUID id, String ifMatch) {
+    Encounter known = last(id, ifMatch);
+    if (known.voiding() == null) {
+      throw Problems.refusal(
+          HttpStatus.CONFLICT, "void-not-asked", "Nobody asked to take this visit back.");
+    }
+    if (TenantContext.require().actor().equals(known.voiding().requestedBy())) {
+      throw Problems.refusal(
+          HttpStatus.CONFLICT,
+          "second-person-needed",
+          "Another person must agree, not the one who asked.");
     }
     return known;
   }

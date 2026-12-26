@@ -9,6 +9,8 @@ import java.net.InetSocketAddress;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -30,6 +32,8 @@ final class StubExchange {
 
   private final Map<String, Line> lines = new ConcurrentHashMap<>();
   private final Map<String, Map<String, Object>> words = new ConcurrentHashMap<>();
+  private final Map<String, List<String>> booked = new ConcurrentHashMap<>();
+  private final Set<String> away = ConcurrentHashMap.newKeySet();
   private final HttpServer server;
 
   private StubExchange() {
@@ -41,6 +45,7 @@ final class StubExchange {
     server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
     server.createContext("/internal/v1/eligibility", this::answer);
     server.createContext("/internal/v1/authorizations", this::answer);
+    server.createContext("/internal/v1/void-checks", this::journal);
     server.start();
   }
 
@@ -81,6 +86,28 @@ final class StubExchange {
     return findings;
   }
 
+  void booked(UUID encounter, String... kinds) {
+    booked.put(encounter.toString(), List.of(kinds));
+  }
+
+  void journalIsAwayFor(UUID encounter) {
+    away.add(encounter.toString());
+  }
+
+  private void journal(HttpExchange call) throws IOException {
+    boolean named =
+        call.getRequestHeaders().getFirst("Authorization") != null
+            && call.getRequestHeaders().getFirst("X-CB-Tenant") != null;
+    String encounter =
+        JsonMapper.shared()
+            .readTree(call.getRequestBody().readAllBytes())
+            .path("encounterId")
+            .asString();
+    List<String> standing = booked.getOrDefault(encounter, List.of());
+    int status = !named ? 401 : away.contains(encounter) ? 503 : 200;
+    send(call, status, Map.of("allowed", standing.isEmpty(), "standing", standing));
+  }
+
   private void answer(HttpExchange call) throws IOException {
     int status = 200;
     Map<String, Object> said = Map.of();
@@ -100,6 +127,11 @@ final class StubExchange {
       status = line.status;
       said = line.says;
     }
+    send(call, status, said);
+  }
+
+  private static void send(HttpExchange call, int status, Map<String, Object> said)
+      throws IOException {
     byte[] body = JsonMapper.shared().writeValueAsBytes(said);
     call.getResponseHeaders().set("Content-Type", "application/json");
     call.sendResponseHeaders(status, body.length);

@@ -64,6 +64,7 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: "6379"
       EDI_ADDRESS: edi:21411
+      LEDGER_ADDRESS: ledger:21412
       KEYCLOAK_ADDRESS: http://keycloak:8080
       CLAIMBUOY_SEARCH: ${CLAIMBUOY_SEARCH:-false}
     secrets: [postgres_billing_owner, postgres_billing_app, postgres_billing_relay, kafka_billing, rabbitmq_billing, redis_billing, keycloak_billing_client, master_key_billing, transit_public_key_ledger, transit_public_key_insight]

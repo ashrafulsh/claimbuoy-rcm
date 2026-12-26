@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PeriodClosed",
+  "description": "A month of a practice was closed. Entries for it get a later day from now on.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "practiceId",
+    "month"
+  ],
+  "properties": {
+    "practiceId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "month": {
+      "type": "string",
+      "format": "date",
+      "description": "The first day of the month"
+    }
+  }
+}

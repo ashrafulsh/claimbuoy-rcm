@@ -3,7 +3,7 @@ info:
   title: ClaimBuoy ledger
   version: 0.1.0
   description: >-
-    Postings, balances, deposits and patient payments. For now it holds the messages that could not be handled. Every refusal is a problem
+    The journal, its balances and the months of a practice, and the messages that could not be handled. Every refusal is a problem
     of RFC 9457. `x-permission` names the permission of contracts/permissions.yaml that a caller needs.
   license:
     name: Apache-2.0
@@ -15,7 +15,157 @@ security:
 tags:
   - name: DeadLetters
     description: Messages between the services that could not be handled
+  - name: Journal
+    description: Entries with two sides that nobody can change, and the balances they add up to
+  - name: Periods
+    description: The months of a practice, open or closed
+  - name: VoidChecks
+    description: What stands in the way when a visit is taken back
 paths:
+  /api/ledger/v1/entries:
+    get:
+      tags: [Journal]
+      operationId: listEntries
+      summary: Entries of a practice, the latest day first. Every look is recorded.
+      x-permission: posting.read
+      parameters:
+        - { $ref: "#/components/parameters/PracticeId" }
+        - { name: encounterId, in: query, description: Only what touches this visit, schema: { type: string, format: uuid } }
+        - { name: claimId, in: query, description: Only what touches this claim, schema: { type: string, format: uuid } }
+        - { name: account, in: query, description: Only what touches this account, schema: { $ref: "#/components/schemas/LedgerAccount" } }
+        - { name: from, in: query, description: The first day, schema: { type: string, format: date } }
+        - { name: to, in: query, description: The last day, schema: { type: string, format: date } }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EntryPage" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/ledger/v1/entries/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Journal]
+      operationId: getEntry
+      summary: One entry with all its lines. Every look is recorded.
+      x-permission: posting.read
+      responses:
+        "200":
+          description: The entry
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Entry" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/ledger/v1/balances:
+    get:
+      tags: [Journal]
+      operationId: listBalances
+      summary: What is open on an account, or on one visit. Zero balances are left out. Every look is recorded.
+      x-permission: posting.read
+      parameters:
+        - { $ref: "#/components/parameters/PracticeId" }
+        - { name: account, in: query, required: true, description: The account, schema: { $ref: "#/components/schemas/LedgerAccount" } }
+        - { name: encounterId, in: query, description: Only the lines of this visit, schema: { type: string, format: uuid } }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BalancePage" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/ledger/v1/periods:
+    get:
+      tags: [Periods]
+      operationId: listPeriods
+      summary: The months of a practice that have entries, the latest first
+      x-permission: period.read
+      parameters:
+        - { $ref: "#/components/parameters/PracticeId" }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PeriodPage" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/ledger/v1/periods/{id}/close:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Periods]
+      operationId: closePeriod
+      summary: Close a month that is over. What is booked into it later gets the first day of the next open month.
+      x-permission: period.approve
+      x-repeatable: true
+      parameters:
+        - { $ref: "#/components/parameters/IfMatch" }
+      responses:
+        "200":
+          description: Closed
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Period" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/ledger/v1/periods/{id}/reopen:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Periods]
+      operationId: reopenPeriod
+      summary: Open a closed month again, with a reason
+      x-permission: period.approve
+      x-repeatable: true
+      parameters:
+        - { $ref: "#/components/parameters/IfMatch" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReopenReason" }
+      responses:
+        "200":
+          description: Open again
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Period" }
+        default: { $ref: "#/components/responses/Refused" }
+  /internal/v1/void-checks:
+    post:
+      tags: [VoidChecks]
+      operationId: checkVoid
+      summary: What stands in the way when a visit is taken back
+      description: >-
+        Nothing is changed and nothing is held. The journal looks again when the event of the void arrives. A visit that the
+        journal does not know has nothing in its way.
+      x-callers: [billing]
+      x-repeatable: true
+      security:
+        - serviceSignIn: []
+      parameters:
+        - { $ref: "#/components/parameters/Tenant" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VoidQuestion" }
+      responses:
+        "200":
+          description: The kinds of entries that must be taken back first. Allowed when nothing stands.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VoidAnswer" }
+        default: { $ref: "#/components/responses/Refused" }
   /api/ledger/v1/platform/dead-letters:
     get:
       tags: [DeadLetters]
@@ -74,7 +224,37 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: Access token of a person with the audience cb-api
+    serviceSignIn:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token of a service with the audience cb-internal
+  headers:
+    ETag:
+      description: Version of this month, for If-Match
+      schema: { type: string }
   parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    PracticeId:
+      name: practiceId
+      in: query
+      required: true
+      schema: { type: string, format: uuid }
+    IfMatch:
+      name: If-Match
+      in: header
+      description: The ETag of what was read. Without it the answer is 428, with an old one 412.
+      schema: { type: string }
+    Tenant:
+      name: X-CB-Tenant
+      in: header
+      required: true
+      description: Tenant of the caller's own work
+      schema: { type: string, format: uuid }
     LetterId:
       name: id
       in: path
@@ -98,6 +278,117 @@ components:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
   schemas:
+    LedgerAccount:
+      type: string
+      description: An account of the chart of accounts
+      enum: [BANK, ERA_CLEARING, AR_INSURANCE, AR_PATIENT, UNAPPLIED_INSURANCE, PATIENT_UNAPPLIED, PAYER_RECOVERY, PAYER_CARRY_FORWARD, REFUNDS_PAYABLE, CHARGES, CONTRACTUAL, GOVERNMENT_REDUCTION, WRITE_OFF, BAD_DEBT, INTEREST, PROVIDER_LEVEL]
+    EntryKind:
+      type: string
+      description: What happened
+      enum: [CHARGE, CHARGE_VOID, REMITTANCE, REMITTANCE_REVERSAL, REMITTANCE_REMAINDER, PROVIDER_LEVEL, UNPOST, DEPOSIT, DEPOSIT_UNMATCH, PROVIDER_LEVEL_MOVE, TAKEBACK_ACCEPTED, TRANSFER, TRANSFER_UNDO, PATIENT_PAYMENT, PATIENT_PAYMENT_REVERSAL, ALLOCATION, ALLOCATION_REVERSAL, WRITE_OFF, WRITE_OFF_UNDO, WRITE_OFF_AGAIN, REFUND_APPROVED, REFUND_CANCELLED, REFUND_LATE, REFUND_SENT, REFUND_SETTLED]
+    EntryPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/EntryRow" }
+        next: { type: string }
+    EntryRow:
+      type: object
+      required: [id, kind, effectiveOn, postedAt, debitCents, receivableCents]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { $ref: "#/components/schemas/EntryKind" }
+        effectiveOn: { type: string, format: date, description: The day it counts for }
+        originalDate: { type: string, format: date, description: "The day that was asked for, when its month was closed" }
+        postedAt: { type: string, format: date-time }
+        debitCents: { type: integer, format: int64, minimum: 1, description: The sum of one side }
+        receivableCents: { type: integer, format: int64, description: "By how much the open amount grew, below zero when it fell. For one visit only its own lines count." }
+    Entry:
+      type: object
+      required: [id, kind, effectiveOn, postedAt, practiceId, lines]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { $ref: "#/components/schemas/EntryKind" }
+        effectiveOn: { type: string, format: date }
+        originalDate: { type: string, format: date }
+        postedAt: { type: string, format: date-time }
+        practiceId: { type: string, format: uuid }
+        encounterId: { type: string, format: uuid, description: The visit of its first line }
+        reversesEntryId: { type: string, format: uuid }
+        reversedByEntryId: { type: string, format: uuid }
+        reason: { type: string }
+        lines:
+          type: array
+          items: { $ref: "#/components/schemas/EntryLine" }
+    EntryLine:
+      type: object
+      required: [account, code, cents]
+      properties:
+        account: { $ref: "#/components/schemas/LedgerAccount" }
+        code: { type: integer, minimum: 1000, maximum: 5999 }
+        cents: { type: integer, format: int64, description: "A debit above zero, a credit below zero" }
+        chargeLineId: { type: string, format: uuid }
+        encounterId: { type: string, format: uuid }
+        payerName: { type: string }
+        serviceDate: { type: string, format: date }
+    BalancePage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Balance" }
+        next: { type: string }
+    Balance:
+      type: object
+      required: [account, cents]
+      properties:
+        account: { $ref: "#/components/schemas/LedgerAccount" }
+        chargeLineId: { type: string, format: uuid }
+        payerId: { type: string, format: uuid }
+        payerName: { type: string }
+        patientAccountId: { type: string, format: uuid }
+        serviceDate: { type: string, format: date }
+        cents: { type: integer, format: int64, description: "A debit above zero, a credit below zero" }
+    PeriodPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Period" }
+        next: { type: string }
+    Period:
+      type: object
+      required: [id, version, month, state, mayClose]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer, minimum: 0 }
+        month: { type: string, format: date, description: The first day of the month }
+        state: { type: string, enum: [OPEN, CLOSED] }
+        mayClose: { type: boolean, description: Open and over }
+        closedAt: { type: string, format: date-time }
+        reopenReason: { type: string, description: Why it was opened again the last time }
+    ReopenReason:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 200, pattern: '^[^\x00-\x1f\x7f]+$' }
+    VoidQuestion:
+      type: object
+      required: [encounterId]
+      properties:
+        encounterId: { type: string, format: uuid }
+    VoidAnswer:
+      type: object
+      required: [allowed, standing]
+      properties:
+        allowed: { type: boolean }
+        standing:
+          type: array
+          items: { $ref: "#/components/schemas/EntryKind" }
     DeadLetterState:
       type: string
       enum: [PARKED, REPLAYED, DISCARDED]

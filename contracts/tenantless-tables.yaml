@@ -12,3 +12,5 @@ insight:
 ledger:
   - table: tenant_ref
     reason: Which tenants are open. Holds an id and a state, and schedules walk it.
+  - table: gl_account
+    reason: The chart of accounts. Sixteen codes that are the same for every customer, and nobody but the migration writes it.

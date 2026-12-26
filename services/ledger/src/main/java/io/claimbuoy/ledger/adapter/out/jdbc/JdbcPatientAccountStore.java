@@ -3,7 +3,10 @@ package io.claimbuoy.ledger.adapter.out.jdbc;
 import io.claimbuoy.ledger.application.PatientAccount;
 import io.claimbuoy.ledger.application.PatientAccountStore;
 import io.claimbuoy.platform.tenancy.TenantContext;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -39,5 +42,17 @@ class JdbcPatientAccountStore implements PatientAccountStore {
                       account.version()
                     })
             .toList());
+  }
+
+  @Override
+  public Map<UUID, UUID> idsOf(Collection<UUID> patients) {
+    Map<UUID, UUID> ids = new HashMap<>();
+    database.query(
+        "select patient_id, id from patient_account where patient_id = any(?)",
+        row -> {
+          ids.put(row.getObject("patient_id", UUID.class), row.getObject("id", UUID.class));
+        },
+        (Object) patients.toArray(UUID[]::new));
+    return ids;
   }
 }

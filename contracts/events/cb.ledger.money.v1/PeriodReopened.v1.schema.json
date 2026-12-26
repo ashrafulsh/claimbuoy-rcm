@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PeriodReopened",
+  "description": "A closed month of a practice is open again.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "practiceId",
+    "month"
+  ],
+  "properties": {
+    "practiceId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "month": {
+      "type": "string",
+      "format": "date",
+      "description": "The first day of the month"
+    }
+  }
+}
