@@ -1,11 +1,13 @@
 import { Button, Input, Select } from 'antd'
 import { useEffect, useEffectEvent, useId, useRef, useState } from 'react'
 import { useAddress } from './address'
+import { DayInput } from './DayInput'
 
 const SETTLE_MILLIS = 300
 
 export type Filter =
   | { type: 'search'; name: string; label: string }
+  | { type: 'day'; name: string; label: string }
   | { type: 'choice'; name: string; label: string; without?: string; options: { value: string; label: string }[] }
 
 interface FieldProps {
@@ -55,6 +57,14 @@ function FilterField({ filter, value, onChange }: { filter: Filter; value: strin
       <label htmlFor={id}>{filter.label}</label>
       {filter.type === 'search' ? (
         <SearchField id={id} value={value} onChange={onChange} />
+      ) : filter.type === 'day' ? (
+        <DayInput
+          id={id}
+          value={value}
+          onChange={(day) => {
+            onChange(day ?? '')
+          }}
+        />
       ) : (
         <Select
           id={id}

@@ -113,6 +113,31 @@ test('an open row stays open when a new answer no longer has it', async () => {
   expect(screen.getByText('Claim of Rosalind Achterberg')).toBeTruthy()
 })
 
+test('a row of the last answer does not open while the next answer is on its way', async () => {
+  function Page() {
+    const [asked, setAsked] = useState(false)
+    return (
+      <>
+        <button
+          onClick={() => {
+            setAsked(true)
+          }}
+        >
+          Other client
+        </button>
+        {table(asked ? { data: undefined, isPending: true } : {})}
+      </>
+    )
+  }
+  const { address } = show(<Page />)
+  await userEvent.click(screen.getByText('Other client'))
+  await userEvent.click(row('Rosalind Achterberg'))
+  row('Rosalind Achterberg').focus()
+  await userEvent.keyboard('{Enter}')
+  expect(address()).toBe('')
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
 test('a detail that throws leaves the table, and the next row opens', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
   const detail = {
@@ -407,4 +432,16 @@ test('a part that throws leaves the rest of the page alone', async () => {
 test('there is no choice of columns while there are no rows', () => {
   show(table({ data: [] }))
   expect(screen.queryByRole('button', { name: 'Columns' })).toBeNull()
+})
+
+test('a table without a link can be reached and scrolled by keyboard', () => {
+  const rest = COLUMNS.slice(0, 2)
+  const reached = (more: object) => {
+    const { container, unmount } = render(<MemoryRouter>{table({}, { columns: rest, ...more })}</MemoryRouter>)
+    const places = [...container.querySelectorAll('.ant-table-row')].map((row) => row.getAttribute('tabindex'))
+    unmount()
+    return places
+  }
+  expect(reached({ detail: undefined })).toEqual(['0', null])
+  expect(reached({})).toEqual(['0', '0'])
 })
