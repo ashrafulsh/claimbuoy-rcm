@@ -6,6 +6,7 @@ import io.claimbuoy.payersim.application.Mailbox.Later;
 import io.claimbuoy.payersim.application.Mailbox.Offered;
 import io.claimbuoy.payersim.application.Mailbox.Taken;
 import io.claimbuoy.payersim.domain.Answers;
+import io.claimbuoy.payersim.domain.Answers.Checked;
 import io.claimbuoy.payersim.domain.AuthorizationQuestion;
 import io.claimbuoy.payersim.domain.EligibilityQuestion;
 import io.claimbuoy.payersim.domain.EligibilityReply;
@@ -63,7 +64,8 @@ public class PartnerDesk {
               mailbox.take(partner, name, sent.sender(), sent.controlNumber(), body);
           if (fresh.isPresent()) {
             if (!answer(partner, sent)) {
-              claims.keep(partner, fresh.get().id(), SentClaim.read(body));
+              answerAtFrontDoor(
+                  partner, sent, claims.keep(partner, fresh.get().id(), SentClaim.read(body)));
             }
             return new Receipt(fresh.get(), false);
           }
@@ -122,6 +124,21 @@ public class PartnerDesk {
             (refused ? "ta1-%09d.txt" : "999-%09d.txt").formatted(number),
             text.getBytes(US_ASCII)));
     return refused;
+  }
+
+  private void answerAtFrontDoor(String partner, SentEnvelope sent, List<Checked> checked) {
+    if (checked.isEmpty()) {
+      return;
+    }
+    int number = mailbox.nextControlNumber();
+    LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
+    mailbox.answerLater(
+        partner,
+        new Later(
+            "FRONT_DOOR_ANSWER",
+            clock.instant().plus(answerAfter.multipliedBy(2)),
+            "277-%09d.txt".formatted(number),
+            Answers.frontDoor(sent, checked, number, now).getBytes(US_ASCII)));
   }
 
   public Optional<Taken> byNumber(String partner, int controlNumber) {

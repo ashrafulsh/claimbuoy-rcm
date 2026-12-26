@@ -1,5 +1,6 @@
 package io.claimbuoy.payersim;
 
+import static java.nio.charset.StandardCharsets.US_ASCII;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jayway.jsonpath.JsonPath;
@@ -88,6 +89,45 @@ class StageIT {
     mail.put("a.837", Mail.oneClaim(7));
 
     assertThat(JsonPath.<List<Object>>read(mail.admin("open", "{}").body(), "$.claims")).isEmpty();
+  }
+
+  @Test
+  void theFrontDoorAnswersForEachClaim() {
+    mail.put("a.837", Mail.oneClaim(7));
+
+    assertThat(mail.admin("advance", "{}").body()).isEqualTo("{\"answers\":2}");
+
+    assertThat(files().getFirst()).contains("IK5*A~");
+    String number = JsonPath.read(mail.admin("open", "{}").body(), "$.claims[0].payerRef");
+    assertThat(files().getLast())
+        .contains("GS*HN*", "TRN*2*0123456789ABCDEFG~", "STC*ZZA2:ZZS02*", "REF*1K*" + number + "~")
+        .doesNotContain("ZZA3");
+  }
+
+  @Test
+  void aMemberEndingInFourIsRefusedTheFirstTimeOnly() {
+    mail.put("a.837", ending(7, "04"));
+    mail.put("b.837", ending(8, "04"));
+    mail.admin("advance", "{}");
+
+    List<String> answers = files().stream().filter(text -> text.contains("*HN*")).toList();
+
+    assertThat(answers).hasSize(2);
+    assertThat(answers.getFirst()).contains("STC*ZZA3:ZZS01:IL*").doesNotContain("REF*1K");
+    assertThat(answers.getLast()).contains("STC*ZZA2:ZZS02*", "REF*1K*ZZC");
+    assertThat(
+            JsonPath.<List<Boolean>>read(mail.admin("open", "{}").body(), "$.claims[*].answered"))
+        .containsExactly(false, true);
+  }
+
+  private static byte[] ending(int controlNumber, String digits) {
+    return new String(Mail.oneClaim(controlNumber), US_ASCII)
+        .replace("ZZM0000001", "ZZM00000" + digits)
+        .getBytes(US_ASCII);
+  }
+
+  private List<String> files() {
+    return offered().stream().map(file -> mail.get("/out/" + file.get("id")).body()).toList();
   }
 
   @Test

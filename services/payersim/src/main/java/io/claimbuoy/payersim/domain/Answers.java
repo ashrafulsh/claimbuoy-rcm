@@ -1,5 +1,6 @@
 package io.claimbuoy.payersim.domain;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -9,8 +10,19 @@ import java.util.Locale;
 public final class Answers {
 
   private static final String VERSION = "005010X231A1";
+  private static final String FRONT_DOOR = "005010X214";
+  private static final DateTimeFormatter DAY = format("uuuuMMdd");
   private static final DateTimeFormatter SHORT = format("uuMMdd*HHmm");
   static final DateTimeFormatter LONG = format("uuuuMMdd*HHmm");
+
+  public record Checked(
+      String pcn, String memberId, long chargeCents, String payerNumber, boolean isRefused) {
+
+    @Override
+    public String toString() {
+      return "Checked[" + pcn + "]";
+    }
+  }
 
   private Answers() {}
 
@@ -46,6 +58,49 @@ public final class Answers {
     }
     segments.add("GE*%d*1".formatted(number));
     return interchange(sent.receiver(), sent.sender(), controlNumber, now, 1, segments);
+  }
+
+  public static String frontDoor(
+      SentEnvelope sent, List<Checked> claims, int controlNumber, LocalDateTime now) {
+    String day = DAY.format(now);
+    long cents = claims.stream().mapToLong(Checked::chargeCents).sum();
+    List<String> set = new ArrayList<>();
+    set.add("ST*277*0001*" + FRONT_DOOR);
+    set.add("BHT*0085*08*%09d*%s*TH".formatted(controlNumber, LONG.format(now)));
+    set.add("HL*1**20*1");
+    set.add("NM1*PR*2*DEMO PAYER*****PI*" + sent.receiver());
+    set.add("TRN*1*%09d".formatted(controlNumber));
+    set.add("HL*2*1*21*1");
+    set.add("NM1*41*2*%1$s*****46*%1$s".formatted(sent.sender()));
+    set.add("TRN*2*%09d".formatted(sent.controlNumber()));
+    set.add("STC*ZZA1:ZZS02*%s*WQ*%s".formatted(day, dollars(cents)));
+    set.add("HL*3*2*19*1");
+    set.add("NM1*85*2*DEMO PRACTICE*****XX*9999999999");
+    int level = 3;
+    for (Checked claim : claims) {
+      level++;
+      set.add("HL*%d*3*PT".formatted(level));
+      set.add("NM1*QC*1*DEMO PATIENT*****MI*" + claim.memberId());
+      set.add("TRN*2*" + claim.pcn());
+      set.add(
+          (claim.isRefused() ? "STC*ZZA3:ZZS01:IL*%s*U*%s" : "STC*ZZA2:ZZS02*%s*WQ*%s")
+              .formatted(day, dollars(claim.chargeCents())));
+      if (!claim.isRefused()) {
+        set.add("REF*1K*" + claim.payerNumber());
+      }
+    }
+    set.add("SE*%d*0001".formatted(set.size() + 1));
+    List<String> segments = new ArrayList<>();
+    segments.add(
+        "GS*HN*%s*%s*%s*1*X*%s"
+            .formatted(sent.receiver(), sent.sender(), LONG.format(now), FRONT_DOOR));
+    segments.addAll(set);
+    segments.add("GE*1*1");
+    return interchange(sent.receiver(), sent.sender(), controlNumber, now, 1, segments);
+  }
+
+  private static String dollars(long cents) {
+    return BigDecimal.valueOf(cents, 2).toPlainString();
   }
 
   private static String versionOf(SentEnvelope.Group group) {

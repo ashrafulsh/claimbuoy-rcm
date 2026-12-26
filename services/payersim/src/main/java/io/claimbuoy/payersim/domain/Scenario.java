@@ -5,6 +5,7 @@ import java.util.regex.Pattern;
 
 public final class Scenario {
 
+  public static final int REFUSED_AT_FIRST = 4;
   public static final int GIVES_LESS = 8;
   public static final int DECIDES_LATER = 13;
   public static final int NOT_COVERED = 19;
