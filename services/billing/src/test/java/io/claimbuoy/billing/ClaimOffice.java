@@ -3,6 +3,7 @@ package io.claimbuoy.billing;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.claimbuoy.billing.Api.Answer;
+import io.claimbuoy.billing.application.ClaimAnswers.Status;
 import io.claimbuoy.billing.application.RuleSets;
 import io.claimbuoy.platform.messaging.Event;
 import io.claimbuoy.platform.messaging.EventReader;
@@ -113,27 +114,98 @@ final class ClaimOffice {
             .formatted(state, payerNumber == null ? null : "'" + payerNumber + "'", claim));
   }
 
+  void listStatuses() {
+    clinic.change(
+        """
+        with added as (
+          insert into code_set
+            (tenant_id, kind, name, version, effective, source, licence_attested_by,
+             licence_attested_at, status)
+          select tenant_id, wanted.kind, name, version, effective, source, licence_attested_by,
+                 licence_attested_at, status
+            from code_set,
+                 unnest(array['CLAIM_STATUS_CATEGORY', 'CLAIM_STATUS']) as wanted (kind)
+           where code_set.kind = 'PROCEDURE'
+          returning id, tenant_id, kind)
+        insert into code_entry (tenant_id, code_set_id, code, description, effective, attributes)
+        select tenant_id, id, code, description, '[2020-01-01,)',
+               case when role <> '' then jsonb_build_object('role', role) end
+          from added join (values
+            ('CLAIM_STATUS_CATEGORY', 'ZZA2', 'Demo accepted', 'ACCEPTED'),
+            ('CLAIM_STATUS_CATEGORY', 'ZZA3', 'Demo rejected', 'REJECTED'),
+            ('CLAIM_STATUS_CATEGORY', 'ZZP1', 'Demo pending', 'PENDING'),
+            ('CLAIM_STATUS', 'ZZS01', 'Demo member not found', ''),
+            ('CLAIM_STATUS', 'ZZS02', 'Demo waits for review', ''))
+            as given (kind, code, description, role) using (kind)
+        """);
+  }
+
+  static Status status(String category, String status, String entity) {
+    return new Status(category, status, entity);
+  }
+
+  Event answer(UUID submission, Map<String, Object> more, Status... statuses) {
+    UUID claim =
+        scrub.ask(
+            "select claim_id from claim_submission where id = '" + submission + "'", UUID.class);
+    Map<String, Object> said =
+        new HashMap<>(
+            Map.of(
+                "claimId",
+                claim,
+                "submissionId",
+                submission,
+                "practiceId",
+                clinic.practice,
+                "statuses",
+                List.of(statuses)));
+    said.putAll(more);
+    return event("ClaimAcknowledged", claim, said);
+  }
+
+  void accepted(UUID submission) {
+    tell(answer(submission, Map.of(), status("ZZA2", "ZZS02", "")));
+  }
+
+  void acceptedByPayer(UUID submission, String payerNumber) {
+    tell(answer(submission, Map.of("payerClaimNumber", payerNumber), status("ZZA2", "ZZS02", "")));
+  }
+
+  void rejected(UUID submission) {
+    tell(answer(submission, Map.of(), status("ZZA3", "ZZS01", "IL")));
+  }
+
   void tell(String type, UUID batch, Map<String, Object> more) {
     Map<String, Object> said =
         new HashMap<>(Map.of("batchId", batch, "practiceId", clinic.practice));
     said.putAll(more);
-    Event event =
-        new Event(
-            UUID.randomUUID(),
-            type,
-            1,
-            Instant.now(),
-            clinic.office.tenant,
-            clinic.practice,
-            batch,
-            "00-" + "1".repeat(32) + "-" + "2".repeat(16) + "-01",
-            JsonMapper.shared().valueToTree(said));
-    assertThat(
-            EventContract.faults("cb.edi.answer.v1", JsonMapper.shared().writeValueAsString(event)))
-        .isEmpty();
+    tell(event(type, batch, said));
+  }
+
+  private Event event(String type, UUID about, Map<String, Object> said) {
+    return new Event(
+        UUID.randomUUID(),
+        type,
+        1,
+        Instant.now(),
+        clinic.office.tenant,
+        clinic.practice,
+        about,
+        "00-" + "1".repeat(32) + "-" + "2".repeat(16) + "-01",
+        JsonMapper.shared().valueToTree(said));
+  }
+
+  void tell(Event... events) {
+    assertThat(events)
+        .allSatisfy(
+            event ->
+                assertThat(
+                        EventContract.faults(
+                            "cb.edi.answer.v1", JsonMapper.shared().writeValueAsString(event)))
+                    .isEmpty());
     clinic.office.inside(
         () -> {
-          answers.apply(List.of(event));
+          answers.apply(List.of(events));
           return null;
         });
   }

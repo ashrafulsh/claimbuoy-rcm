@@ -57,6 +57,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - Address of a practice. Without it and the tax id no claim leaves.
 - Claims leave as 837P files. A batch goes out once, also when the service stops or the line breaks in the middle: ClaimBuoy asks the clearinghouse whether it has the file before it sends anything again. A batch that nobody can settle waits for a person, with the reason and what can be done. [Life of a claim](site/pages/claims.md)
 - Pages for claims, one claim and one batch: choose and submit, see on one line where a claim is and how many days are left, correct it or take it back.
+- Answers of the clearinghouse and the payer move each claim: at the clearinghouse, at the payer, or rejected with the stage and the reason. Any order of the same answers gives the same result, and answers that contradict each other wait for a person. A filing limit is met only when the payer has the claim. [Rejected or denied](site/pages/rejected-or-denied.md)
+- Rejected claims grouped by reason, with the days left and a link to the record that needs the correction.
 
 ### Fixed
 

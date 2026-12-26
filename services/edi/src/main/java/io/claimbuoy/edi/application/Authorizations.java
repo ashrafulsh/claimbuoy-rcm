@@ -226,7 +226,7 @@ public class Authorizations {
 
   private static Read fhir(String trace, int round, byte[] question, byte[] answer) {
     return new Read(
-        new Reading(List.of(), List.of(), 0, false),
+        new Reading(List.of(), List.of(), List.of(), 0, false),
         Optional.empty(),
         "fhir-%s-%d-answer.json".formatted(trace, round),
         AuthorizationFindings.of(FhirAuthorization.read(answer, question, trace)));

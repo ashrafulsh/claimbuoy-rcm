@@ -1,8 +1,11 @@
 package io.claimbuoy.billing.application;
 
 import io.claimbuoy.billing.application.ClaimStore.Omission;
+import io.claimbuoy.billing.application.ClaimStore.Reject;
 import io.claimbuoy.billing.application.Submissions.Left;
+import io.claimbuoy.billing.domain.claim.RejectStage;
 import io.claimbuoy.billing.domain.scrub.ScrubRule.Target;
+import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -36,6 +39,10 @@ final class FileFault {
   static String words(Left left) {
     return "The claim file cannot carry %s: %s."
         .formatted(field(left), WORDS.getOrDefault(code(left), code(left)));
+  }
+
+  static Reject reject(Left left) {
+    return new Reject(RejectStage.FILE, List.of(field(left) + ":" + code(left)), words(left));
   }
 
   private static String field(Left left) {

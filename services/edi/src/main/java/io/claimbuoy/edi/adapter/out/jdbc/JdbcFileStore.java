@@ -300,8 +300,10 @@ class JdbcFileStore implements FileStore {
     return database
         .sql(
             """
-            select kind, about_control_no, about_set_control, code, issues::text,
-                   about_interchange_id is not null or about_transaction_id is not null as matched
+            select kind, about_control_no, about_set_control, pcn, issues::text,
+                   coalesce(code, concat_ws(':', category, status)) as code,
+                   about_interchange_id is not null or about_transaction_id is not null
+                     or submission_id is not null as matched
               from ack_result where raw_file_id = :file order by id limit :most
             """)
         .param("file", file)
@@ -310,8 +312,9 @@ class JdbcFileStore implements FileStore {
             (row, number) ->
                 new ShownAnswer(
                     row.getString("kind"),
-                    row.getInt("about_control_no"),
+                    row.getObject("about_control_no", Integer.class),
                     row.getString("about_set_control"),
+                    row.getString("pcn"),
                     row.getBoolean("matched"),
                     row.getString("code"),
                     texts(row.getString("issues"))))
@@ -478,8 +481,8 @@ class JdbcFileStore implements FileStore {
                   join interchange out on out.id = one.interchange_id
                  where given.kind = '999' and one.state = 'WRITTEN'
                    and one.tenant_id = :tenant
-                   and one.group_control = given.number and one.set_control = given.set
-                   and one.type = given.type
+                   and one.group_control = given.number
+                   and (given.set is null or one.set_control = given.set and one.type = given.type)
                    and out.partner_id = (select partner_id from raw_file where id = :file)
                  order by one.id desc limit 1) sent on true
             """)

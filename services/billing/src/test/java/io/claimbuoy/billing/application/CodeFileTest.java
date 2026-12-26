@@ -8,6 +8,7 @@ import io.claimbuoy.billing.domain.BadRow;
 import io.claimbuoy.billing.domain.CodeRow;
 import io.claimbuoy.billing.domain.CodeSet.Kind;
 import io.claimbuoy.billing.domain.Days;
+import io.claimbuoy.billing.domain.claim.CategoryRole;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.io.SequenceInputStream;
@@ -39,6 +40,30 @@ class CodeFileTest {
             new CodeRow.Entry(
                 2, "ZZ101", "Demo visit, \"short\"\nsecond line", new Days(NEW_YEAR, null)),
             new CodeRow.Entry(5, "ZZ102", "=1+1", new Days(NEW_YEAR, LocalDate.of(2026, 6, 30))));
+  }
+
+  @Test
+  void aStatusCategorySaysWhatItMeansForTheClaim() {
+    RowFile<CodeRow> good = categories("ZZA3,Demo rejected,2026-01-01,,REJECTED\n");
+    RowFile<CodeRow> bad =
+        categories(
+            "ZZA3,Demo,2026-01-01,,REJECTED\n"
+                + "ZZA4,Demo,2026-01-01,,rejected\n"
+                + "ZZA5,Demo,2026-01-01,,\n");
+
+    assertThat(good.bad()).isEmpty();
+    assertThat(rows)
+        .containsExactly(
+            new CodeRow.Entry(
+                2, "ZZA3", "Demo rejected", new Days(NEW_YEAR, null), CategoryRole.REJECTED));
+    assertThat(bad.bad()).extracting(BadRow::line).containsExactly(3L, 4L);
+  }
+
+  private RowFile<CodeRow> categories(String content) {
+    RowFile<CodeRow> file =
+        CodeFile.of(Kind.CLAIM_STATUS_CATEGORY, text(HEADER.replace("\n", ",role\n") + content));
+    file.read(rows::addAll);
+    return file;
   }
 
   @Test

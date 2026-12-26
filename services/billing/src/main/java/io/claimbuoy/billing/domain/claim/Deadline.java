@@ -27,6 +27,10 @@ public record Deadline(Kind kind, LocalDate due, Basis basis) {
     return of(Kind.FILING_CORRECTED, new Basis(firstAnswer, FilingUnit.DAY, days));
   }
 
+  public static LocalDate metOn(LocalDate said, LocalDate sent, LocalDate received) {
+    return said == null || said.isBefore(sent) || said.isAfter(received) ? received : said;
+  }
+
   private static Deadline of(Kind kind, Basis basis) {
     return new Deadline(kind, basis.unit().last(basis.from(), basis.value()), basis);
   }

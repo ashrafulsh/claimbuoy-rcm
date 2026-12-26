@@ -97,8 +97,9 @@ public interface FileStore {
 
   record ShownAnswer(
       String kind,
-      int aboutControlNumber,
+      Integer aboutControlNumber,
       String aboutSet,
+      String aboutClaim,
       boolean matched,
       String code,
       List<String> issues) {}

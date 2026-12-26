@@ -1596,6 +1596,7 @@ paths:
         - { name: practiceId, in: query, required: true, schema: { type: string, format: uuid } }
         - { name: view, in: query, description: ALL without it, schema: { $ref: "#/components/schemas/ClaimView" } }
         - { name: payerId, in: query, schema: { type: string, format: uuid } }
+        - { name: rejectCode, in: query, description: Only claims whose last try was rejected with this code, schema: { type: string, minLength: 1, maxLength: 130 } }
         - { $ref: "#/components/parameters/Limit" }
         - { $ref: "#/components/parameters/Cursor" }
       responses:
@@ -1604,6 +1605,22 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ClaimPage" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/claim-rejects:
+    get:
+      tags: [Claims]
+      operationId: listClaimRejects
+      summary: Why the last try of claims was rejected, the most common reason first. It counts and names no patient.
+      x-permission: claim.read
+      parameters:
+        - { name: practiceId, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: payerId, in: query, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Up to 50 reasons
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClaimRejects" }
         default: { $ref: "#/components/responses/Refused" }
   /api/billing/v1/claims/{id}:
     parameters:
@@ -3634,10 +3651,35 @@ components:
       enum: [ALL, TO_FIX, READY, ON_THE_WAY, REJECTED, NO_ANSWER, FILING_NEAR, NEEDS_PERSON]
     ClaimTask:
       type: string
-      enum: [CORRECTION_FAILED, VOID_FAILED, NEW_CLAIM_FAILED, ARRIVED_LATE]
+      enum: [CORRECTION_FAILED, VOID_FAILED, NEW_CLAIM_FAILED, ARRIVED_LATE, ANSWER_CONFLICT, TWO_LIVE_CLAIMS, UNKNOWN_CATEGORY]
     SubmissionState:
       type: string
-      enum: [QUEUED, SUBMITTED, OMITTED, ABANDONED, ACCEPTED, REJECTED]
+      enum: [QUEUED, SUBMITTED, OMITTED, ABANDONED, ACCEPTED, REJECTED, ACCEPTED_BY_PAYER]
+    ClaimRejectStage:
+      type: string
+      description: How far the last try came. FILE never left, ENVELOPE and SYNTAX hit the whole file, FRONT_DOOR this claim alone.
+      enum: [ENVELOPE, SYNTAX, FRONT_DOOR, FILE]
+    ClaimReject:
+      type: object
+      required: [stage, codes, reason]
+      properties:
+        stage: { $ref: "#/components/schemas/ClaimRejectStage" }
+        codes: { type: array, items: { type: string }, description: "For FRONT_DOOR category, status and whom it is about, such as ZZA3:ZZS01:IL" }
+        reason: { type: string }
+    ClaimRejectGroup:
+      type: object
+      required: [stage, code, reason, claims, chargeCents]
+      properties:
+        stage: { $ref: "#/components/schemas/ClaimRejectStage" }
+        code: { type: string }
+        reason: { type: string }
+        claims: { type: integer, format: int32 }
+        chargeCents: { type: integer, format: int64 }
+    ClaimRejects:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/ClaimRejectGroup" } }
     DeadlineState:
       type: string
       enum: [OPEN, MET, MISSED, CANCELLED]
@@ -3666,6 +3708,7 @@ components:
         dueOn: { type: string, format: date, description: The last day on which the payer takes the claim }
         deadline: { $ref: "#/components/schemas/DeadlineState" }
         task: { $ref: "#/components/schemas/ClaimTask" }
+        reject: { $ref: "#/components/schemas/ClaimReject" }
     ClaimPage:
       type: object
       required: [items]
@@ -3754,7 +3797,7 @@ components:
         payerId: { type: string, format: uuid, description: Only claims of this payer. Together with allReady. }
     ClaimBatch:
       type: object
-      required: [id, practiceId, payerId, payerName, state, stateAt, claims, createdAt, queued, submitted, omitted]
+      required: [id, practiceId, payerId, payerName, state, stateAt, claims, createdAt, queued, submitted, omitted, accepted, rejected]
       properties:
         id: { type: string, format: uuid }
         practiceId: { type: string, format: uuid }
@@ -3769,6 +3812,9 @@ components:
         queued: { type: integer, format: int32 }
         submitted: { type: integer, format: int32 }
         omitted: { type: integer, format: int32 }
+        accepted: { type: integer, format: int32, description: Taken by the clearinghouse or the payer }
+        rejected: { type: integer, format: int32 }
+        readableAt: { type: string, format: date-time, description: When the clearinghouse said that it can read the file }
     ClaimsSent:
       type: object
       required: [batches, skipped]

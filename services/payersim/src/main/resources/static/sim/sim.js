@@ -2,7 +2,7 @@ const scenarios = [
   'pays per contract',
   'leaves the deductible to the patient',
   'pays, the refusal of an envelope is the switch above',
-  'refuses the claim with a 277CA',
+  'refuses the first claim of a member with a 277CA, takes the next',
   'denies: no authorization',
   'denies: filed late',
   'denies as a duplicate',

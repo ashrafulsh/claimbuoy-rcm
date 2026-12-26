@@ -70,7 +70,7 @@ Browser tests against the running stack:
 cd e2e && npm ci --ignore-scripts && npx playwright install chromium && npm test
 ```
 
-A red row on the system check page: [runbook](docs/runbooks/system-check.md). Nobody can sign in: [runbook](docs/runbooks/sign-in-down.md). Messages wait or fail: [outbox](docs/runbooks/outbox-stuck.md), [dead letters](docs/runbooks/dead-letters.md), [slow readers](docs/runbooks/consumer-lag.md). An entry of the audit trail was changed: [runbook](docs/runbooks/audit-chain-broken.md). The ledger differs from its balances: [runbook](docs/runbooks/ledger-difference.md). A protected value cannot be read: [runbook](docs/runbooks/sealed-value-unreadable.md).
+A red row on the system check page: [runbook](docs/runbooks/system-check.md). Nobody can sign in: [runbook](docs/runbooks/sign-in-down.md). Many claims were rejected: [runbook](docs/runbooks/claims-rejected.md). Messages wait or fail: [outbox](docs/runbooks/outbox-stuck.md), [dead letters](docs/runbooks/dead-letters.md), [slow readers](docs/runbooks/consumer-lag.md). An entry of the audit trail was changed: [runbook](docs/runbooks/audit-chain-broken.md). The ledger differs from its balances: [runbook](docs/runbooks/ledger-difference.md). A protected value cannot be read: [runbook](docs/runbooks/sealed-value-unreadable.md).
 
 In the profile `full`, Grafana on <http://localhost:21430> has the dashboards, alerts and traces.
 

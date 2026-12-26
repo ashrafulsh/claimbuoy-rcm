@@ -18,7 +18,7 @@ class ReadingTest {
 
   @Test
   void aFileThatWasNotReadToItsEndIsNeverLetThrough() {
-    Reading cut = new Reading(List.of(from("PAYERSIM", true)), List.of(), 0, true);
+    Reading cut = new Reading(List.of(from("PAYERSIM", true)), List.of(), List.of(), 0, true);
 
     assertThat(cut.trouble(PARTNER, EnumSet.allOf(Reason.class))).contains(Reason.TOO_MANY_PARTS);
     assertThat(Reason.TOO_MANY_PARTS.isForAPerson()).isFalse();
@@ -26,14 +26,14 @@ class ReadingTest {
 
   @Test
   void aFileWithoutAnEnvelopeIsNeverLetThrough() {
-    Reading empty = new Reading(List.of(), List.of(), 1, false);
+    Reading empty = new Reading(List.of(), List.of(), List.of(), 1, false);
 
     assertThat(empty.trouble(PARTNER, EnumSet.allOf(Reason.class))).contains(Reason.UNREADABLE);
   }
 
   @Test
   void eachReleaseSkipsOnlyItsOwnCheck() {
-    Reading both = new Reading(List.of(from("SOMEBODY", false)), List.of(), 1, false);
+    Reading both = new Reading(List.of(from("SOMEBODY", false)), List.of(), List.of(), 1, false);
 
     assertThat(both.trouble(PARTNER, Set.of())).contains(Reason.UNREADABLE);
     assertThat(both.trouble(PARTNER, Set.of(Reason.UNREADABLE))).contains(Reason.WRONG_PARTNER);

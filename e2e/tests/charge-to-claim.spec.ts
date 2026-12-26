@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { seriousFindings } from './axe.ts'
+import { choose, claimOf, finalVisit, registerPatient } from './claims.ts'
 import { sessionOf } from './people.ts'
 import { pick } from './pick.ts'
 
@@ -11,11 +12,6 @@ async function tabTo(page: Page, wanted: Locator, most = MOST_TABS): Promise<voi
     return tabTo(page, wanted, most - 1)
   }
   await expect(wanted).toBeFocused()
-}
-
-async function choose(page: Page, typed: string, option: string) {
-  await page.keyboard.type(typed)
-  await expect(page.locator('.ant-select-dropdown:visible .ant-select-item-option', { hasText: option, hasNotText: 'used often' })).toBeVisible()
 }
 
 test.use({ storageState: sessionOf('coder.bo') })
@@ -83,26 +79,6 @@ test('enters and finalises by keyboard only', async ({ page }) => {
   expect(await seriousFindings(page)).toEqual([])
 })
 
-async function registerPatient(page: Page) {
-  const own = Date.now().toString()
-  await page.goto('/patients/new')
-  await page.getByLabel('First name', { exact: true }).fill('Perdita')
-  await page.getByLabel('Last name', { exact: true }).fill(`Testerson ${Array.from(own.slice(-7), (digit) => 'abcdefghij'[Number(digit)]).join('')}`)
-  await page.getByLabel('Birth date', { exact: true }).fill('1977-03-08')
-  await pick(page, 'Sex as a claim says it', 'Unknown')
-  await page.getByLabel('Street and number', { exact: true }).fill('1 Invented Way')
-  await page.getByLabel('City', { exact: true }).fill('Testville')
-  await page.getByLabel('State', { exact: true }).fill('ZZ')
-  await page.getByLabel('ZIP code', { exact: true }).fill('00000')
-  const coverage = page.getByRole('group', { name: 'Coverage 1' })
-  await pick(page, 'Payer', 'Quibble Health HMO', coverage)
-  await coverage.getByLabel('Member id').fill(`ZZM${own.slice(-7)}`)
-  await coverage.getByLabel('Valid from').fill('2026-01-01')
-  await page.getByRole('button', { name: 'Register patient' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: /Perdita Testerson/ })).toBeVisible()
-  return new URL(page.url()).pathname
-}
-
 test('finding explains and links to the field', async ({ page, browser }) => {
   test.setTimeout(60_000)
   const desk = await browser.newPage({ storageState: sessionOf('fd.ada') })
@@ -169,20 +145,7 @@ test('submits and sees Submitted', async ({ page, browser }) => {
   const patient = await registerPatient(desk)
   await desk.close()
 
-  await page.goto(`${patient}/encounters/new`)
-  await pick(page, 'Who gave the service', 'Brackwater, Ottoline')
-  await page.getByRole('button', { name: 'Open visit' }).click()
-  await page.getByRole('combobox', { name: 'Diagnoses, the main one first' }).click()
-  await choose(page, 'elbow', 'ZZD01')
-  await expect(page.locator('.ant-select-dropdown:visible .ant-select-item-option-active')).toContainText('ZZD01')
-  await page.keyboard.press('Enter')
-  await page.getByRole('button', { name: 'Add line' }).click()
-  const line = page.getByRole('group', { name: 'Line 1' })
-  await line.getByLabel('Code').fill('ZZ101')
-  await expect(line.getByLabel('Charge')).toHaveValue('150.00')
-  await page.getByRole('button', { name: 'Save and finalize' }).click()
-  await expect(page.getByText('final', { exact: true })).toBeVisible()
-  const visit = new URL(page.url()).pathname
+  const visit = await finalVisit(page, patient)
 
   const office = await browser.newContext({ storageState: sessionOf('biller.cy') })
   const biller = await office.newPage()
@@ -191,23 +154,8 @@ test('submits and sees Submitted', async ({ page, browser }) => {
   await biller.goto('/claims')
   await biller.getByRole('combobox', { name: 'Client in view' }).click()
   await biller.locator('.ant-select-dropdown:visible .ant-select-item-option', { hasText: '(QFP)' }).click()
-  const claims = biller.getByRole('group', { name: 'Claims', exact: true })
-  const row = claims.getByRole('row').filter({ hasText: name })
-  const further = biller.getByRole('button', { name: 'Next page' })
-  const turn = async (): Promise<void> => {
-    const first = claims.getByRole('link').first()
-    await expect(first).toBeVisible({ timeout: 5_000 })
-    if ((await row.isVisible()) || !(await further.isVisible()) || (await further.isDisabled())) return
-    const before = await first.innerText()
-    await further.click()
-    await expect(first).not.toHaveText(before)
-    await turn()
-  }
-  const find = async (list: string) => {
-    await biller.goto(list)
-    await turn()
-    await expect(row).toBeVisible({ timeout: 1_000 })
-  }
+  const find = claimOf(biller, name)
+  const row = biller.getByRole('group', { name: 'Claims', exact: true }).getByRole('row').filter({ hasText: name })
   await expect(() => find('/claims')).toPass({ timeout: 40_000 })
   expect(await seriousFindings(biller)).toEqual([])
 

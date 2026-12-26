@@ -172,7 +172,8 @@ body {
 .cb-content :not(header, h2, p) + section {
   margin-top: var(--cb-space-6);
 }
-.cb-content section + h2 {
+.cb-content section + h2,
+.cb-content section + .cb-section-head {
   margin-top: var(--cb-space-6);
 }
 .cb-content .ant-btn + .cb-form,

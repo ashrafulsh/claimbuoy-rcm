@@ -8,6 +8,8 @@ import io.claimbuoy.billing.application.AuthorizationDesk;
 import io.claimbuoy.billing.application.AuthorizationMetrics;
 import io.claimbuoy.billing.application.CheckAnnouncer;
 import io.claimbuoy.billing.application.CheckedTiers;
+import io.claimbuoy.billing.application.ClaimAnswerStore;
+import io.claimbuoy.billing.application.ClaimAnswers;
 import io.claimbuoy.billing.application.ClaimEvents;
 import io.claimbuoy.billing.application.ClaimFlow;
 import io.claimbuoy.billing.application.ClaimStore;
@@ -330,6 +332,16 @@ class BillingConfiguration {
       Clock clock) {
     return new Submissions(
         store, practices, addresses, payers, events, claimNumbers, metrics, audit, clock);
+  }
+
+  @Bean
+  ClaimAnswers claimAnswers(
+      ClaimAnswerStore store,
+      CodeSetStore codes,
+      ClaimEvents events,
+      MeterRegistry metrics,
+      Clock clock) {
+    return new ClaimAnswers(store, codes, events, metrics, clock);
   }
 
   @Bean

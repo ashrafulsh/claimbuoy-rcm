@@ -1,5 +1,6 @@
 package io.claimbuoy.payersim.application;
 
+import io.claimbuoy.payersim.domain.Answers.Checked;
 import io.claimbuoy.payersim.domain.SentClaim;
 import java.time.Instant;
 import java.util.List;
@@ -16,7 +17,7 @@ public interface ClaimStore {
       boolean answered,
       Instant at) {}
 
-  void keep(String partner, UUID file, List<SentClaim> claims);
+  List<Checked> keep(String partner, UUID file, List<SentClaim> claims);
 
   List<Known> last(String partner);
 }

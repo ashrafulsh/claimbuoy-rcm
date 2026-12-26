@@ -80,11 +80,11 @@ function Answers({ answers }: { answers: AnswerEntry[] }) {
     <section>
       <h2>Answers in this file</h2>
       <dl className="cb-facts">
-        {answers.map(({ kind, aboutControlNumber, aboutSetControl, code, matched, issues }, at) => (
+        {answers.map(({ kind, aboutControlNumber, aboutSetControl, aboutClaim, code, matched, issues }, at) => (
           <div key={at} className="cb-fact">
             <dt>{ANSWERS[kind]}</dt>
             <dd>
-              About number {aboutControlNumber}
+              About {aboutClaim ? `claim ${aboutClaim}` : `number ${String(aboutControlNumber)}`}
               {aboutSetControl ? `, transaction ${aboutSetControl}` : ''}: code {code}. {matched ? '' : 'We sent nothing with this number.'}
               <Issues issues={issues} />
             </dd>

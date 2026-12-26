@@ -32,15 +32,23 @@ public enum ClaimState {
     }
     return switch (this) {
       case DRAFT -> next == SCRUB_FAILED || next == READY;
-      case SCRUB_FAILED -> next == READY;
-      case READY -> next == SCRUB_FAILED || next == QUEUED;
-      case QUEUED -> next != ACCEPTED_BY_CLEARINGHOUSE && next != ACCEPTED_BY_PAYER;
+      case SCRUB_FAILED -> next == READY || next == ACCEPTED_BY_PAYER;
+      case READY -> next == SCRUB_FAILED || next == QUEUED || next == ACCEPTED_BY_PAYER;
+      case QUEUED -> true;
       case SUBMITTED ->
           next == QUEUED || next == ACCEPTED_BY_CLEARINGHOUSE || isAnswer(next, ACCEPTED_BY_PAYER);
       case ACCEPTED_BY_CLEARINGHOUSE -> isAnswer(next, ACCEPTED_BY_PAYER);
       case ACCEPTED_BY_PAYER -> isAnswer(next, REJECTED);
-      case REJECTED -> next == SCRUB_FAILED || next == READY || ADJUDICATED.contains(next);
-      default -> next == QUEUED || next == CLOSED || ADJUDICATED.contains(next);
+      case REJECTED ->
+          next == SCRUB_FAILED
+              || next == READY
+              || next == ACCEPTED_BY_PAYER
+              || ADJUDICATED.contains(next);
+      default ->
+          next == QUEUED
+              || next == ACCEPTED_BY_PAYER
+              || next == CLOSED
+              || ADJUDICATED.contains(next);
     };
   }
 

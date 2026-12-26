@@ -624,11 +624,12 @@ components:
     AnswerEntry:
       type: object
       description: What the partner says about something that we sent
-      required: [kind, aboutControlNumber, matched, code, issues]
+      required: [kind, matched, code, issues]
       properties:
         kind: { type: string, enum: [TA1, "999", 277CA] }
         aboutControlNumber: { type: integer, format: int32 }
         aboutSetControl: { type: string }
+        aboutClaim: { type: string, description: Our number of the claim that a 277CA is about }
         matched: { type: boolean, description: Whether we sent what the answer is about }
         code: { type: string }
         issues:

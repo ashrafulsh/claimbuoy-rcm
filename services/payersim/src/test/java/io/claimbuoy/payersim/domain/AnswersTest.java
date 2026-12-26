@@ -82,6 +82,48 @@ class AnswersTest {
   }
 
   @Test
+  void theFrontDoorNamesEachClaim() {
+    String answer =
+        Answers.frontDoor(
+            SentEnvelope.read(CLAIMS.getBytes(US_ASCII)).orElseThrow(),
+            List.of(
+                new Answers.Checked("PCN1", "ZZM01", 15000, "ZZC0000000001", false),
+                new Answers.Checked("PCN2", "ZZM04", 9950, "ZZC0000000002", true)),
+            14,
+            NOW);
+
+    assertThat(answer)
+        .isEqualTo(
+            """
+            ISA*00*          *00*          *ZZ*PAYERSIM       *ZZ*CLAIMBUOY      *261225*1016*^*00501*000000014*0*T*:~
+            GS*HN*PAYERSIM*CLAIMBUOY*20261225*1016*1*X*005010X214~
+            ST*277*0001*005010X214~
+            BHT*0085*08*000000014*20261225*1016*TH~
+            HL*1**20*1~
+            NM1*PR*2*DEMO PAYER*****PI*PAYERSIM~
+            TRN*1*000000014~
+            HL*2*1*21*1~
+            NM1*41*2*CLAIMBUOY*****46*CLAIMBUOY~
+            TRN*2*000000007~
+            STC*ZZA1:ZZS02*20261225*WQ*249.50~
+            HL*3*2*19*1~
+            NM1*85*2*DEMO PRACTICE*****XX*9999999999~
+            HL*4*3*PT~
+            NM1*QC*1*DEMO PATIENT*****MI*ZZM01~
+            TRN*2*PCN1~
+            STC*ZZA2:ZZS02*20261225*WQ*150.00~
+            REF*1K*ZZC0000000001~
+            HL*5*3*PT~
+            NM1*QC*1*DEMO PATIENT*****MI*ZZM04~
+            TRN*2*PCN2~
+            STC*ZZA3:ZZS01:IL*20261225*U*99.50~
+            SE*21*0001~
+            GE*1*1~
+            IEA*1*000000014~
+            """);
+  }
+
+  @Test
   void refusesAnEnvelopeWithItsNumber() {
     String answer =
         Answers.envelopeRefused(

@@ -11,12 +11,14 @@ import java.util.concurrent.ConcurrentHashMap;
 public class FileMetrics {
 
   private final MeterRegistry metrics;
+  private final Clock clock;
   private final Map<UUID, Instant> contacts = new ConcurrentHashMap<>();
   private final Map<UUID, Long> quarantined = new ConcurrentHashMap<>();
   private final Map<UUID, Long> unknown = new ConcurrentHashMap<>();
 
   public FileMetrics(MeterRegistry metrics, Clock clock) {
     this.metrics = metrics;
+    this.clock = clock;
     metrics.gauge(
         "cb.edi.poll.age.seconds",
         contacts,
@@ -31,6 +33,12 @@ public class FileMetrics {
 
   private static double sum(Map<UUID, Long> known) {
     return known.values().stream().mapToLong(Long::longValue).sum();
+  }
+
+  void answered(String kind, Instant batchLeftAt) {
+    metrics
+        .timer("cb.ack.delay", "kind", kind)
+        .record(Duration.between(batchLeftAt, clock.instant()));
   }
 
   void unknown(UUID tenant, long batches) {

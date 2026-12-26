@@ -5,7 +5,7 @@ import io.claimbuoy.billing.application.ClaimStore.Added;
 import io.claimbuoy.billing.application.ClaimStore.Batch;
 import io.claimbuoy.billing.application.ClaimStore.Moved;
 import io.claimbuoy.billing.application.ClaimStore.NewClaim;
-import io.claimbuoy.billing.application.ClaimStore.Turned;
+import io.claimbuoy.billing.application.ClaimStore.Try;
 import io.claimbuoy.billing.domain.Encounter;
 import io.claimbuoy.billing.domain.claim.ClaimState;
 import io.claimbuoy.platform.messaging.Message;
@@ -125,9 +125,9 @@ class ClaimMessages implements ClaimEvents {
   }
 
   @Override
-  public void submitted(UUID batch, List<Turned> submissions, Instant at) {
+  public void submitted(List<Try> tries, Instant at) {
     outbox.publish(
-        submissions.stream()
+        tries.stream()
             .map(
                 one ->
                     new Message(
@@ -139,7 +139,7 @@ class ClaimMessages implements ClaimEvents {
                             one.claim(),
                             one.practice(),
                             one.submission(),
-                            batch,
+                            one.batch(),
                             one.seq(),
                             one.pcn(),
                             one.frequency(),

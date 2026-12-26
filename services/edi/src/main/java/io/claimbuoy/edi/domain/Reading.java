@@ -1,11 +1,16 @@
 package io.claimbuoy.edi.domain;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
 public record Reading(
-    List<Interchange> interchanges, List<Answer> answers, int issues, boolean cut) {
+    List<Interchange> interchanges,
+    List<Answer> answers,
+    List<ClaimAnswer> claims,
+    int issues,
+    boolean cut) {
 
   public record Interchange(
       String senderId,
@@ -17,6 +22,10 @@ public record Reading(
       List<Set> sets) {
     public Interchange {
       sets = List.copyOf(sets);
+    }
+
+    boolean hasBrokenClaimAnswer() {
+      return sets.stream().anyMatch(set -> set.type().equals("277") && !set.accepted());
     }
 
     public boolean isBetween(Partner.Details partner) {
@@ -43,9 +52,19 @@ public record Reading(
     }
   }
 
+  public record ClaimStatus(String category, String status, String entity) {}
+
+  public record ClaimAnswer(
+      String pcn, String payerClaimNumber, LocalDate date, List<ClaimStatus> statuses) {
+    public ClaimAnswer {
+      statuses = List.copyOf(statuses);
+    }
+  }
+
   public Reading {
     interchanges = List.copyOf(interchanges);
     answers = List.copyOf(answers);
+    claims = List.copyOf(claims);
   }
 
   public Optional<RawFile.Reason> trouble(
@@ -55,7 +74,8 @@ public record Reading(
     }
     if (interchanges.isEmpty()
         || !waived.contains(RawFile.Reason.UNREADABLE)
-            && !interchanges.stream().allMatch(Interchange::accepted)) {
+            && !interchanges.stream()
+                .allMatch(one -> one.accepted() && !one.hasBrokenClaimAnswer())) {
       return Optional.of(RawFile.Reason.UNREADABLE);
     }
     if (!waived.contains(RawFile.Reason.WRONG_PARTNER)

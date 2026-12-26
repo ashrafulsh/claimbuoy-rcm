@@ -1,5 +1,5 @@
-import type { ClaimBatchState, DeadlineKind, ClaimEvent, ClaimState, ClaimSubmissionFrequency, ClaimTask, SubmissionState } from '../../target/generated/billing'
-import type { StateMap } from '../ui'
+import type { ClaimBatchState, ClaimRejectStage, DeadlineKind, ClaimEvent, ClaimState, ClaimSubmissionFrequency, ClaimTask, SubmissionState } from '../../target/generated/billing'
+import { SentBack, type StateMap } from '../ui'
 
 export const CLAIM_STATES: Record<ClaimState, StateMap[string]> = {
   DRAFT: { word: 'not checked yet', tone: 'quiet' },
@@ -9,7 +9,7 @@ export const CLAIM_STATES: Record<ClaimState, StateMap[string]> = {
   SUBMITTED: { word: 'submitted', tone: 'waiting' },
   ACCEPTED_BY_CLEARINGHOUSE: { word: 'at the clearinghouse', tone: 'waiting' },
   ACCEPTED_BY_PAYER: { word: 'at the payer', tone: 'waiting' },
-  REJECTED: { word: 'rejected', tone: 'danger' },
+  REJECTED: { word: 'rejected', tone: 'attention', icon: SentBack },
   ADJUDICATED_PAID: { word: 'paid', tone: 'good' },
   ADJUDICATED_PARTIAL: { word: 'paid in part', tone: 'attention' },
   ADJUDICATED_DENIED: { word: 'denied', tone: 'danger' },
@@ -22,15 +22,35 @@ export const TASKS: Record<ClaimTask, string> = {
   VOID_FAILED: 'The payer was not told to take it back',
   NEW_CLAIM_FAILED: 'The new claim did not reach the payer',
   ARRIVED_LATE: 'This claim may be there twice',
+  ANSWER_CONFLICT: 'The answers do not agree',
+  TWO_LIVE_CLAIMS: 'The payer may pay this claim twice',
+  UNKNOWN_CATEGORY: 'An answer nobody can read yet',
 }
+
+export const STAGES: Record<ClaimRejectStage, string> = {
+  FILE: 'Left out of our file',
+  ENVELOPE: 'Envelope',
+  SYNTAX: 'Form of the file',
+  FRONT_DOOR: 'Front door',
+}
+
+export const STAGE_MEANING: Record<ClaimRejectStage, string> = {
+  FILE: 'This claim could not be written into the file and never left. Correct it, check it again and send it.',
+  ENVELOPE: 'The clearinghouse sent back the whole file before it looked at a claim. There is nothing to correct on this one. Check it again and send it.',
+  SYNTAX: 'The clearinghouse could not read this part of the file. It holds other claims too. Look at the code, then check it again and send it.',
+  FRONT_DOOR: 'The claim was turned away before anybody judged it. Correct it, check it again and send it as a first claim.',
+}
+
+export const REJECTED_OR_DENIED = 'A rejected claim was never judged: correct it and send it again before the filing limit. A denied claim was judged and not paid, and needs a correction or an appeal.'
 
 export const SUBMISSION_STATES: Record<SubmissionState, StateMap[string]> = {
   QUEUED: { word: 'leaves now', tone: 'waiting' },
   SUBMITTED: { word: 'sent', tone: 'good' },
   OMITTED: { word: 'left out of the file', tone: 'danger' },
   ABANDONED: { word: 'never sent', tone: 'quiet' },
-  ACCEPTED: { word: 'accepted', tone: 'good' },
-  REJECTED: { word: 'rejected', tone: 'danger' },
+  ACCEPTED: { word: 'at the clearinghouse', tone: 'good' },
+  ACCEPTED_BY_PAYER: { word: 'at the payer', tone: 'good' },
+  REJECTED: { word: 'rejected', tone: 'attention', icon: SentBack },
 }
 
 export const FREQUENCIES: Record<ClaimSubmissionFrequency, string> = {
@@ -83,6 +103,9 @@ const HAPPENED: Record<string, string> = {
   VISIT_TAKEN_BACK: 'The visit was taken back',
   TASK_CLOSED: 'Seen by a person',
   ARRIVED_LATE: 'The file that counted as not sent arrived',
+  ANSWER_ACCEPTED: 'Answer: accepted',
+  ANSWER_REJECTED: 'Answer: rejected',
+  ANSWER_NOTED: 'Answer that changes nothing',
 }
 
 export function happened({ kind, to }: ClaimEvent) {
