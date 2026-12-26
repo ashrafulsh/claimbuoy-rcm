@@ -414,7 +414,7 @@ class PatientIT {
         Map.of("firstName", first, "lastName", last, "birthDate", born, "sex", "U"));
   }
 
-  private static Map<String, Object> address() {
+  static Map<String, Object> address() {
     return Map.of(
         "line1", "1 Invented Road", "city", "Demoville", "state", "ZZ", "postalCode", "00000");
   }

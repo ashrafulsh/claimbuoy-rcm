@@ -40,6 +40,12 @@ class RuleSchemaTest {
               assertThat(fault.detail()).isEqualTo("A condition is at most 8 levels deep.");
             });
     assertThat(faults(nested(400))).hasSize(1);
+    String leaf = "{'exists':'payer.id'}";
+    assertThat(faults("{'all':[".repeat(7) + leaf + "]}".repeat(7))).isEmpty();
+    assertThat(faults("{'any':[".repeat(8) + leaf + "]}".repeat(8))).hasSize(1);
+    String loop = "{'forAny':'lines','where':";
+    assertThat(faults(loop + "{'not':".repeat(6) + leaf + "}".repeat(7))).isEmpty();
+    assertThat(faults(loop + "{'not':".repeat(7) + leaf + "}".repeat(8))).hasSize(1);
   }
 
   @Test
@@ -81,6 +87,10 @@ class RuleSchemaTest {
         "{'matches':['patient.age','4*']} | #/condition/matches",
         "{'matches':['payer.id','']} | #/condition/matches/1",
         "{'exists':'nothing'} | #/condition/exists",
+        "{'eq':['line.code','A']} | #/condition/eq/0",
+        "{'missing':'diagnosis.code'} | #/condition/missing",
+        "{'forAny':'lines','where':{'eq':['diagnosis.code','A']}} | #/condition/where/eq/0",
+        "{'where':{'exists':'payer.id'},'any':[]} | #/condition",
         "{'count':['payer.id','eq',1]} | #/condition/count/0",
         "{'count':['lines','in',1]} | #/condition/count/1",
         "{'count':['lines','eq','1']} | #/condition/count/2",

@@ -19,8 +19,10 @@ import io.claimbuoy.billing.domain.scrub.ScrubSubject.Times;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
@@ -113,6 +115,29 @@ class SeedRulesTest {
                   subject(covered("ZZPAY02"), RIGHT.times(), line(1, "ZZ201")),
                   subject(covered("ZZPAY02"), RIGHT.times(), line(1, "ZZ201", List.of("Z1"), 1)),
                   "Line 1: ZZPAY02 wants modifier Z1 with ZZ201.")));
+
+  @Test
+  void fiftyLinesAndTwoHundredRulesTakeLessThanTwentyMilliseconds() {
+    ScrubSubject subject =
+        subject(
+            IntStream.rangeClosed(1, 50)
+                .mapToObj(no -> line(no, "ZZ" + (100 + no), List.of("Z1", "Z2"), no))
+                .toArray(Line[]::new));
+    List<ScrubRule> rules = Stream.generate(() -> RULES).flatMap(List::stream).limit(200).toList();
+
+    long[] nanos =
+        IntStream.range(0, 101)
+            .mapToLong(
+                run -> {
+                  long begun = System.nanoTime();
+                  rules.forEach(rule -> rule.findings(subject));
+                  return System.nanoTime() - begun;
+                })
+            .sorted()
+            .toArray();
+
+    assertThat(Duration.ofNanos(nanos[50])).isLessThan(Duration.ofMillis(20));
+  }
 
   @TestFactory
   Stream<DynamicTest> everyRuleFiresAndPasses() {
