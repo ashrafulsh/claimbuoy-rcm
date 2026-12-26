@@ -1,5 +1,7 @@
 package io.claimbuoy.edi.config;
 
+import io.claimbuoy.edi.application.Acknowledging;
+import io.claimbuoy.edi.application.AnswerStore;
 import io.claimbuoy.edi.application.Answering;
 import io.claimbuoy.edi.application.AuthorizationEvents;
 import io.claimbuoy.edi.application.AuthorizationQuestions;
@@ -77,10 +79,17 @@ class EdiConfiguration {
       FileStore store,
       PartnerStore partners,
       Answering answering,
+      Acknowledging acknowledging,
       Authorizations authorizations,
       FileMetrics metrics,
       TransactionTemplate transaction) {
-    return new Processing(store, partners, answering, authorizations, metrics, transaction);
+    return new Processing(
+        store, partners, answering, acknowledging, authorizations, metrics, transaction);
+  }
+
+  @Bean
+  Acknowledging acknowledging(AnswerStore store, OutboundEvents events, FileMetrics metrics) {
+    return new Acknowledging(store, events, metrics);
   }
 
   @Bean

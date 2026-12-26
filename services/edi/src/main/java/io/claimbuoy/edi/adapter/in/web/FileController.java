@@ -97,11 +97,12 @@ class FileController implements FilesApi {
                     answer ->
                         new AnswerEntry(
                                 AnswerEntry.KindEnum.fromValue(answer.kind()),
-                                answer.aboutControlNumber(),
                                 answer.matched(),
                                 answer.code(),
                                 answer.issues())
-                            .aboutSetControl(answer.aboutSet()))
+                            .aboutControlNumber(answer.aboutControlNumber())
+                            .aboutSetControl(answer.aboutSet())
+                            .aboutClaim(answer.aboutClaim()))
                 .toList()));
   }
 

@@ -23,6 +23,7 @@ public class Processing {
   private final FileStore store;
   private final PartnerStore partners;
   private final Answering answering;
+  private final Acknowledging acknowledging;
   private final Authorizations authorizations;
   private final FileMetrics metrics;
   private final TransactionTemplate transaction;
@@ -31,12 +32,14 @@ public class Processing {
       FileStore store,
       PartnerStore partners,
       Answering answering,
+      Acknowledging acknowledging,
       Authorizations authorizations,
       FileMetrics metrics,
       TransactionTemplate transaction) {
     this.store = store;
     this.partners = partners;
     this.answering = answering;
+    this.acknowledging = acknowledging;
     this.authorizations = authorizations;
     this.metrics = metrics;
     this.transaction = transaction;
@@ -111,6 +114,7 @@ public class Processing {
             return false;
           }
           answering.answer(partner, reading);
+          acknowledging.tell(file.id(), reading);
           authorizations.pushed(file, decided);
           end(
               file.id(),

@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ClaimAcknowledged",
+  "description": "What the clearinghouse or the payer says about one claim when it takes it in.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "claimId",
+    "submissionId",
+    "practiceId",
+    "statuses"
+  ],
+  "properties": {
+    "claimId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "submissionId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "practiceId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "payerClaimNumber": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 50
+    },
+    "date": {
+      "type": "string",
+      "format": "date"
+    },
+    "statuses": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "category",
+          "status",
+          "entity"
+        ],
+        "properties": {
+          "category": {
+            "type": "string",
+            "maxLength": 30
+          },
+          "status": {
+            "type": "string",
+            "maxLength": 30
+          },
+          "entity": {
+            "type": "string",
+            "maxLength": 30
+          }
+        }
+      }
+    }
+  }
+}

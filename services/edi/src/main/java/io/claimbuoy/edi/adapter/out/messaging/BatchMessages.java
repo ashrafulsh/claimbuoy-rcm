@@ -1,9 +1,13 @@
 package io.claimbuoy.edi.adapter.out.messaging;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import io.claimbuoy.edi.application.AnswerStore.BatchAnswer;
 import io.claimbuoy.edi.application.OutboundEvents;
 import io.claimbuoy.edi.domain.OutboundBatch;
+import io.claimbuoy.edi.domain.Reading.ClaimStatus;
 import io.claimbuoy.platform.messaging.Message;
 import io.claimbuoy.platform.messaging.Outbox;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.IntStream;
@@ -17,6 +21,18 @@ class BatchMessages implements OutboundEvents {
   private record Held(UUID batchId, UUID practiceId, OutboundBatch.State state, String code) {}
 
   private record Omitted(UUID batchId, UUID practiceId, List<LeftOut> claims) {}
+
+  private record Rejected(
+      UUID batchId, UUID practiceId, String stage, String code, List<String> issues) {}
+
+  @JsonInclude(JsonInclude.Include.NON_NULL)
+  private record Answered(
+      UUID claimId,
+      UUID submissionId,
+      UUID practiceId,
+      String payerClaimNumber,
+      LocalDate date,
+      List<ClaimStatus> statuses) {}
 
   private record Job(UUID batchId, UUID practiceId, UUID payerId) {}
 
@@ -63,6 +79,51 @@ class BatchMessages implements OutboundEvents {
   }
 
   @Override
+  public void answered(List<Verdict> verdicts) {
+    outbox.publish(verdicts.stream().map(BatchMessages::verdict).toList());
+  }
+
+  private static Message verdict(Verdict verdict) {
+    BatchAnswer about = verdict.answer();
+    return verdict.rejectedAt() == null
+        ? message(
+            "BatchAccepted",
+            about.batch(),
+            about.practice(),
+            new Said(about.batch(), about.practice()))
+        : message(
+            "BatchRejected",
+            about.batch(),
+            about.practice(),
+            new Rejected(
+                about.batch(),
+                about.practice(),
+                verdict.rejectedAt(),
+                about.code(),
+                about.issues()));
+  }
+
+  @Override
+  public void acknowledged(List<Acknowledged> claims) {
+    outbox.publish(
+        claims.stream()
+            .map(
+                one ->
+                    message(
+                        "ClaimAcknowledged",
+                        one.claim().claim(),
+                        one.claim().practice(),
+                        new Answered(
+                            one.claim().claim(),
+                            one.claim().submission(),
+                            one.claim().practice(),
+                            one.answer().payerClaimNumber(),
+                            one.answer().date(),
+                            one.answer().statuses())))
+            .toList());
+  }
+
+  @Override
   public void send(List<OutboundBatch> batches) {
     outbox.enqueue(
         batches.stream()
@@ -82,6 +143,10 @@ class BatchMessages implements OutboundEvents {
   }
 
   private static Message message(String type, OutboundBatch batch, Object payload) {
-    return new Message("cb.edi.answer.v1", type, batch.id(), batch.practice(), payload);
+    return message(type, batch.id(), batch.practice(), payload);
+  }
+
+  private static Message message(String type, UUID entity, UUID practice, Object payload) {
+    return new Message("cb.edi.answer.v1", type, entity, practice, payload);
   }
 }
