@@ -12,18 +12,24 @@ import io.claimbuoy.edi.application.Inquiries;
 import io.claimbuoy.edi.application.InquiryEvents;
 import io.claimbuoy.edi.application.InquiryStore;
 import io.claimbuoy.edi.application.Intake;
+import io.claimbuoy.edi.application.Outbound;
+import io.claimbuoy.edi.application.OutboundBatches;
+import io.claimbuoy.edi.application.OutboundEvents;
+import io.claimbuoy.edi.application.OutboundStore;
 import io.claimbuoy.edi.application.PartnerStore;
 import io.claimbuoy.edi.application.Partners;
 import io.claimbuoy.edi.application.Polls;
 import io.claimbuoy.edi.application.Processing;
 import io.claimbuoy.edi.application.Questions;
 import io.claimbuoy.edi.application.Sending;
+import io.claimbuoy.edi.application.SubmissionContents;
 import io.claimbuoy.platform.audit.Audit;
 import io.claimbuoy.platform.crypto.SealedColumn;
 import io.claimbuoy.platform.messaging.Outbox;
 import io.claimbuoy.platform.reference.PayerReferenceConfiguration;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
@@ -95,6 +101,45 @@ class EdiConfiguration {
   Sending sending(
       FileStore store, Exchange exchange, FileMetrics metrics, TransactionTemplate transaction) {
     return new Sending(store, exchange, metrics, transaction);
+  }
+
+  @Bean
+  Outbound outbound(
+      OutboundStore store,
+      PartnerStore partners,
+      FileStore files,
+      Exchange exchange,
+      SubmissionContents contents,
+      OutboundEvents events,
+      FileMetrics metrics,
+      TransactionTemplate transaction,
+      @Value("${claimbuoy.claim-desk.contact}") String contact,
+      @Value("${claimbuoy.claim-desk.phone}") String phone,
+      Clock clock) {
+    return new Outbound(
+        store,
+        partners,
+        files,
+        exchange,
+        contents,
+        events,
+        metrics,
+        transaction,
+        new Outbound.Desk(contact, phone),
+        clock);
+  }
+
+  @Bean
+  OutboundBatches outboundBatches(
+      OutboundStore store,
+      PartnerStore partners,
+      FileStore files,
+      Exchange exchange,
+      OutboundEvents events,
+      Audit audit,
+      TransactionTemplate transaction,
+      Clock clock) {
+    return new OutboundBatches(store, partners, files, exchange, events, audit, transaction, clock);
   }
 
   @Bean

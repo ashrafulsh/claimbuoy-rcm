@@ -1,0 +1,94 @@
+{
+  "practiceId": "00000000-0000-0000-0000-000000000009",
+  "submitterName": "Quillfeather Billing (DEMO)",
+  "items": [
+    {
+      "submissionId": "00000000-0000-0000-0000-000000000007",
+      "claimId": "00000000-0000-0000-0000-000000000008",
+      "seq": 2,
+      "pcn": "HJKMNPQRSTVWXYZ01",
+      "frequency": "7",
+      "biller": {
+        "name": "Quillfeather Family Practice",
+        "npi": "9000000015",
+        "taxId": "009999999",
+        "address": {
+          "line1": "2 Imaginary Way",
+          "city": "Demoville",
+          "state": "ZZ",
+          "postalCode": "00000"
+        }
+      },
+      "coverage": {
+        "order": 1,
+        "relationship": "CHILD",
+        "memberId": "ZZM0000001",
+        "filingIndicator": "CI",
+        "payerCode": "ZZPAY01",
+        "payerName": "Zorblatt Mutual (DEMO)"
+      },
+      "subscriber": {
+        "firstName": "Wobble",
+        "lastName": "Testerson",
+        "birthDate": "1980-02-29",
+        "sex": "U",
+        "address": {
+          "line1": "1 Imaginary Way",
+          "city": "Demoville",
+          "state": "ZZ",
+          "postalCode": "00000"
+        }
+      },
+      "placeOfService": "11",
+      "diagnoses": [
+        "ZZD01",
+        "ZZD02"
+      ],
+      "rendering": {
+        "lastName": "Quillfeather",
+        "firstName": "Ada",
+        "npi": "9000000023",
+        "taxonomy": "ZZ0000000X"
+      },
+      "totalCents": 24000,
+      "lines": [
+        {
+          "id": "00000000-0000-0000-0000-000000000035",
+          "serviceDate": "2026-12-01",
+          "code": "ZZ101",
+          "modifiers": [],
+          "units": 1,
+          "chargeCents": 15000,
+          "pointers": [
+            1
+          ]
+        },
+        {
+          "id": "00000000-0000-0000-0000-000000000036",
+          "serviceDate": "2026-12-01",
+          "code": "ZZ102",
+          "modifiers": [],
+          "units": 1,
+          "chargeCents": 9000,
+          "pointers": [
+            2
+          ]
+        }
+      ],
+      "patient": {
+        "firstName": "Pip",
+        "lastName": "Testerson",
+        "birthDate": "2020-01-01",
+        "sex": "F",
+        "address": {
+          "line1": "1 Imaginary Way",
+          "city": "Demoville",
+          "state": "ZZ",
+          "postalCode": "00000"
+        }
+      },
+      "payerClaimNumber": "ZZICN9",
+      "authorization": "ZZAUTH1"
+    }
+  ]
+}

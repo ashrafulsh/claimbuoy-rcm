@@ -13,6 +13,7 @@ public class FileMetrics {
   private final MeterRegistry metrics;
   private final Map<UUID, Instant> contacts = new ConcurrentHashMap<>();
   private final Map<UUID, Long> quarantined = new ConcurrentHashMap<>();
+  private final Map<UUID, Long> unknown = new ConcurrentHashMap<>();
 
   public FileMetrics(MeterRegistry metrics, Clock clock) {
     this.metrics = metrics;
@@ -24,10 +25,20 @@ public class FileMetrics {
                 .mapToLong(since -> Duration.between(since, clock.instant()).toSeconds())
                 .max()
                 .orElse(0));
-    metrics.gauge(
-        "cb.edi.file.quarantined",
-        quarantined,
-        known -> known.values().stream().mapToLong(Long::longValue).sum());
+    metrics.gauge("cb.edi.file.quarantined", quarantined, FileMetrics::sum);
+    metrics.gauge("cb.batch.unknown.open", unknown, FileMetrics::sum);
+  }
+
+  private static double sum(Map<UUID, Long> known) {
+    return known.values().stream().mapToLong(Long::longValue).sum();
+  }
+
+  void unknown(UUID tenant, long batches) {
+    unknown.put(tenant, batches);
+  }
+
+  void arrivedLate() {
+    metrics.counter("cb.batch.arrived.late").increment();
   }
 
   void count(String direction, String state) {

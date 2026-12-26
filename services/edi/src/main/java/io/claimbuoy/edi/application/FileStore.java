@@ -1,5 +1,6 @@
 package io.claimbuoy.edi.application;
 
+import io.claimbuoy.edi.domain.OutboundBatch;
 import io.claimbuoy.edi.domain.Partner;
 import io.claimbuoy.edi.domain.RawFile;
 import io.claimbuoy.edi.domain.Reading;
@@ -146,6 +147,8 @@ public interface FileStore {
   List<UUID> prepare(List<Outgoing> files);
 
   void answered(UUID question);
+
+  void settle(UUID file, OutboundBatch.State batch);
 
   UUID keepAnswer(
       UUID id, UUID partner, String name, byte[] content, Reading reading, RawFile.Reason trouble);

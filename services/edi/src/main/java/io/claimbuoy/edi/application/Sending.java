@@ -19,6 +19,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class Sending {
 
   static final Duration LEASE = Duration.ofMinutes(10);
+  private static final Duration LONGEST_PUT = Duration.ofMinutes(5);
 
   private final FileStore store;
   private final Exchange exchange;
@@ -80,7 +81,8 @@ public class Sending {
               file.name(),
               file.sha256(),
               file.size(),
-              new StoredContent(store, transaction, file.id(), file.size(), file.sha256()));
+              new StoredContent(store, transaction, file.id(), file.size(), file.sha256()),
+              LONGEST_PUT);
     } catch (PartnerAway away) {
       end(file, token, State.UNKNOWN, null);
       throw away;

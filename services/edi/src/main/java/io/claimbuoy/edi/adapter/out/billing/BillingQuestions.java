@@ -2,18 +2,13 @@ package io.claimbuoy.edi.adapter.out.billing;
 
 import io.claimbuoy.edi.application.AuthorizationQuestions;
 import io.claimbuoy.edi.application.Questions;
-import io.claimbuoy.platform.tenancy.TenantContext;
-import io.claimbuoy.platform.web.ServiceToken;
 import io.claimbuoy.x12.AuthorizationRequest;
 import io.claimbuoy.x12.Claim;
 import io.claimbuoy.x12.EligibilityQuestion;
-import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestClient;
 
 @Component
 class BillingQuestions implements Questions, AuthorizationQuestions {
@@ -60,22 +55,15 @@ class BillingQuestions implements Questions, AuthorizationQuestions {
       Person patient,
       List<Line> lines) {}
 
-  private final RestClient billing;
-  private final ServiceToken token;
+  private final BillingClient billing;
 
-  BillingQuestions(
-      RestClient.Builder clients,
-      @Value("${claimbuoy.grants.billing}") String address,
-      @Value("${claimbuoy.grants.realm}") String realm,
-      @Value("${claimbuoy.grants.secret}") String secret,
-      Clock clock) {
-    this.billing = clients.clone().baseUrl(address).build();
-    this.token = new ServiceToken(clients, realm, "claimbuoy-edi", secret, clock);
+  BillingQuestions(BillingClient billing) {
+    this.billing = billing;
   }
 
   @Override
   public Wish of(UUID check) {
-    Asked asked = question("/internal/v1/eligibility-checks/{id}/question", check, Asked.class);
+    Asked asked = billing.get("/internal/v1/eligibility-checks/{id}/question", check, Asked.class);
     return new Wish(
         asked.checkId(),
         asked.practiceId(),
@@ -96,7 +84,7 @@ class BillingQuestions implements Questions, AuthorizationQuestions {
   @Override
   public AuthorizationQuestions.Asked authorization(UUID id) {
     Authorization asked =
-        question("/internal/v1/prior-auths/{id}/question", id, Authorization.class);
+        billing.get("/internal/v1/prior-auths/{id}/question", id, Authorization.class);
     return new AuthorizationQuestions.Asked(
         asked.practiceId(),
         asked.payerId(),
@@ -121,15 +109,5 @@ class BillingQuestions implements Questions, AuthorizationQuestions {
                         new AuthorizationRequest.Service(
                             line.code(), line.units(), line.firstDay(), line.lastDay()))
                 .toList()));
-  }
-
-  private <T> T question(String path, UUID id, Class<T> type) {
-    return billing
-        .get()
-        .uri(path, id)
-        .headers(headers -> headers.setBearerAuth(token.get()))
-        .header("X-CB-Tenant", TenantContext.require().tenant().toString())
-        .retrieve()
-        .requiredBody(type);
   }
 }

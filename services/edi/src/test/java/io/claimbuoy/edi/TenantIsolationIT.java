@@ -65,6 +65,16 @@ class TenantIsolationIT extends TenantIsolation {
                                      correlation_id)
                                   select :tenant, id, id, 'ELIGIBILITY', 'CB000000000000000001', id
                                     from company),
+                                batch as (
+                                  insert into outbound_batch
+                                    (id, tenant_id, practice_id, payer_id, state_at)
+                                  select id, :tenant, id, id, now() from company
+                                  returning id),
+                                leaving as (
+                                  insert into outbound_claim
+                                    (submission_id, tenant_id, practice_id, outbound_batch_id,
+                                     claim_id, pcn, seq, frequency, position)
+                                  select id, :tenant, id, id, id, 'ZZ1', 1, '1', 1 from company),
                                 sets as (
                                   insert into transaction_set
                                     (tenant_id, interchange_id, group_control, set_control, type,

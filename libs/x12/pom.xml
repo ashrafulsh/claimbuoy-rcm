@@ -13,7 +13,6 @@
 
   <properties>
     <staedi.version>1.28.0</staedi.version>
-    <imsweb.version>1.17</imsweb.version>
   </properties>
 
   <dependencies>
@@ -25,7 +24,6 @@
     <dependency>
       <groupId>com.imsweb</groupId>
       <artifactId>x12-parser</artifactId>
-      <version>${imsweb.version}</version>
       <scope>test</scope>
     </dependency>
     <dependency>

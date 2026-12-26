@@ -50,10 +50,14 @@ public record RawFile(
     TOO_LARGE,
     TOO_MANY_PARTS,
     PROCESSING_FAILED,
-    REFUSED_BY_PARTNER;
+    REFUSED_BY_PARTNER,
+    WITHDRAWN;
 
     public boolean isForAPerson() {
-      return this != TOO_LARGE && this != TOO_MANY_PARTS && this != REFUSED_BY_PARTNER;
+      return switch (this) {
+        case TOO_LARGE, TOO_MANY_PARTS, REFUSED_BY_PARTNER, WITHDRAWN -> false;
+        default -> true;
+      };
     }
   }
 }

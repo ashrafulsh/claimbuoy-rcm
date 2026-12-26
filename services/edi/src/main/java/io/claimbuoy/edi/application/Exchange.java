@@ -60,7 +60,8 @@ public interface Exchange {
 
   void confirm(Line line, String file);
 
-  Receipt send(Line line, String name, String sha256, long size, InputStream content);
+  Receipt send(
+      Line line, String name, String sha256, long size, InputStream content, Duration longest);
 
   Receipt standing(Line line, int controlNumber);
 
