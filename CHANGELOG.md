@@ -49,3 +49,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - Prior authorizations by a 278 message, by FHIR or by a person who asks the payer. A request that the payer decides later is asked again every 6 hours, and approved units are counted down and never overused. [ADR-009](docs/adr/009-two-routes-for-an-authorization.md)
 - Visits with diagnoses and charge lines, written by keyboard alone or loaded from a file. Notes beside the lines name what a payer may stumble over. A final visit is frozen, and after its day only a second person can take it back.
 - Price lists of the practices. A charge begins with the listed price, and another amount is marked.
+- Claim check: every final visit is checked against rules that say what would be refused, why, and where to repair it. A billing manager can accept an error with a reason. [ADR-006](docs/adr/006-rules-in-json.md)
+- Rules that a billing manager writes without a release, in numbered sets that never change once published. A draft is tried on up to 5,000 past visits before it can be used.

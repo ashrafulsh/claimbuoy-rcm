@@ -19,6 +19,13 @@ What ClaimBuoy does not do, so that nobody has to find out by surprise.
 - A file holds one visit for a patient, provider and day. A second visit on the same day is written by hand.
 - A request to take a visit back can be agreed to, not refused or withdrawn. Until somebody agrees, the visit stays final.
 
+## Claim check
+
+- **The rules that come with the program are a beginning.** They hold no knowledge about a real payer.
+- A rule compares and counts. It cannot add up amounts or look at other claims, apart from the ready check for the same service on another visit of the day.
+- The test of a draft takes the newest 5,000 final visits as they are now, with the authorizations and code lists of today.
+- A newer release does not change the rules of a company that has some already.
+
 ## Partners
 
 - Sending a file once needs the promise of the partner that the same file gets the first receipt. A real clearinghouse without this promise needs a rule of its own.
