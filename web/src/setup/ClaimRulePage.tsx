@@ -3,7 +3,7 @@ import { addRule, changeRule, removeRule, useListPayers, type PayerPage, type Ru
 import { asRead, filled, matches, picked } from '../admin/fields'
 import { EntryNotFound } from '../session/access'
 import { useSession } from '../session/session'
-import { ConfirmAction, FormField, FormPage, Input, PageHeader, Select, StatusTag } from '../ui'
+import { ConfirmAction, FormField, FormPage, Input, PageHeader, MultiSelect, Select, StatusTag } from '../ui'
 import { NEW_RULE, RULE_SET_STATES, ruleOf, ruleValuesOf, SEVERITY_WORDS, TARGET_WORDS, withPlaces, type RuleValues } from './claimRules'
 import { ConditionInput } from './ConditionInput'
 import { readText, textOf } from './conditions'
@@ -33,10 +33,10 @@ function Fields() {
       </FormField>
       <div className="cb-pair">
         <FormField name="payers" label="Only for these payers, empty for all">
-          <Select mode="multiple" optionFilterProp="label" options={(data?.items ?? []).map(({ electronicId, name }) => ({ value: electronicId, label: `${name} (${electronicId})` }))} />
+          <MultiSelect optionFilterProp="label" options={(data?.items ?? []).map(({ electronicId, name }) => ({ value: electronicId, label: `${name} (${electronicId})` }))} />
         </FormField>
         <FormField name="practices" label="Only for these clients, empty for all">
-          <Select mode="multiple" optionFilterProp="label" options={me.practices.map(({ code, name }) => ({ value: code, label: `${name} (${code})` }))} />
+          <MultiSelect optionFilterProp="label" options={me.practices.map(({ code, name }) => ({ value: code, label: `${name} (${code})` }))} />
         </FormField>
       </div>
       <FormField name="condition" label="A finding exists when" check={conditionFault}>

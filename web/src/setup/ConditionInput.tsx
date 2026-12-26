@@ -1,6 +1,6 @@
 import { useId } from 'react'
 import { useListRuleFields, type RuleField, type RuleFields } from '../../target/generated/billing'
-import { Button, DayInput, Input, InputNumber, MoneyInput, Select } from '../ui'
+import { Button, DayInput, Input, InputNumber, MoneyInput, MultiSelect, Select } from '../ui'
 import { blankFor, conditionOf, hasList, hasValue, LOOKS_AT, OPERATORS, operatorsOf, PREPARED, readText, simpleOf, textOf, type Check, type LooksAt, type Operator, type Simple } from './conditions'
 import { choices } from './words'
 
@@ -30,7 +30,7 @@ function Value({ label, check, field, onChange }: { label: string; check: Check;
   if (hasList(operator)) {
     const values = Array.isArray(value) ? value.map((one) => typedOf(field, one)) : []
     return (
-      <Select
+      <MultiSelect
         aria-label={label}
         mode={field.choices.length > 0 ? 'multiple' : 'tags'}
         tokenSeparators={[',', ' ']}

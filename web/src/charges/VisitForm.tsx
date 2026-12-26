@@ -3,7 +3,7 @@ import { useEffect, useEffectEvent, useMemo } from 'react'
 import { noteEncounter, type EncounterNotes } from '../../target/generated/billing'
 import { filled, matches, picked } from '../admin/fields'
 import { ProviderChoice } from '../setup/ProviderChoice'
-import { asFailure, DayInput, FormField, FormList, Input, InputNumber, MoneyInput, Select, StateView, useField, useFill, useSettled } from '../ui'
+import { asFailure, DayInput, FormField, FormList, Input, InputNumber, MoneyInput, MultiSelect, StateView, useField, useFill, useSettled } from '../ui'
 import { DiagnosesInput, ProcedureInput } from './CodeInputs'
 import { codeFault, modifierFault, noteText, pointerFault, pricedBy, questionOf, type LineValues, type Question, type VisitValues } from './words'
 
@@ -146,7 +146,7 @@ export function VisitLines() {
               <MoneyInput />
             </FormField>
             <FormField name={[at, 'pointers']} label="Because of" check={(value) => pointerFault(value, diagnoses)}>
-              <Select mode="multiple" options={options} optionFilterProp="label" labelRender={({ value }) => String(diagnoses.indexOf(String(value)) + 1 || value)} notFoundContent="Write the diagnoses first" />
+              <MultiSelect options={options} optionFilterProp="label" labelRender={({ value }) => String(diagnoses.indexOf(String(value)) + 1 || value)} notFoundContent="Write the diagnoses first" />
             </FormField>
             <div className="cb-line-end">{remove}</div>
           </div>

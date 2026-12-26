@@ -1,5 +1,5 @@
 import type { Me, PracticeName, UserPractices } from '../../target/generated/billing'
-import { Checkbox, Select } from '../ui'
+import { Checkbox, MultiSelect } from '../ui'
 
 interface PracticeChoiceProps {
   practices: PracticeName[]
@@ -29,8 +29,7 @@ export function PracticeChoice({ practices, value = NO_PRACTICES, onChange }: Pr
         All practices, new ones too
       </Checkbox>
       {allPractices ? null : (
-        <Select
-          mode="multiple"
+        <MultiSelect
           aria-label="Practices this person sees"
           placeholder="Pick practices"
           optionFilterProp="label"
