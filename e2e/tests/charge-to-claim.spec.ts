@@ -45,7 +45,9 @@ test('enters and finalises by keyboard only', async ({ page }) => {
   await expect(diagnoses).toBeVisible()
   await tabTo(page, diagnoses)
   await choose(page, 'elbow', 'ZZD01')
+  await expect(page.locator('.ant-select-dropdown:visible .ant-select-item-option-active')).toContainText('ZZD01')
   await page.keyboard.press('Enter')
+  await expect(page.getByText('1 ZZD01', { exact: true })).toBeVisible()
   await tabTo(page, page.getByRole('button', { name: 'Add line' }))
   await page.keyboard.press('Enter')
 
@@ -109,6 +111,7 @@ test('finding explains and links to the field', async ({ page, browser }) => {
   const diagnoses = page.getByRole('combobox', { name: 'Diagnoses, the main one first' })
   await diagnoses.click()
   await choose(page, 'elbow', 'ZZD01')
+  await expect(page.locator('.ant-select-dropdown:visible .ant-select-item-option-active')).toContainText('ZZD01')
   await page.keyboard.press('Enter')
   await page.getByRole('button', { name: 'Add line' }).click()
   const line = page.getByRole('group', { name: 'Line 1' })
