@@ -37,6 +37,11 @@ final class Billing {
   static final String SLOW_FEES =
       "/api/billing/v1/fee-schedules/01941f29-7c00-7000-8000-00000000000c/file";
 
+  static final String SLOW_COVERAGE =
+      "/api/billing/v1/coverages/01941f29-7c00-7000-8000-00000000000c/eligibility-checks";
+  static final String SLOW_STATUS =
+      "/api/billing/v1/claims/01941f29-7c00-7000-8000-00000000000c/status-inquiries";
+
   record SessionEvent(String subject, String kind, String tenant, String address, String token) {}
 
   private Billing() {}
@@ -50,6 +55,8 @@ final class Billing {
       server.createContext("/internal/v1/session-events", Billing::sessionEvent);
       server.createContext(SLOW_LIST, Billing::readsSlowly);
       server.createContext(SLOW_FEES, Billing::readsSlowly);
+      server.createContext(SLOW_COVERAGE, Billing::readsSlowly);
+      server.createContext(SLOW_STATUS, Billing::readsSlowly);
       server.createContext("/api/billing/v1/me", Billing::headers);
       server.createContext("/api/billing/v1/system-checks/hangs-up", HttpExchange::close);
       server.createContext("/api/billing/v1/system-checks/never-answers", exchange -> {});

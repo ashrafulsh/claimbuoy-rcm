@@ -61,10 +61,10 @@ spring:
                 - Path=/api/billing/v1/code-sets/{id}/file,/api/billing/v1/fee-schedules/{id}/file
               metadata:
                 response-timeout: 600000
-            - id: billing-eligibility
+            - id: billing-asks-a-payer
               uri: http://${BILLING_ADDRESS:127.0.0.1:21410}
               predicates:
-                - Path=/api/billing/v1/coverages/{id}/eligibility-checks
+                - Path=/api/billing/v1/coverages/{id}/eligibility-checks,/api/billing/v1/claims/{id}/status-inquiries
               metadata:
                 response-timeout: 26000
             - id: billing
