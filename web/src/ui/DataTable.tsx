@@ -169,6 +169,15 @@ function Pages({ next, prefix, onTurn }: { next: string | undefined; prefix: str
   )
 }
 
+function reachByKey(table: HTMLElement | null) {
+  const part = table?.querySelector('.ant-table-body, .ant-table-content')
+  if (!part || part.querySelector('a, button, .cb-opens')) return
+  part.querySelectorAll<HTMLElement>('.ant-table-row').forEach((row, place) => {
+    if (place === 0) row.tabIndex = 0
+    else row.removeAttribute('tabindex')
+  })
+}
+
 function Rows<Row extends object>(props: DataTableProps<Row> & { rows: readonly Row[]; hidden: string[]; onTurn: () => void }) {
   const { label, columns, rows, rowId, next, filters = [], empty, detail, hidden, prefix, onTurn } = props
   const { read, change } = useAddress(prefix)
@@ -218,12 +227,20 @@ function Rows<Row extends object>(props: DataTableProps<Row> & { rows: readonly 
   })
 
   const open = (row: Row) => {
+    if (props.answer.isPending) return
     change({ open: rowId(row) }, { keepPlace: true, replace: true })
   }
 
   return (
     <>
-      <div role="table" aria-label={label} aria-rowcount={rows.length + 1}>
+      <div
+        ref={(table) => {
+          reachByKey(table)
+        }}
+        role="table"
+        aria-label={label}
+        aria-rowcount={rows.length + 1}
+      >
         <Table<Row>
           components={HALVES}
           loading={QUIET}

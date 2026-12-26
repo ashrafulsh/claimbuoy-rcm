@@ -38,7 +38,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - Answers to envelopes (TA1) and to remittance files (999), and the answers of partners matched with what we sent.
 - Pages for partners with a test of the line, and for files with their envelopes, transactions, answers and text.
 - A simulated partner with its own page: sample files, the same file again, a reused number, a broken file, refused envelopes, and a button that makes waiting answers due.
-- Three dashboards and eight alerts in Grafana, each alert with a runbook.
+- Three dashboards and nine alerts in Grafana, each alert with a runbook.
 - `scripts/kafka.sh` and `scripts/rabbit.sh` to look into the brokers; the rights of every service on them come from `contracts/messages.yaml`.
 - Schemas of all events and a check that refuses a change that a reader could not follow.
 - Health endpoints of the six services.
@@ -51,3 +51,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - Price lists of the practices. A charge begins with the listed price, and another amount is marked.
 - Claim check: every final visit is checked against rules that say what would be refused, why, and where to repair it. A billing manager can accept an error with a reason. [ADR-006](docs/adr/006-rules-in-json.md)
 - Rules that a billing manager writes without a release, in numbered sets that never change once published. A draft is tried on up to 5,000 past visits before it can be used.
+- Double-entry ledger: a final visit books its charges on 1100 or 1200 and on 4000, a visit that is taken back books the mirror. An entry that does not balance is refused by the program and by the database, nothing in the journal can be changed, and every night the journal is compared with the balances. The other accounts wait for the features that move money. [ADR-004](docs/adr/004-two-sides-checked-twice.md), [ADR-005](docs/adr/005-corrections-are-new-entries.md)
+- Journal, months that a finance manager closes and opens again, and the balance on each visit. A visit with money on it cannot be taken back.
+
+### Fixed
+
+- Two equal requests with the same `Idempotency-Key`, the second one in the instant the first one was saved: the second ran again and could be refused with 422. It now gets the first answer.

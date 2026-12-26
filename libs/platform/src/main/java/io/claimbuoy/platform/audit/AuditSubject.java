@@ -18,6 +18,8 @@ public enum AuditSubject {
   SCRUB_RUN("scrub-runs"),
   SCRUB_FINDING("scrub-findings"),
   RULE_SET("rule-sets"),
+  JOURNAL_ENTRY("entries"),
+  PERIOD("periods"),
   PARTNER("partners"),
   FILE("files"),
   PERSON("users"),

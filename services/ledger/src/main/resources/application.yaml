@@ -7,6 +7,10 @@ spring:
   config:
     import: classpath:platform.yaml
 claimbuoy:
+  grants:
+    billing: ${claimbuoy.transit.billing}
+    realm: ${claimbuoy.transit.realm}
+    secret: ${claimbuoy.transit.secret}
   transit:
     billing: http://${BILLING_ADDRESS:127.0.0.1:21410}
     realm: ${KEYCLOAK_ADDRESS:http://127.0.0.1:21426}/realms/claimbuoy

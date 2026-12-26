@@ -14,8 +14,9 @@ import {
 } from '../../target/generated/billing'
 import { asRead, isMissing } from '../admin/fields'
 import { EntryNotFound } from '../session/access'
+import { VisitBalance } from '../ledger/VisitBalance'
 import { useSession } from '../session/session'
-import { ActionButton, Amount, ButtonLink, ConfirmAction, DataTable, FormPage, PageHeader, StateView, StatusTag, When, type Column } from '../ui'
+import { ActionButton, Amount, ButtonLink, ConfirmAction, DataTable, FormPage, PageHeader, Segmented, StateView, StatusTag, useAddress, When, type Column } from '../ui'
 import { ClaimCheck } from './ClaimCheck'
 import { VisitFacts, VisitLines, VisitNotes } from './VisitForm'
 import { contentOf, shownState, valuesOf, VISIT_STATES, type VisitValues } from './words'
@@ -177,6 +178,7 @@ function Final({ visit, changed, check }: { visit: Encounter; changed: () => Pro
 export function EncounterPage() {
   const { id = '' } = useParams()
   const { may } = useSession()
+  const { read, change } = useAddress()
   const client = useQueryClient()
   const { data: visit, error, isPending, refetch } = useGetEncounter<Encounter, Error>(id)
   if (isPending) return <StateView kind="loading" shape="form" label="Loading the visit" />
@@ -184,6 +186,8 @@ export function EncounterPage() {
     return isMissing(error) ? <EntryNotFound what="visit" list="the visits" /> : <StateView kind="error" title="This visit could not be loaded" failure={error} onRetry={refetch} />
   }
   const changed = () => Promise.all([getGetEncounterQueryKey(id), getGetEncounterScrubQueryKey(id)].map((queryKey) => client.invalidateQueries({ queryKey })))
+  const hasBalance = visit.state !== 'OPEN' && may('posting.read')
+  const part = hasBalance && read('part') === 'balance' ? 'balance' : 'visit'
   const check = may('scrub.finding.read') ? <ClaimCheck visit={visit} /> : null
   return (
     <>
@@ -210,7 +214,23 @@ export function EncounterPage() {
           {check}
         </>
       ) : (
-        <Final visit={visit} changed={changed} check={check} />
+        <>
+          {hasBalance ? (
+            <Segmented
+              aria-label="Part of the visit"
+              className="cb-tabs"
+              value={part}
+              options={[
+                { value: 'visit', label: 'Visit' },
+                { value: 'balance', label: 'Balance' },
+              ]}
+              onChange={(value) => {
+                change({ part: value === 'balance' ? value : undefined })
+              }}
+            />
+          ) : null}
+          {part === 'balance' ? <VisitBalance practiceId={visit.practiceId} encounterId={visit.id} /> : <Final visit={visit} changed={changed} check={check} />}
+        </>
       )}
     </>
   )

@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "JournalPosted",
+  "description": "An entry of the journal. Its lines sum to zero and it never changes. It holds ids and amounts, never a name.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "entryId",
+    "practiceId",
+    "kind",
+    "effectiveOn",
+    "sourceType",
+    "sourceId",
+    "lines"
+  ],
+  "properties": {
+    "entryId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "practiceId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "CHARGE",
+        "CHARGE_VOID",
+        "REMITTANCE",
+        "REMITTANCE_REVERSAL",
+        "REMITTANCE_REMAINDER",
+        "PROVIDER_LEVEL",
+        "UNPOST",
+        "DEPOSIT",
+        "DEPOSIT_UNMATCH",
+        "PROVIDER_LEVEL_MOVE",
+        "TAKEBACK_ACCEPTED",
+        "TRANSFER",
+        "TRANSFER_UNDO",
+        "PATIENT_PAYMENT",
+        "PATIENT_PAYMENT_REVERSAL",
+        "ALLOCATION",
+        "ALLOCATION_REVERSAL",
+        "WRITE_OFF",
+        "WRITE_OFF_UNDO",
+        "WRITE_OFF_AGAIN",
+        "REFUND_APPROVED",
+        "REFUND_CANCELLED",
+        "REFUND_LATE",
+        "REFUND_SENT",
+        "REFUND_SETTLED"
+      ]
+    },
+    "effectiveOn": {
+      "type": "string",
+      "format": "date"
+    },
+    "originalDate": {
+      "type": "string",
+      "format": "date",
+      "description": "The day that was asked for, when its month was closed"
+    },
+    "sourceType": {
+      "type": "string"
+    },
+    "sourceId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "reversesEntryId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "lines": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 5000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "account",
+          "cents"
+        ],
+        "properties": {
+          "account": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 5999
+          },
+          "cents": {
+            "type": "integer",
+            "description": "A debit above zero, a credit below zero"
+          },
+          "chargeLineId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "encounterId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "claimId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "payerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "patientAccountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "remittanceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "serviceDate": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      }
+    }
+  }
+}

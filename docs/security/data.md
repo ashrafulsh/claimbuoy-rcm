@@ -26,6 +26,7 @@ Only invented people are in this repository. A member id of the demo starts with
 | Request to the payer and texts of its answer | file in `edi` | yes | sealed, `billing` reads the texts when a person opens the request, and that leaves an entry |
 | Date of service, provider, diagnoses, codes, units and charges of a visit | `billing.encounter`, `encounter_diagnosis`, `charge_line` | no name | clear |
 | Why a visit was taken back | `billing.encounter`; the audit trail says only that a reason was given | it is free text | clear |
+| Amounts, payer, day of service and ids of a visit in the journal, its balances and the topic `cb.ledger.money.v1` | `ledger.journal_line`, `account_balance` | no name | clear, never changed or removed |
 | Day of a planned visit | `billing.planned_visit` | no name | clear, removed 30 days after the day |
 
 `ledger` holds the number of a patient and never a name. When it prints a statement it asks `billing` for the name and the address, and no other service may ask that.

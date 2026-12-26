@@ -26,6 +26,7 @@ import io.claimbuoy.billing.application.FeeScheduleStore;
 import io.claimbuoy.billing.application.FeeSchedules;
 import io.claimbuoy.billing.application.FileLoad;
 import io.claimbuoy.billing.application.GrantsCache;
+import io.claimbuoy.billing.application.JournalDesk;
 import io.claimbuoy.billing.application.PatientCoverages;
 import io.claimbuoy.billing.application.PatientEvents;
 import io.claimbuoy.billing.application.PatientStore;
@@ -60,6 +61,7 @@ import io.claimbuoy.billing.application.TaxIds;
 import io.claimbuoy.billing.application.TenantStore;
 import io.claimbuoy.billing.application.Tenants;
 import io.claimbuoy.billing.application.TransitKeyReads;
+import io.claimbuoy.billing.application.Voids;
 import io.claimbuoy.billing.application.Workplaces;
 import io.claimbuoy.billing.domain.scrub.ScrubRule;
 import io.claimbuoy.platform.audit.Audit;
@@ -264,6 +266,11 @@ class BillingConfiguration {
     return new Encounters(
         store, patients, practices, providers, schedules, codes, events, scrubs, metrics, audit,
         clock);
+  }
+
+  @Bean
+  Voids voids(Encounters encounters, JournalDesk journal) {
+    return new Voids(encounters, journal);
   }
 
   @Bean

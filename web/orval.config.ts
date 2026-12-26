@@ -20,4 +20,8 @@ export default defineConfig({
     input: { target: '../contracts/openapi/edi.yaml', filters: { mode: 'include', tags: ['Files', 'Partners'] } },
     output: client('edi', false),
   },
+  ledger: {
+    input: { target: '../contracts/openapi/ledger.yaml', filters: { mode: 'include', tags: ['Journal', 'Periods'] } },
+    output: client('ledger', false),
+  },
 })

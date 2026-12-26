@@ -90,6 +90,23 @@ groups:
         labels: { severity: critical, runbook: docs/runbooks/audit-chain-broken.md }
         annotations:
           summary: 'Entries of the audit trail of {{ $labels.service_name }} were changed or are missing.'
+      - uid: ledger-difference
+        title: The ledger differs from its balances
+        condition: over
+        data:
+          - refId: value
+            relativeTimeRange: { from: 1200, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: value, instant: true, expr: 'max(cb_ledger_difference_cents)' }
+          - refId: over
+            datasourceUid: __expr__
+            model: { refId: over, type: threshold, expression: value, conditions: [{ evaluator: { type: gt, params: [0] } }] }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels: { severity: critical, runbook: docs/runbooks/ledger-difference.md }
+        annotations:
+          summary: 'A balance is not the sum of its journal lines.'
       - uid: sealed-value-unreadable
         title: A sealed value cannot be read
         condition: over

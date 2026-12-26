@@ -28,6 +28,14 @@ What ClaimBuoy does not do, so that nobody has to find out by surprise.
 - An error that was accepted stays accepted when only the birth date of the patient is corrected, because the age is not part of what is compared.
 - A visit is checked again when it is saved. A change at the patient, the coverage or the payer is seen at the next check; the page says when the last one was.
 
+## Ledger
+
+- **One currency, and no export to a general ledger product.**
+- **Nobody can write a free entry.** Every entry comes from something that happened in ClaimBuoy.
+- A visit that got money between the question and the message about taking it back stays booked. The message waits among those that could not be handled, and a person decides.
+- A month of one practice is closed, not a single day and not a year.
+- The nightly comparison reads the whole journal of a company at once.
+
 ## Partners
 
 - Sending a file once needs the promise of the partner that the same file gets the first receipt. A real clearinghouse without this promise needs a rule of its own.

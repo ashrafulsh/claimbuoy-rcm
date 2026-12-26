@@ -62,6 +62,10 @@ public final class Faults {
     return day == null || (day.getYear() >= 1990 && day.getYear() <= 2199);
   }
 
+  public static boolean isInCalendar(LocalDate day) {
+    return day == null || (day.getYear() >= 1 && day.getYear() <= 9999);
+  }
+
   public Faults list(List<?> values, String pointer, int fewest, int most) {
     return unless(
         values != null

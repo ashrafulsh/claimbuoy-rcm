@@ -10,6 +10,7 @@ import {
   FormField,
   FormPage,
   IdText,
+  LedgerTable,
   Input,
   PageHeader,
   PartBoundary,
@@ -140,6 +141,54 @@ function WideTable() {
     <>
       <PageHeader title="Long and wide table" />
       <Claims name="wide" given={{ data: MANY_CLAIMS }} more={{ columns: WIDE_COLUMNS }} />
+    </>
+  )
+}
+
+const STEPS = [
+  { step: 'charge', day: '2026-11-03', what: 'Charge', cents: 41_850 },
+  { step: 'paid', day: '2026-11-24', what: 'Remittance', cents: -30_000 },
+  { step: 'back', day: '2026-12-08', what: 'Remittance reversed, because the insurer looked at the claim a second time', cents: 30_000 },
+  { step: 'more', day: '2026-12-08', what: 'Remittance', cents: -52_000 },
+]
+
+const SIDES = [
+  { step: 'owed', day: '2026-11-03', what: '1100 Open at insurers', cents: 999_999_999_999_999 },
+  { step: 'charged', day: undefined, what: '4000 Charges', cents: -999_999_999_999_999 },
+]
+
+function Sides({ name, rows, running }: { name: string; rows: ((typeof STEPS)[number] | (typeof SIDES)[number])[]; running: boolean }) {
+  return (
+    <LedgerTable
+      name={name}
+      label={name}
+      answer={{ data: rows, error: null, isPending: false, dataUpdatedAt: Date.parse(CHANGED_AT), refetch: nothing }}
+      columns={[
+        { name: 'what', title: running ? 'What happened' : 'Account', type: 'text', value: ({ what }) => what },
+        { name: 'day', title: 'Date', type: 'time', width: 140, value: ({ day }) => day },
+      ]}
+      rowId={({ step }) => step}
+      cents={({ cents }) => cents}
+      sum={running ? 'Open now' : 'Debit less credit'}
+      running={running}
+      empty={{ title: 'Nothing is booked' }}
+    />
+  )
+}
+
+function Ledger() {
+  return (
+    <>
+      <PageHeader title="Two sides" />
+      <Case title="An entry">
+        <Sides name="entry" rows={SIDES} running={false} />
+      </Case>
+      <Case title="A balance that runs below zero">
+        <Sides name="balance" rows={STEPS} running />
+      </Case>
+      <Case title="Nothing booked">
+        <Sides name="none" rows={[]} running />
+      </Case>
     </>
   )
 }
@@ -303,6 +352,7 @@ const PAGES: Record<string, { area: string; label: string; Page: () => ReactNode
   'difficult-rows': { area: 'Lists', label: 'Difficult rows', Page: DifficultRows },
   'table-states': { area: 'Lists', label: 'States of a table', Page: TableStates },
   'wide-table': { area: 'Lists', label: 'Long and wide table', Page: WideTable },
+  ledger: { area: 'Lists', label: 'Two sides', Page: Ledger },
   states: { area: 'Pages', label: 'States of a page', Page: States },
   form: { area: 'Pages', label: 'Form', Page: Forms },
   actions: { area: 'Pages', label: 'Actions', Page: Actions },

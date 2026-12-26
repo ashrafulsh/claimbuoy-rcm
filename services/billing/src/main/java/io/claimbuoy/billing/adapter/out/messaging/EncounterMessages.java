@@ -31,7 +31,12 @@ class EncounterMessages implements EncounterEvents {
       List<Line> lines) {}
 
   private record EncounterVoided(
-      UUID encounterId, UUID practiceId, UUID patientId, LocalDate serviceDate, List<UUID> lines) {}
+      UUID encounterId,
+      UUID practiceId,
+      UUID patientId,
+      LocalDate serviceDate,
+      List<UUID> lines,
+      long chargeCents) {}
 
   private final Outbox outbox;
 
@@ -54,7 +59,8 @@ class EncounterMessages implements EncounterEvents {
             encounter.practiceId(),
             encounter.patientId(),
             encounter.charges().serviceDate(),
-            encounter.lines().stream().map(Encounter.KeptLine::id).toList()));
+            encounter.lines().stream().map(Encounter.KeptLine::id).toList(),
+            encounter.charges().cents()));
   }
 
   static EncounterFinalized payload(

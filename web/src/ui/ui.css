@@ -239,6 +239,7 @@ body {
 .cb-when:focus-visible,
 .cb-head a:focus-visible,
 .cb-menu-area a:focus-visible,
+.cb-table [tabindex]:focus-visible,
 .cb-opens:focus-visible {
   outline: 2px solid var(--cb-primary);
   outline-offset: -2px;
@@ -335,6 +336,11 @@ body {
   justify-content: flex-end;
   gap: var(--cb-space-2);
   margin-top: var(--cb-space-4);
+}
+.cb-ledger-sum {
+  margin: var(--cb-space-3) 0 var(--cb-space-5);
+  font-weight: 600;
+  text-align: right;
 }
 .cb-filters {
   display: flex;
