@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TestRules",
+  "description": "Try a draft of the scrub rules on the latest final visits.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["testRunId"],
+  "properties": {
+    "testRunId": { "type": "string", "format": "uuid" }
+  }
+}

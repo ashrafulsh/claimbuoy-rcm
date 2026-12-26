@@ -1,5 +1,6 @@
 package io.claimbuoy.billing.domain;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -7,7 +8,11 @@ public record PayerRule(UUID id, Days effective, Terms terms) {
 
   public enum FilingUnit {
     DAY,
-    YEAR
+    YEAR;
+
+    public LocalDate last(LocalDate from, int value) {
+      return this == DAY ? from.plusDays(value) : from.plusYears(value);
+    }
   }
 
   public enum SecondaryFilingBasis {

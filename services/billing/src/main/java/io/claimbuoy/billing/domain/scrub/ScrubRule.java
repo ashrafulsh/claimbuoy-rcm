@@ -102,6 +102,11 @@ public record ScrubRule(
           : new Read(null, found);
     }
 
+    public ScrubRule unreadable() {
+      return new ScrubRule(
+          code, name, Severity.ERROR, new Scope(Set.of(), Set.of()), null, message, fix, target);
+    }
+
     private void placeholders(Condition condition, List<Fault> found) {
       Set<Field.In> bound = EnumSet.of(Field.In.CLAIM);
       if (condition instanceof Condition.Loop loop) {
