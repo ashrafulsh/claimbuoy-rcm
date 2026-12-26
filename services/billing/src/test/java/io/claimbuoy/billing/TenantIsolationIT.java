@@ -170,9 +170,9 @@ class TenantIsolationIT extends TenantIsolation {
             """,
             """
             insert into scrub_run
-              (tenant_id, practice_id, encounter_id, rule_set_id, set_number, subject_hash,
-               content_hash, errors, warnings, micros)
-            select known.tenant_id, practice_id, known.id, sets.id, 1, repeat('a', 64),
+              (tenant_id, practice_id, encounter_id, service_date, rule_set_id, set_number,
+               subject_hash, content_hash, errors, warnings, micros)
+            select known.tenant_id, practice_id, known.id, service_date, sets.id, 1, repeat('a', 64),
                    repeat('b', 64), 1, 0, 0
               from encounter known, scrub_rule_set sets
             """,

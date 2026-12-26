@@ -59,6 +59,7 @@ create table scrub_run (
   tenant_id uuid not null,
   practice_id uuid not null,
   encounter_id uuid not null,
+  service_date date not null,
   claim_id uuid,
   rule_set_id uuid not null,
   set_number integer not null,
@@ -77,7 +78,7 @@ create table scrub_run (
 );
 
 create unique index scrub_run_latest on scrub_run (encounter_id) where is_latest;
-create index scrub_run_worklist on scrub_run (practice_id, encounter_id)
+create index scrub_run_worklist on scrub_run (practice_id, service_date)
   where is_latest and errors + warnings > 0;
 
 create table scrub_finding (

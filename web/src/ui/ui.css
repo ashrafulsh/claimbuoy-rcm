@@ -499,9 +499,7 @@ section + .cb-facts {
   }
 }
 @media (max-width: 1023px) {
-  .cb-visit-body,
-  .cb-condition,
-  .cb-check {
+  .cb-visit-body {
     grid-template-columns: minmax(0, 1fr);
   }
   .cb-line {
@@ -514,7 +512,6 @@ section + .cb-facts {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-
 .cb-reasons {
   max-width: 900px;
   margin: 0 0 var(--cb-space-4);
@@ -530,6 +527,7 @@ section + .cb-facts {
 .cb-reason {
   display: grid;
   grid-template-columns: 150px minmax(0, 1fr);
+  align-items: start;
   gap: var(--cb-space-1) var(--cb-space-4);
 }
 .cb-reason p {
@@ -556,7 +554,11 @@ section + .cb-facts {
 }
 .cb-checks {
   display: grid;
+  align-content: start;
   gap: var(--cb-space-3);
+}
+.cb-condition > * {
+  align-content: start;
 }
 .cb-check {
   display: grid;
@@ -569,6 +571,12 @@ section + .cb-facts {
 }
 .cb-form:has(.cb-condition) {
   max-width: 1080px;
+}
+@media (max-width: 1023px) {
+  .cb-condition,
+  .cb-check {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .cb-steps {
   max-width: 640px;

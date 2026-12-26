@@ -355,9 +355,9 @@ class JdbcScrubStore implements ScrubStore {
             .sql(
                 """
                 insert into scrub_run
-                  (tenant_id, practice_id, encounter_id, rule_set_id, set_number, subject_hash,
+                  (tenant_id, practice_id, encounter_id, service_date, rule_set_id, set_number, subject_hash,
                    content_hash, first_pass, errors, warnings, micros, at)
-                select visit.tenant_id, visit.practice_id, visit.id, :set, :number, :subject,
+                select visit.tenant_id, visit.practice_id, visit.id, visit.service_date, :set, :number, :subject,
                        :content,
                        :errors = 0 and visit.state = 'FINALIZED'
                          and not exists (select from scrub_run earlier
@@ -535,8 +535,9 @@ class JdbcScrubStore implements ScrubStore {
              where run.practice_id = :practice and run.is_latest and run.errors + run.warnings > 0
                and (cast(:code as text) is null or found.code = :code)
                and (cast(:day as date) is null
-                    or (visit.service_date, found.id) > (cast(:day as date), cast(:after as uuid)))
-             order by visit.service_date, found.id limit :most
+                    or run.service_date >= cast(:day as date)
+                      and (run.service_date, found.id) > (cast(:day as date), cast(:after as uuid)))
+             order by run.service_date, found.id limit :most
             """)
         .param("practice", practice)
         .param("code", code)

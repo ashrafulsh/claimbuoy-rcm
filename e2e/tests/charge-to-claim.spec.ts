@@ -137,7 +137,8 @@ test('finding explains and links to the field', async ({ page, browser }) => {
   await expect(check).not.toContainText('points to no diagnosis')
   const visit = new URL(page.url()).pathname
 
-  const manager = await browser.newPage({ storageState: sessionOf('mgr.eve') })
+  const office = await browser.newContext({ storageState: sessionOf('mgr.eve') })
+  const manager = await office.newPage()
   await manager.goto(visit)
   const seen = manager.getByRole('region', { name: 'Check of the claim' })
   await expect(seen.getByRole('link', { name: 'Request authorization' })).toHaveAttribute('href', `${patient}/prior-auths/new`)
@@ -152,5 +153,5 @@ test('finding explains and links to the field', async ({ page, browser }) => {
   await manager.getByRole('table', { name: 'Rules with findings' }).getByRole('link', { name: 'AUTH-001' }).click()
   await expect(manager.getByRole('table', { name: 'Findings', exact: true })).toContainText('Line 1: ZZ301 needs an authorization.')
   expect(await seriousFindings(manager)).toEqual([])
-  await manager.close()
+  await office.close()
 })

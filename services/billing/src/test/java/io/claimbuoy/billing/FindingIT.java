@@ -275,9 +275,10 @@ class FindingIT {
     UUID visit = office.opened(line("ZZ301", 1));
     office.override(office.manager, office.checked(visit).path("findings").path(0), "Fine");
     office.clinic.change(
-        "insert into scrub_run (tenant_id, practice_id, encounter_id, rule_set_id, set_number,"
+        "insert into scrub_run (tenant_id, practice_id, encounter_id, service_date, rule_set_id,"
+            + " set_number,"
             + " subject_hash, content_hash, errors, warnings, micros, is_latest)"
-            + " select tenant_id, practice_id, encounter_id, rule_set_id, set_number,"
+            + " select tenant_id, practice_id, encounter_id, service_date, rule_set_id, set_number,"
             + " repeat('a', 64), content_hash, 0, 0, 0, false from scrub_run");
     office.clinic.change("update scrub_run set is_latest = false");
     assertThat(office.ask("select count(distinct content_hash) from scrub_run", Long.class))
