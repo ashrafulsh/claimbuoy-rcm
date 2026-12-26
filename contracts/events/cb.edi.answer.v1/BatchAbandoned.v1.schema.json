@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BatchAbandoned",
+  "description": "The file of this batch never went out and never will",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "batchId",
+    "practiceId"
+  ],
+  "properties": {
+    "batchId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "practiceId": {
+      "type": "string",
+      "format": "uuid"
+    }
+  }
+}

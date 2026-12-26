@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SendBatch",
+  "description": "Send the claims of this batch to the clearinghouse",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "batchId",
+    "practiceId",
+    "payerId"
+  ],
+  "properties": {
+    "batchId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "practiceId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "payerId": {
+      "type": "string",
+      "format": "uuid"
+    }
+  }
+}

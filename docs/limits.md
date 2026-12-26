@@ -28,6 +28,14 @@ What ClaimBuoy does not do, so that nobody has to find out by surprise.
 - An error that was accepted stays accepted when only the birth date of the patient is corrected, because the age is not part of what is compared.
 - A visit is checked again when it is saved. A change at the patient, the coverage or the payer is seen at the next check; the page says when the last one was.
 
+## Claims
+
+- **Professional claims only.** There is no 837I for hospitals and no 837D for dentists.
+- A batch holds claims of one practice, 5,000 at the most.
+- A claim names one authorization number. When its lines used several, the one of the first line goes.
+- Visits that were made final before claims existed have none, and neither has a visit whose insurance was written down later. Take the visit back and write it again.
+- A coverage with a claim keeps its payer and its place in the order, and while the claim is at the payer its member number too. A new number begins with a new coverage.
+
 ## Ledger
 
 - **One currency, and no export to a general ledger product.**

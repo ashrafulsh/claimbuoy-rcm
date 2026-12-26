@@ -30,6 +30,7 @@ public class PatientCoverages {
   private static final int MOST_OF_ONE_PATIENT = 100;
 
   private final PatientStore store;
+  private final ClaimStore claims;
   private final PayerStore payers;
   private final CoverageRules rules;
   private final PatientEvents events;
@@ -38,12 +39,14 @@ public class PatientCoverages {
 
   public PatientCoverages(
       PatientStore store,
+      ClaimStore claims,
       PayerStore payers,
       CoverageRules rules,
       PatientEvents events,
       Audit audit,
       Clock clock) {
     this.store = store;
+    this.claims = claims;
     this.payers = payers;
     this.rules = rules;
     this.events = events;
@@ -85,7 +88,22 @@ public class PatientCoverages {
   public Coverage change(UUID id, String ifMatch, Wanted wanted, Patient.Status status) {
     Coverage known = asRead(id, ifMatch);
     new Faults().unless(status != null, "#/status", "Choose a state.").raise();
-    return saved(known, rules.checked(wanted, "#/content"), status);
+    Coverage.Terms fresh = rules.checked(wanted, "#/content");
+    if (!fresh.isSameButDays(known.terms()) && claims.isCoverageOut(id)) {
+      throw Problems.refusal(
+          HttpStatus.CONFLICT,
+          "coverage-used",
+          "A claim was sent with this coverage. Replace it from a day on instead.");
+    }
+    boolean isMoved =
+        !fresh.payerId().equals(known.terms().payerId()) || fresh.order() != known.terms().order();
+    if (isMoved && claims.isCoverageClaimed(id)) {
+      throw Problems.refusal(
+          HttpStatus.CONFLICT,
+          "coverage-claimed",
+          "A claim was made for this coverage. Take its visit back, end this coverage and add the right one.");
+    }
+    return saved(known, fresh, status);
   }
 
   @Audited(AuditAction.COVERAGE_REPLACED)

@@ -1,0 +1,126 @@
+package io.claimbuoy.billing;
+
+import static io.claimbuoy.billing.ScrubOffice.line;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import io.claimbuoy.billing.Api.Answer;
+import io.claimbuoy.billing.application.RuleSets;
+import io.claimbuoy.platform.messaging.EventReader;
+import io.claimbuoy.testkit.RoundTrips;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Supplier;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.ContextConfiguration;
+import org.springframework.transaction.PlatformTransactionManager;
+
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@ContextConfiguration(initializers = BillingServices.class)
+@Import(RoundTrips.class)
+class ClaimRoundTripsIT {
+
+  private static final int AUDIT = 2;
+  private static final int CHUNK = 6;
+
+  @LocalServerPort private int port;
+  @Autowired private JdbcClient database;
+  @Autowired private PlatformTransactionManager transactions;
+  @Autowired private RoundTrips trips;
+  @Autowired private RuleSets rules;
+  @Autowired private List<EventReader> readers;
+
+  private ClaimOffice office;
+
+  @BeforeEach
+  void openAnOffice() {
+    office = new ClaimOffice(database, transactions, port, rules, readers);
+    office.queued(office.claim(line("ZZ101", 1)));
+  }
+
+  @Test
+  void fiftyClaimsAreSentAnsweredAndListedAsOneIs() {
+    UUID alone = office.copies(1)[0];
+    int one = count(202, () -> office.send(alone));
+    int listed = listing(1);
+    int told = trips.during(() -> office.tell("BatchSent", batchOf(alone), Map.of()));
+    UUID[] all = office.copies(50);
+    int many = count(202, () -> office.send(all));
+    String seen = String.join("\n", trips.seen());
+    int toldAll = trips.during(() -> office.tell("BatchSent", batchOf(all[0]), Map.of()));
+
+    assertThat(many).as(seen).isEqualTo(one).isLessThanOrEqualTo(13 + AUDIT);
+    assertThat(toldAll).as("%s", String.join("\n", trips.seen())).isEqualTo(told);
+    assertThat(listing(100)).isEqualTo(listed).isLessThanOrEqualTo(1 + AUDIT);
+    assertThat(String.join("\n", trips.seen())).doesNotContain("content_enc");
+  }
+
+  @Test
+  void eachFiveHundredClaimsCostSixStatements() {
+    UUID[] few = office.copies(500);
+    int oneChunk = count(202, () -> office.send(few));
+    UUID[] many = office.copies(501);
+
+    int twoChunks = count(202, () -> office.send(many));
+
+    assertThat(twoChunks - oneChunk).as("%s", String.join("\n", trips.seen())).isBetween(1, CHUNK);
+    assertThat(
+            office.rows(
+                "select distinct state from claim where id = any('{%s}')"
+                    .formatted(String.join(",", Arrays.stream(many).map(UUID::toString).toList()))))
+        .containsExactly("QUEUED");
+    assertThat(office.batch(batchOf(many[0]))).isEqualTo("QUEUED 501 501 0 0");
+  }
+
+  @Test
+  void fiftyClaimsAreLeftOutAsOneIs() {
+    UUID alone = office.copies(1)[0];
+    UUID first = office.queued(alone);
+    int one = trips.during(() -> office.omit(first, "patient", "EMPTY", alone));
+    UUID[] all = office.copies(50);
+    UUID batch = office.queued(all);
+    int names = trips.during(() -> office.newest(all[0]));
+
+    int many = trips.during(() -> office.omit(batch, "patient", "EMPTY", all));
+
+    assertThat(many - all.length * names)
+        .as("%s", String.join("\n", trips.seen()))
+        .isEqualTo(one - names);
+  }
+
+  @Test
+  void theDeadlinesAreReadAtOnce() {
+    String list = AuthOffice.ROOT + "deadlines?practiceId=" + office.clinic.practice + "&limit=";
+    int one = count(200, () -> office.biller.get(list + 1));
+    office.claim(line("ZZ102", 1));
+
+    assertThat(count(200, () -> office.biller.get(list + 50)))
+        .isEqualTo(one)
+        .isLessThanOrEqualTo(1 + AUDIT);
+  }
+
+  private int listing(int rows) {
+    return count(
+        200,
+        () ->
+            office.biller.get(
+                ClaimOffice.CLAIMS + "?practiceId=" + office.clinic.practice + "&limit=" + rows));
+  }
+
+  private int count(int status, Supplier<Answer> call) {
+    return trips.during(() -> assertThat(call.get().status()).isEqualTo(status));
+  }
+
+  private UUID batchOf(UUID claim) {
+    return office.scrub.ask(
+        "select batch_id from claim_submission where claim_id = '%s'".formatted(claim), UUID.class);
+  }
+}

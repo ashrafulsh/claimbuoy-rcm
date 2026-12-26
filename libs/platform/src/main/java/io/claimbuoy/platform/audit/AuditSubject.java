@@ -17,6 +17,8 @@ public enum AuditSubject {
   ENCOUNTER("encounters"),
   SCRUB_RUN("scrub-runs"),
   SCRUB_FINDING("scrub-findings"),
+  CLAIM("claims"),
+  CLAIM_BATCH("claim-batches"),
   RULE_SET("rule-sets"),
   JOURNAL_ENTRY("entries"),
   PERIOD("periods"),

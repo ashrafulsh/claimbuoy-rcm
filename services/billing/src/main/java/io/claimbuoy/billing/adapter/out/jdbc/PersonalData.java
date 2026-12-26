@@ -1,8 +1,11 @@
 package io.claimbuoy.billing.adapter.out.jdbc;
 
+import io.claimbuoy.billing.domain.Patient;
 import io.claimbuoy.platform.crypto.FieldCipher;
 import io.claimbuoy.platform.crypto.SealedColumn;
 import io.claimbuoy.platform.crypto.SensitiveStringConverter;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.springframework.beans.factory.BeanRegistrar;
@@ -28,6 +31,8 @@ class PersonalData {
   static final SealedColumn MEMBER_ID = new SealedColumn("coverage", "member_id_enc");
   static final SealedColumn SUBSCRIBER = new SealedColumn("coverage", "subscriber_enc");
 
+  static final SealedColumn CLAIM_CONTENT = new SealedColumn("claim_submission", "content_enc");
+
   static final class Columns implements BeanRegistrar {
 
     @Override
@@ -42,7 +47,8 @@ class PersonalData {
               GUARANTOR,
               REGISTERED_BECAUSE,
               MEMBER_ID,
-              SUBSCRIBER)
+              SUBSCRIBER,
+              CLAIM_CONTENT)
           .forEach(
               column ->
                   registry.registerBean(
@@ -59,6 +65,12 @@ class PersonalData {
   PersonalData(FieldCipher cipher, JsonMapper json) {
     this.cipher = cipher;
     this.json = json;
+  }
+
+  Patient.Name name(UUID patient, ResultSet row) throws SQLException {
+    return new Patient.Name(
+        open(FIRST_NAME, patient, row.getBytes("first_name_enc"), String.class),
+        open(LAST_NAME, patient, row.getBytes("last_name_enc"), String.class));
   }
 
   byte[] seal(SealedColumn column, UUID row, Object value) {

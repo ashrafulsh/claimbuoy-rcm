@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ClaimStateChanged",
+  "description": "A claim went from one state to the next",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "claimId",
+    "practiceId",
+    "encounterId",
+    "from",
+    "to",
+    "at"
+  ],
+  "properties": {
+    "claimId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "practiceId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "encounterId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "from": {
+      "enum": [
+        "DRAFT",
+        "SCRUB_FAILED",
+        "READY",
+        "QUEUED",
+        "SUBMITTED",
+        "ACCEPTED_BY_CLEARINGHOUSE",
+        "ACCEPTED_BY_PAYER",
+        "REJECTED",
+        "ADJUDICATED_PAID",
+        "ADJUDICATED_PARTIAL",
+        "ADJUDICATED_DENIED",
+        "CLOSED",
+        "VOIDED"
+      ]
+    },
+    "to": {
+      "enum": [
+        "DRAFT",
+        "SCRUB_FAILED",
+        "READY",
+        "QUEUED",
+        "SUBMITTED",
+        "ACCEPTED_BY_CLEARINGHOUSE",
+        "ACCEPTED_BY_PAYER",
+        "REJECTED",
+        "ADJUDICATED_PAID",
+        "ADJUDICATED_PARTIAL",
+        "ADJUDICATED_DENIED",
+        "CLOSED",
+        "VOIDED"
+      ]
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

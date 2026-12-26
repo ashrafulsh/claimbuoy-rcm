@@ -33,6 +33,8 @@ tags:
     description: What the payer has to allow before a service is given, and what it decided
   - name: Encounters
     description: Visits, their diagnoses and the charges that become final
+  - name: Claims
+    description: What is sent to a payer, when, and by which day it must be there
   - name: Scrubbing
     description: Claims checked against the rules, and what was found
   - name: Rules
@@ -182,6 +184,38 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/TaxId" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/practices/{id}/address:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Practices]
+      operationId: getPracticeAddress
+      summary: The address of a practice as a claim names it
+      x-permission: practice.read
+      responses:
+        "200":
+          description: Empty while none was set
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PracticeAddress" }
+        default: { $ref: "#/components/responses/Refused" }
+    put:
+      tags: [Practices]
+      operationId: changePracticeAddress
+      summary: Set the address of a practice
+      x-permission: practice.write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Address" }
+      responses:
+        "200":
+          description: Kept
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PracticeAddress" }
         default: { $ref: "#/components/responses/Refused" }
   /api/billing/v1/providers:
     get:
@@ -1549,6 +1583,174 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ScrubRun" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/claims:
+    get:
+      tags: [Claims]
+      operationId: listClaims
+      summary: Claims of a practice, the oldest visit first. Every look is recorded.
+      x-permission: claim.read
+      parameters:
+        - { name: practiceId, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: view, in: query, description: ALL without it, schema: { $ref: "#/components/schemas/ClaimView" } }
+        - { name: payerId, in: query, schema: { type: string, format: uuid } }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClaimPage" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/claims/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Claims]
+      operationId: getClaim
+      summary: One claim with its lines, submissions and what happened to it. Every look is recorded.
+      x-permission: claim.read
+      responses:
+        "200":
+          description: The claim
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Claim" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/claims/{id}/scrub:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Claims]
+      operationId: scrubClaim
+      summary: Check a claim against the rules that are in use today
+      x-permission: claim.write
+      x-repeatable: true
+      responses:
+        "200":
+          description: The claim after the check
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Claim" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/claims/{id}/correct:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Claims]
+      operationId: correctClaim
+      summary: Send a decided claim again in the way that its payer accepts
+      x-permission: claim.write
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+        - { $ref: "#/components/parameters/IfMatch" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ClaimCorrection" }
+      responses:
+        "202":
+          description: The batch that carries it
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClaimBatch" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/claims/{id}/void:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Claims]
+      operationId: voidClaim
+      summary: Ask the payer to take a decided claim back
+      x-permission: claim.write
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+        - { $ref: "#/components/parameters/IfMatch" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ClaimVoidReason" }
+      responses:
+        "202":
+          description: The batch that carries it
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClaimBatch" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/claims/{id}/task:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    delete:
+      tags: [Claims]
+      operationId: closeClaimTask
+      summary: Say that a person has seen why a correction or a void did not go through
+      x-permission: claim.write
+      parameters:
+        - { $ref: "#/components/parameters/IfMatch" }
+      responses:
+        "204":
+          description: Closed
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/claim-batches:
+    post:
+      tags: [Claims]
+      operationId: sendClaims
+      summary: Queue claims that are ready. A claim that is not ready is skipped and named.
+      x-permission: claim.write
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ClaimsToSend" }
+      responses:
+        "202":
+          description: One batch for each payer, and what was skipped
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClaimsSent" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/claim-batches/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Claims]
+      operationId: getClaimBatch
+      summary: Where a batch of claims is
+      x-permission: claim.read
+      responses:
+        "200":
+          description: The batch
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClaimBatch" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/deadlines:
+    get:
+      tags: [Claims]
+      operationId: listDeadlines
+      summary: Dates by which a payer must have a claim, the nearest first
+      x-permission: claim.read
+      parameters:
+        - { name: practiceId, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: state, in: query, description: Open and missed ones without it, schema: { $ref: "#/components/schemas/DeadlineState" } }
+        - { name: before, in: query, description: Only days before this one, schema: { type: string, format: date } }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeadlinePage" }
         default: { $ref: "#/components/responses/Refused" }
   /api/billing/v1/scrub-runs/{id}:
     parameters:
@@ -3302,6 +3504,178 @@ components:
           type: array
           items: { $ref: "#/components/schemas/EncounterRow" }
         next: { type: string }
+    ClaimState:
+      type: string
+      enum: [DRAFT, SCRUB_FAILED, READY, QUEUED, SUBMITTED, ACCEPTED_BY_CLEARINGHOUSE, ACCEPTED_BY_PAYER, REJECTED, ADJUDICATED_PAID, ADJUDICATED_PARTIAL, ADJUDICATED_DENIED, CLOSED, VOIDED]
+    ClaimView:
+      type: string
+      enum: [ALL, TO_FIX, READY, ON_THE_WAY, REJECTED, NO_ANSWER, FILING_NEAR, NEEDS_PERSON]
+    ClaimTask:
+      type: string
+      enum: [CORRECTION_FAILED, VOID_FAILED, NEW_CLAIM_FAILED]
+    SubmissionState:
+      type: string
+      enum: [QUEUED, SUBMITTED, OMITTED, ABANDONED, ACCEPTED, REJECTED]
+    DeadlineState:
+      type: string
+      enum: [OPEN, MET, MISSED, CANCELLED]
+    DeadlineKind:
+      type: string
+      enum: [FILING_ORIGINAL, FILING_CORRECTED]
+    ClaimBatchState:
+      type: string
+      enum: [QUEUED, UNKNOWN, HELD, REFUSED, SENT, ABANDONED]
+    ClaimRow:
+      type: object
+      required: [id, state, stateAt, serviceDate, encounterId, patientId, patientNumber, firstName, lastName, payerName, chargeCents]
+      properties:
+        id: { type: string, format: uuid }
+        state: { $ref: "#/components/schemas/ClaimState" }
+        stateAt: { type: string, format: date-time }
+        serviceDate: { type: string, format: date }
+        encounterId: { type: string, format: uuid }
+        patientId: { type: string, format: uuid }
+        patientNumber: { type: string }
+        firstName: { type: string }
+        lastName: { type: string }
+        payerName: { type: string }
+        chargeCents: { type: integer, format: int64 }
+        expectedCents: { type: integer, format: int64, description: Missing when a line has no price in a contract }
+        dueOn: { type: string, format: date, description: The last day on which the payer takes the claim }
+        deadline: { $ref: "#/components/schemas/DeadlineState" }
+        task: { $ref: "#/components/schemas/ClaimTask" }
+    ClaimPage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/ClaimRow" } }
+        next: { type: string }
+    ClaimLine:
+      type: object
+      required: [id, chargeLineId, lineNo, code, modifiers, units, chargeCents, price]
+      properties:
+        id: { type: string, format: uuid }
+        chargeLineId: { type: string, format: uuid }
+        lineNo: { type: integer, format: int32 }
+        code: { type: string }
+        modifiers: { type: array, items: { type: string } }
+        units: { type: integer, format: int32 }
+        chargeCents: { type: integer, format: int64 }
+        price: { $ref: "#/components/schemas/PricedLine" }
+    ClaimSubmission:
+      type: object
+      required: [id, batchId, seq, controlNumber, frequency, state, at]
+      properties:
+        id: { type: string, format: uuid }
+        batchId: { type: string, format: uuid }
+        seq: { type: integer, format: int32 }
+        controlNumber: { type: string, description: Our number of this try. The payer sends it back with every answer. }
+        frequency: { type: string, enum: ["1", "7", "8"] }
+        state: { $ref: "#/components/schemas/SubmissionState" }
+        at: { type: string, format: date-time }
+    ClaimEvent:
+      type: object
+      required: [at, kind]
+      properties:
+        at: { type: string, format: date-time }
+        kind: { type: string }
+        from: { $ref: "#/components/schemas/ClaimState" }
+        to: { $ref: "#/components/schemas/ClaimState" }
+        submissionId: { type: string, format: uuid }
+        reason: { type: string }
+    ClaimDeadline:
+      type: object
+      required: [kind, dueOn, state, from, unit, value]
+      properties:
+        kind: { $ref: "#/components/schemas/DeadlineKind" }
+        dueOn: { type: string, format: date }
+        state: { $ref: "#/components/schemas/DeadlineState" }
+        metOn: { type: string, format: date }
+        from: { type: string, format: date, description: The day it counts from }
+        unit: { type: string, enum: [DAY, YEAR] }
+        value: { type: integer, format: int32 }
+    Claim:
+      type: object
+      required: [head, version, practiceId, coverageId, payerId, lines, submissions, events, deadlines, changedSince]
+      properties:
+        head: { $ref: "#/components/schemas/ClaimRow" }
+        version: { type: integer, format: int32 }
+        practiceId: { type: string, format: uuid }
+        coverageId: { type: string, format: uuid }
+        payerId: { type: string, format: uuid }
+        payerClaimNumber: { type: string }
+        cleanFirstPass: { type: boolean }
+        taskReason: { type: string }
+        lines: { type: array, items: { $ref: "#/components/schemas/ClaimLine" } }
+        submissions: { type: array, items: { $ref: "#/components/schemas/ClaimSubmission" } }
+        events: { type: array, items: { $ref: "#/components/schemas/ClaimEvent" } }
+        deadlines: { type: array, items: { $ref: "#/components/schemas/ClaimDeadline" } }
+        changedSince: { type: boolean, description: The record of the patient or the payer says something else now than what was sent last }
+    ClaimCorrection:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 200 }
+        payerAskedForNewClaim: { type: boolean, description: For a payer that takes no corrected claims }
+    ClaimVoidReason:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 200 }
+    ClaimsToSend:
+      type: object
+      required: [practiceId]
+      properties:
+        practiceId: { type: string, format: uuid }
+        claimIds: { type: array, maxItems: 5000, description: One at least when allReady is not set, items: { type: string, format: uuid } }
+        allReady: { type: boolean, description: "Up to 5,000 claims that are ready, the oldest first. Not together with claimIds." }
+        payerId: { type: string, format: uuid, description: Only claims of this payer. Together with allReady. }
+    ClaimBatch:
+      type: object
+      required: [id, practiceId, payerId, payerName, state, stateAt, claims, createdAt, queued, submitted, omitted]
+      properties:
+        id: { type: string, format: uuid }
+        practiceId: { type: string, format: uuid }
+        payerId: { type: string, format: uuid }
+        payerName: { type: string }
+        state: { $ref: "#/components/schemas/ClaimBatchState" }
+        code: { type: string }
+        stateAt: { type: string, format: date-time }
+        claims: { type: integer, format: int32 }
+        createdAt: { type: string, format: date-time }
+        sentAt: { type: string, format: date-time }
+        queued: { type: integer, format: int32 }
+        submitted: { type: integer, format: int32 }
+        omitted: { type: integer, format: int32 }
+    ClaimsSent:
+      type: object
+      required: [batches, skipped]
+      properties:
+        batches: { type: array, items: { $ref: "#/components/schemas/ClaimBatch" }, description: One for each payer }
+        skipped: { type: array, items: { type: string, format: uuid } }
+    DeadlineRow:
+      type: object
+      required: [id, kind, dueOn, state, claimId, claimState, serviceDate, payerName, chargeCents]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { $ref: "#/components/schemas/DeadlineKind" }
+        dueOn: { type: string, format: date }
+        state: { $ref: "#/components/schemas/DeadlineState" }
+        claimId: { type: string, format: uuid }
+        claimState: { $ref: "#/components/schemas/ClaimState" }
+        serviceDate: { type: string, format: date }
+        payerName: { type: string }
+        chargeCents: { type: integer, format: int64 }
+    DeadlinePage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/DeadlineRow" } }
+        next: { type: string }
+    PracticeAddress:
+      type: object
+      properties:
+        address: { $ref: "#/components/schemas/Address" }
     ScrubSeverity:
       type: string
       enum: [ERROR, WARNING]

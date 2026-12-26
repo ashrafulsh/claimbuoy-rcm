@@ -1,13 +1,16 @@
 package io.claimbuoy.billing.adapter.in.web;
 
+import io.claimbuoy.billing.adapter.in.web.generated.Address;
 import io.claimbuoy.billing.adapter.in.web.generated.MaskedTaxId;
 import io.claimbuoy.billing.adapter.in.web.generated.NewPractice;
 import io.claimbuoy.billing.adapter.in.web.generated.Practice;
+import io.claimbuoy.billing.adapter.in.web.generated.PracticeAddress;
 import io.claimbuoy.billing.adapter.in.web.generated.PracticeChange;
 import io.claimbuoy.billing.adapter.in.web.generated.PracticePage;
 import io.claimbuoy.billing.adapter.in.web.generated.PracticeStatus;
 import io.claimbuoy.billing.adapter.in.web.generated.PracticesApi;
 import io.claimbuoy.billing.adapter.in.web.generated.TaxId;
+import io.claimbuoy.billing.application.PracticeAddresses;
 import io.claimbuoy.billing.application.Practices;
 import io.claimbuoy.billing.application.TaxIds;
 import io.claimbuoy.platform.web.EntityTags;
@@ -22,10 +25,12 @@ class PracticeController implements PracticesApi {
 
   private final Practices practices;
   private final TaxIds taxIds;
+  private final PracticeAddresses addresses;
 
-  PracticeController(Practices practices, TaxIds taxIds) {
+  PracticeController(Practices practices, TaxIds taxIds, PracticeAddresses addresses) {
     this.practices = practices;
     this.taxIds = taxIds;
+    this.addresses = addresses;
   }
 
   @Override
@@ -77,6 +82,20 @@ class PracticeController implements PracticesApi {
   @Override
   public ResponseEntity<TaxId> readTaxId(UUID id) {
     return ResponseEntity.ok(new TaxId(taxIds.full(id)));
+  }
+
+  @Override
+  public ResponseEntity<PracticeAddress> getPracticeAddress(UUID id) {
+    return ResponseEntity.ok(
+        new PracticeAddress().address(addresses.of(id).map(PatientController::shown).orElse(null)));
+  }
+
+  @Override
+  public ResponseEntity<PracticeAddress> changePracticeAddress(UUID id, Address wanted) {
+    return ResponseEntity.ok(
+        new PracticeAddress()
+            .address(
+                PatientController.shown(addresses.change(id, PatientController.address(wanted)))));
   }
 
   private static ResponseEntity<Practice> answer(

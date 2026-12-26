@@ -23,7 +23,19 @@ public record Coverage(
       Relationship relationship,
       String memberId,
       Subscriber subscriber,
-      Days effective) {}
+      Days effective) {
+
+    public boolean isSameButDays(Terms other) {
+      return equals(
+          new Terms(
+              other.payerId,
+              other.order,
+              other.relationship,
+              other.memberId,
+              other.subscriber,
+              effective));
+    }
+  }
 
   public boolean covers(LocalDate day) {
     return status == Patient.Status.ACTIVE && terms.effective().contains(day);

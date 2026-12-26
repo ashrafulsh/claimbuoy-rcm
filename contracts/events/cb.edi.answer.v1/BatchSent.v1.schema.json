@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BatchSent",
+  "description": "The partner has the file of this batch",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "batchId",
+    "practiceId"
+  ],
+  "properties": {
+    "batchId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "practiceId": {
+      "type": "string",
+      "format": "uuid"
+    }
+  }
+}

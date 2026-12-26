@@ -63,6 +63,7 @@ public class Encounters {
   private final Codes codes;
   private final EncounterEvents events;
   private final Scrubs scrubs;
+  private final ClaimFlow claims;
   private final MeterRegistry metrics;
   private final Audit audit;
   private final Clock clock;
@@ -76,6 +77,7 @@ public class Encounters {
       Codes codes,
       EncounterEvents events,
       Scrubs scrubs,
+      ClaimFlow claims,
       MeterRegistry metrics,
       Audit audit,
       Clock clock) {
@@ -87,6 +89,7 @@ public class Encounters {
     this.codes = codes;
     this.events = events;
     this.scrubs = scrubs;
+    this.claims = claims;
     this.metrics = metrics;
     this.audit = audit;
     this.clock = clock;
@@ -204,8 +207,11 @@ public class Encounters {
       throw EntityTags.stale();
     }
     store.take(taking.units());
-    scrubs.check(id);
     Encounter done = found(id);
+    if (first != null) {
+      claims.build(done, coverages.getFirst());
+    }
+    scrubs.check(id);
     Patient patient = patients.find(done.patientId()).orElseThrow();
     events.finalized(
         done, coverages, patient.estimate() == null ? null : patient.estimate().cents());
@@ -315,7 +321,10 @@ public class Encounters {
                       now.charges().lines().get(at).units(),
                       Integer::sum));
       store.giveBack(units);
+      claims.withdraw(now.id());
       events.voided(now);
+    } else {
+      claims.requireMayTakeBack(now.id());
     }
     note(now)
         .with(AuditField.STATUS, now.state())
@@ -430,6 +439,7 @@ public class Encounters {
       throw Problems.refusal(
           HttpStatus.CONFLICT, "encounter-not-final", "Only a final visit can be taken back.");
     }
+    claims.requireMayTakeBack(id);
     return known;
   }
 

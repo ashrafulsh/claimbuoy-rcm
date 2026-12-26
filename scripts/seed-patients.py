@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import collections
 import datetime
+import functools
 import html
 import http.cookiejar
 import json
@@ -229,6 +230,7 @@ def password_of(username, logins):
     return next(line.split()[1] for line in logins.read_text().splitlines() if line.startswith(username + " "))
 
 
+@functools.cache
 def sign_in(username, logins):
     password = password_of(username, logins)
     try:
@@ -257,6 +259,17 @@ def clearinghouse(logins):
     }
     desk.ask("POST", PARTNERS, wanted)
     print(f"demo partner {CLEARINGHOUSE} is ready")
+
+
+def places(logins):
+    desk = sign_in("admin.gil", logins)
+    for number, code in enumerate(PRACTICES, 1):
+        practice = f"{API}/practices/{desk.practices[code]}"
+        if "address" not in desk.ask("GET", practice + "/address"):
+            street = {"line1": f"{number} Invented Square", "city": "Demoville", "state": "ZZ", "postalCode": "000000000"}
+            desk.ask("PUT", practice + "/address", street)
+            desk.ask("PUT", practice + "/tax-id", {"taxId": f"{number:09}"})
+            print(f"demo address of {code} is ready")
 
 
 def main(logins):
@@ -291,6 +304,7 @@ def main(logins):
             desk.plan(code, planned[: 5 * VISITS_A_DAY])
             desk.authorize(desk.practices[code], covered[code][:REQUESTS_A_PRACTICE])
     print(f"demo patients are ready, {added} are new")
+    places(logins)
     charges(logins)
 
 

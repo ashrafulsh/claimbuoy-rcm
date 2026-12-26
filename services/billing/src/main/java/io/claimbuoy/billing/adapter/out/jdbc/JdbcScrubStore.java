@@ -142,13 +142,14 @@ class JdbcScrubStore implements ScrubStore {
       select run.*, visit.patient_id,
              (select coalesce(jsonb_agg(
                        jsonb_build_object(
-                         'id', found.id, 'code', found.code, 'name', rule.name,
+                         'id', found.id, 'code', found.code, 'name', coalesce(rule.name, 'File'),
                          'severity', found.severity, 'lineNo', found.line_no,
-                         'inputs', found.inputs, 'message', found.message, 'fix', rule.fix_text,
-                         'target', rule.target, 'isOverridden', found.state = 'OVERRIDDEN',
+                         'inputs', found.inputs, 'message', found.message,
+                         'fix', coalesce(rule.fix_text, 'Correct it, then check again.'),
+                         'target', coalesce(rule.target, found.inputs ->> 'target'), 'isOverridden', found.state = 'OVERRIDDEN',
                          'overrideReason', found.override_reason)
                        order by found.code, found.line_no, found.message), '[]')
-                from scrub_finding found join scrub_rule rule on rule.id = found.rule_id
+                from scrub_finding found left join scrub_rule rule on rule.id = found.rule_id
                where found.scrub_run_id = run.id)::text as findings
         from scrub_run run join encounter visit on visit.id = run.encounter_id
       """;
@@ -355,10 +356,11 @@ class JdbcScrubStore implements ScrubStore {
             .sql(
                 """
                 insert into scrub_run
-                  (tenant_id, practice_id, encounter_id, service_date, rule_set_id, set_number, subject_hash,
-                   content_hash, first_pass, errors, warnings, micros, at)
-                select visit.tenant_id, visit.practice_id, visit.id, visit.service_date, :set, :number, :subject,
-                       :content,
+                  (tenant_id, practice_id, encounter_id, claim_id, service_date, rule_set_id, set_number,
+                   subject_hash, content_hash, first_pass, errors, warnings, micros, at)
+                select visit.tenant_id, visit.practice_id, visit.id,
+                       (select id from claim where encounter_id = visit.id order by order_no limit 1),
+                       visit.service_date, :set, :number, :subject, :content,
                        :errors = 0 and visit.state = 'FINALIZED'
                          and not exists (select from scrub_run earlier
                                           where earlier.encounter_id = visit.id
@@ -502,11 +504,11 @@ class JdbcScrubStore implements ScrubStore {
     return database
         .sql(
             """
-            select found.code, min(rule.name) as name, found.severity, count(*) as count
+            select found.code, coalesce(min(rule.name), 'File') as name, found.severity, count(*) as count
               from scrub_run run
               join encounter visit on visit.id = run.encounter_id and visit.state <> 'VOIDED'
               join scrub_finding found on found.scrub_run_id = run.id and found.state = 'OPEN'
-              join scrub_rule rule on rule.id = found.rule_id
+              left join scrub_rule rule on rule.id = found.rule_id
              where run.practice_id = :practice and run.is_latest and run.errors + run.warnings > 0
              group by found.code, found.severity
              order by found.severity, count(*) desc, found.code limit 200
@@ -524,11 +526,13 @@ class JdbcScrubStore implements ScrubStore {
             select found.id as finding, visit.id, visit.service_date, visit.state,
                    patient.id as patient_id, patient.first_name_enc, patient.last_name_enc,
                    payer.name as payer, found.severity,
-                   found.message, rule.fix_text, rule.target
+                   found.message,
+                   coalesce(rule.fix_text, 'Correct it, then check again.') as fix_text,
+                   coalesce(rule.target, found.inputs ->> 'target') as target
               from scrub_run run
               join encounter visit on visit.id = run.encounter_id and visit.state <> 'VOIDED'
               join scrub_finding found on found.scrub_run_id = run.id and found.state = 'OPEN'
-              join scrub_rule rule on rule.id = found.rule_id
+              left join scrub_rule rule on rule.id = found.rule_id
               join patient on patient.id = visit.patient_id
               left join coverage on coverage.id = visit.coverage_id
               left join payer on payer.id = coverage.payer_id

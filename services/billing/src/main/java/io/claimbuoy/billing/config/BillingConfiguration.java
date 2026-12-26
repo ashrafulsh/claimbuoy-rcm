@@ -8,6 +8,10 @@ import io.claimbuoy.billing.application.AuthorizationDesk;
 import io.claimbuoy.billing.application.AuthorizationMetrics;
 import io.claimbuoy.billing.application.CheckAnnouncer;
 import io.claimbuoy.billing.application.CheckedTiers;
+import io.claimbuoy.billing.application.ClaimEvents;
+import io.claimbuoy.billing.application.ClaimFlow;
+import io.claimbuoy.billing.application.ClaimStore;
+import io.claimbuoy.billing.application.Claims;
 import io.claimbuoy.billing.application.CodeCache;
 import io.claimbuoy.billing.application.CodeSetStore;
 import io.claimbuoy.billing.application.CodeSets;
@@ -38,6 +42,8 @@ import io.claimbuoy.billing.application.People;
 import io.claimbuoy.billing.application.PersonStore;
 import io.claimbuoy.billing.application.PlannedVisitStore;
 import io.claimbuoy.billing.application.PlannedVisits;
+import io.claimbuoy.billing.application.PracticeAddressStore;
+import io.claimbuoy.billing.application.PracticeAddresses;
 import io.claimbuoy.billing.application.PracticeStore;
 import io.claimbuoy.billing.application.Practices;
 import io.claimbuoy.billing.application.PriceCache;
@@ -54,6 +60,7 @@ import io.claimbuoy.billing.application.RulesCache;
 import io.claimbuoy.billing.application.ScrubStore;
 import io.claimbuoy.billing.application.Scrubs;
 import io.claimbuoy.billing.application.SignIns;
+import io.claimbuoy.billing.application.Submissions;
 import io.claimbuoy.billing.application.SystemCheckStore;
 import io.claimbuoy.billing.application.SystemChecks;
 import io.claimbuoy.billing.application.TaxIdStore;
@@ -74,8 +81,10 @@ import io.claimbuoy.platform.web.Permissions;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.io.IOException;
 import java.io.InputStream;
+import java.security.SecureRandom;
 import java.time.Clock;
 import java.util.List;
+import java.util.random.RandomGenerator;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -196,12 +205,13 @@ class BillingConfiguration {
   @Bean
   PatientCoverages patientCoverages(
       PatientStore store,
+      ClaimStore claims,
       PayerStore payers,
       CoverageRules rules,
       PatientEvents events,
       Audit audit,
       Clock clock) {
-    return new PatientCoverages(store, payers, rules, events, audit, clock);
+    return new PatientCoverages(store, claims, payers, rules, events, audit, clock);
   }
 
   @Bean
@@ -260,12 +270,13 @@ class BillingConfiguration {
       Codes codes,
       EncounterEvents events,
       Scrubs scrubs,
+      ClaimFlow claims,
       MeterRegistry metrics,
       Audit audit,
       Clock clock) {
     return new Encounters(
-        store, patients, practices, providers, schedules, codes, events, scrubs, metrics, audit,
-        clock);
+        store, patients, practices, providers, schedules, codes, events, scrubs, claims, metrics,
+        audit, clock);
   }
 
   @Bean
@@ -274,8 +285,51 @@ class BillingConfiguration {
   }
 
   @Bean
-  Scrubs scrubs(ScrubStore store, RuleSets rules, MeterRegistry metrics, Audit audit, Clock clock) {
-    return new Scrubs(store, rules, metrics, audit, clock);
+  Scrubs scrubs(
+      ScrubStore store,
+      RuleSets rules,
+      ClaimFlow claims,
+      MeterRegistry metrics,
+      Audit audit,
+      Clock clock) {
+    return new Scrubs(store, rules, claims, metrics, audit, clock);
+  }
+
+  @Bean
+  ClaimFlow claimFlow(
+      ClaimStore store, PayerStore payers, Prices prices, ClaimEvents events, Clock clock) {
+    return new ClaimFlow(store, payers, prices, events, clock);
+  }
+
+  @Bean
+  Claims claims(ClaimStore store, Scrubs scrubs, MeterRegistry metrics, Audit audit, Clock clock) {
+    return new Claims(store, scrubs, metrics, audit, clock);
+  }
+
+  @Bean
+  PracticeAddresses practiceAddresses(
+      PracticeAddressStore store, PracticeStore practices, Audit audit) {
+    return new PracticeAddresses(store, practices, audit);
+  }
+
+  @Bean
+  SecureRandom claimNumbers() {
+    return new SecureRandom();
+  }
+
+  @Bean
+  Submissions submissions(
+      ClaimStore store,
+      PracticeStore practices,
+      PracticeAddresses addresses,
+      PayerStore payers,
+      ClaimEvents events,
+      RandomGenerator claimNumbers,
+      MeterRegistry metrics,
+      Audit audit,
+      Clock clock) {
+    return new Submissions(
+        store, practices, addresses, payers, events, claimNumbers, metrics, audit, clock);
   }
 
   @Bean
