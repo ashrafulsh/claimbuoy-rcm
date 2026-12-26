@@ -15,6 +15,13 @@ export const AREAS = [
     ],
   },
   {
+    label: 'Ledger',
+    pages: [
+      { to: '/ledger/entries', label: 'Journal', permission: 'posting.read' },
+      { to: '/ledger/periods', label: 'Months', permission: 'period.read' },
+    ],
+  },
+  {
     label: 'Partner exchange',
     pages: [{ to: '/edi/files', label: 'Files', permission: 'edi.file.read' }],
   },

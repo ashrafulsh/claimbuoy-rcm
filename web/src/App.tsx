@@ -102,6 +102,17 @@ export const routes: RouteObject[] = [
             children: [{ path: '/scrub', lazy: async () => ({ Component: (await import('./charges/ScrubPage')).ScrubPage }) }],
           },
           {
+            element: <OnlyWith permission="posting.read" />,
+            children: [
+              { path: '/ledger/entries', lazy: async () => ({ Component: (await import('./ledger/EntriesPage')).EntriesPage }) },
+              { path: '/ledger/entries/:id', lazy: async () => ({ Component: (await import('./ledger/EntryPage')).EntryPage }) },
+            ],
+          },
+          {
+            element: <OnlyWith permission="period.read" />,
+            children: [{ path: '/ledger/periods', lazy: async () => ({ Component: (await import('./ledger/PeriodsPage')).PeriodsPage }) }],
+          },
+          {
             element: <OnlyWith permission="scrub.rule.read" />,
             children: [
               { path: '/setup/rules', lazy: async () => ({ Component: (await import('./setup/RuleSetsPage')).RuleSetsPage }) },
