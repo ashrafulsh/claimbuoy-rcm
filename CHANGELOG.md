@@ -53,6 +53,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - Rules that a billing manager writes without a release, in numbered sets that never change once published. A draft is tried on up to 5,000 past visits before it can be used.
 - Double-entry ledger: a final visit books its charges on 1100 or 1200 and on 4000, a visit that is taken back books the mirror. An entry that does not balance is refused by the program and by the database, nothing in the journal can be changed, and every night the journal is compared with the balances. The other accounts wait for the features that move money. [ADR-004](docs/adr/004-two-sides-checked-twice.md), [ADR-005](docs/adr/005-corrections-are-new-entries.md)
 - Journal, months that a finance manager closes and opens again, and the balance on each visit. A visit with money on it cannot be taken back.
+- A claim for every final visit with a coverage, with the expected price of each line and the last day on which the payer takes it. Claims that pass the check are put into a batch, each one exactly once, also when two people press the button together. Corrections and voids follow the rule of the payer, and a try that fails leaves the decision of the payer as it was.
+- Address of a practice. Without it and the tax id no claim leaves.
 
 ### Fixed
 
