@@ -23,7 +23,9 @@ public sealed interface X12Event
         X12Event.EligibilityAsked,
         X12Event.EligibilityAnswer,
         X12Event.AuthorizationAsked,
-        X12Event.AuthorizationAnswer {
+        X12Event.AuthorizationAnswer,
+        X12Event.StatusAsked,
+        X12Event.StatusAnswer {
 
   record InterchangeStart(Envelope envelope) implements X12Event {}
 
@@ -224,6 +226,11 @@ public sealed interface X12Event
   }
 
   record Decision(String action, String number, String reason) {}
+
+  record StatusAsked(StatusQuestion question) implements X12Event {}
+
+  record StatusAnswer(AckClaim answer, String patientControlNumber, long paidCents)
+      implements X12Event {}
 
   record ServiceAnswer(
       String code, Integer units, LocalDate from, LocalDate to, Decision decision) {}

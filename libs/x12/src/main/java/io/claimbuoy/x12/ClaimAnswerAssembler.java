@@ -7,7 +7,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 final class ClaimAnswerAssembler implements Assembler {
-  private final X12Handler handler;
+  interface Told {
+    void on(AckClaim answer, String patientControlNumber, long paidCents);
+  }
+
+  private final Told told;
   private final List<ClaimStatus> statuses = new ArrayList<>();
   private final List<Segment> pendingLine = new ArrayList<>();
   private String payerId = "";
@@ -16,12 +20,14 @@ final class ClaimAnswerAssembler implements Assembler {
   private boolean answered;
   private LocalDate date;
   private long charge;
+  private long paid;
+  private String patientControlNumber = "";
   private String payerClaimNumber = "";
   private boolean inLine;
   private String lineId = "";
 
-  ClaimAnswerAssembler(X12Handler handler) {
-    this.handler = handler;
+  ClaimAnswerAssembler(Told told) {
+    this.told = told;
   }
 
   @Override
@@ -46,6 +52,8 @@ final class ClaimAnswerAssembler implements Assembler {
           lineId = segment.text(2);
         } else if (!inLine && segment.is(1, "1K")) {
           payerClaimNumber = segment.text(2);
+        } else if (!inLine && segment.is(1, "EJ")) {
+          patientControlNumber = segment.text(2);
         }
       }
       case "SVC" -> {
@@ -70,6 +78,7 @@ final class ClaimAnswerAssembler implements Assembler {
       answered = true;
       date = segment.date(2);
       charge = segment.cents(4);
+      paid = segment.cents(5);
     }
     add(segment, "");
   }
@@ -97,12 +106,16 @@ final class ClaimAnswerAssembler implements Assembler {
       return;
     }
     flushLine();
-    handler.on(
-        new AckClaim(payerId, level, trace.text(2), date, payerClaimNumber, charge, statuses));
+    told.on(
+        new AckClaim(payerId, level, trace.text(2), date, payerClaimNumber, charge, statuses),
+        patientControlNumber,
+        paid);
     trace = null;
     answered = false;
     date = null;
     charge = 0;
+    paid = 0;
+    patientControlNumber = "";
     payerClaimNumber = "";
     statuses.clear();
   }

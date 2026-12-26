@@ -29,7 +29,7 @@ class SchemaSourceTest {
   private static final String NONE = "none printed";
 
   @ParameterizedTest
-  @ValueSource(strings = {"837P", "835", "999", "277CA", "270", "271", "278"})
+  @ValueSource(strings = {"837P", "835", "999", "277CA", "270", "271", "276", "277", "278"})
   void eachPositionHasAPublicPage(String pack) throws Exception {
     assertThat(positions(pack)).isEqualTo(rows(pack));
   }

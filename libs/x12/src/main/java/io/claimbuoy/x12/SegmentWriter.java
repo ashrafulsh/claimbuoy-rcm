@@ -112,6 +112,12 @@ final class SegmentWriter {
 
   void person(String field, String role, Claim.Person person, String qualifier, String identifier)
       throws IOException {
+    name(field, role, person, qualifier, identifier);
+    birth(field, person);
+  }
+
+  void name(String field, String role, Claim.Person person, String qualifier, String identifier)
+      throws IOException {
     segment(
         "NM1",
         role,
@@ -123,6 +129,9 @@ final class SegmentWriter {
         "",
         qualifier,
         identifier);
+  }
+
+  void birth(String field, Claim.Person person) throws IOException {
     if (person.birthDate() != null) {
       segment(
           "DMG",
