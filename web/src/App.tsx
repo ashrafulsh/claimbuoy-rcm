@@ -98,6 +98,22 @@ export const routes: RouteObject[] = [
             ],
           },
           {
+            element: <OnlyWith permission="scrub.finding.read" />,
+            children: [{ path: '/scrub', lazy: async () => ({ Component: (await import('./charges/ScrubPage')).ScrubPage }) }],
+          },
+          {
+            element: <OnlyWith permission="scrub.rule.read" />,
+            children: [
+              { path: '/setup/rules', lazy: async () => ({ Component: (await import('./setup/RuleSetsPage')).RuleSetsPage }) },
+              { path: '/setup/rules/:id', lazy: async () => ({ Component: (await import('./setup/RuleSetPage')).RuleSetPage }) },
+              { path: '/setup/rules/:id/:code', lazy: async () => ({ Component: (await import('./setup/ClaimRulePage')).ClaimRulePage }) },
+            ],
+          },
+          {
+            element: <OnlyWith permission="scrub.rule.write" />,
+            children: [{ path: '/setup/rules/:id/new', lazy: async () => ({ Component: (await import('./setup/ClaimRulePage')).ClaimRulePage }) }],
+          },
+          {
             element: <OnlyWith permission="platform.queue.read" />,
             children: [
               { path: '/system-check', lazy: async () => ({ Component: (await import('./system-check/SystemCheckPage')).SystemCheckPage }) },

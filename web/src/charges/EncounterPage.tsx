@@ -1,10 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useRef, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router'
+import { useEffect, useRef, type ReactNode } from 'react'
+import { Link, useLocation, useParams } from 'react-router'
 import {
   approveEncounterVoid,
   finalizeEncounter,
   getGetEncounterQueryKey,
+  getGetEncounterScrubQueryKey,
   saveEncounter,
   useGetEncounter,
   voidEncounter,
@@ -15,6 +16,7 @@ import { asRead, isMissing } from '../admin/fields'
 import { EntryNotFound } from '../session/access'
 import { useSession } from '../session/session'
 import { ActionButton, Amount, ButtonLink, ConfirmAction, DataTable, FormPage, PageHeader, StateView, StatusTag, When, type Column } from '../ui'
+import { ClaimCheck } from './ClaimCheck'
 import { VisitFacts, VisitLines, VisitNotes } from './VisitForm'
 import { contentOf, shownState, valuesOf, VISIT_STATES, type VisitValues } from './words'
 
@@ -35,6 +37,10 @@ function linesOf(diagnoses: string[]): Column<Placed>[] {
 
 function Editor({ visit, changed, newer }: { visit: Encounter; changed: () => Promise<unknown>; newer: () => Promise<Encounter> }) {
   const own = useRef(visit.version)
+  const { hash, key } = useLocation()
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.focus()
+  }, [hash, key])
 
   async function save(values: VisitValues, version: number) {
     const saved = await saveEncounter(visit.id, contentOf(values), asRead(Math.max(version, own.current)))
@@ -120,7 +126,7 @@ function Void({ visit, changed }: { visit: Encounter; changed: () => Promise<unk
   )
 }
 
-function Final({ visit, changed }: { visit: Encounter; changed: () => Promise<unknown> }) {
+function Final({ visit, changed, check }: { visit: Encounter; changed: () => Promise<unknown>; check: ReactNode }) {
   const { may } = useSession()
   const { state, lines, diagnoses, selfPay, voiding } = visit
   const facts: [string, ReactNode][] = [
@@ -151,6 +157,7 @@ function Final({ visit, changed }: { visit: Encounter; changed: () => Promise<un
         rowId={({ id }) => id}
         empty={{ title: 'No line yet' }}
       />
+      {check}
       {state === 'FINALIZED' ? (
         <>
           {may('encounter.write') ? (
@@ -176,7 +183,8 @@ export function EncounterPage() {
   if (!visit) {
     return isMissing(error) ? <EntryNotFound what="visit" list="the visits" /> : <StateView kind="error" title="This visit could not be loaded" failure={error} onRetry={refetch} />
   }
-  const changed = () => client.invalidateQueries({ queryKey: getGetEncounterQueryKey(id) })
+  const changed = () => Promise.all([getGetEncounterQueryKey(id), getGetEncounterScrubQueryKey(id)].map((queryKey) => client.invalidateQueries({ queryKey })))
+  const check = may('scrub.finding.read') ? <ClaimCheck visit={visit} /> : null
   return (
     <>
       <PageHeader title={`Visit of ${visit.firstName} ${visit.lastName}`} action={visit.parentId ? <ButtonLink to={`/encounters/${visit.parentId}`}>First visit</ButtonLink> : undefined}>
@@ -188,18 +196,21 @@ export function EncounterPage() {
         </p>
       </PageHeader>
       {visit.state === 'OPEN' && may('encounter.write') ? (
-        <Editor
-          key={visit.id}
-          visit={visit}
-          changed={changed}
-          newer={async () => {
-            const { data } = await refetch({ throwOnError: true })
-            if (!data) throw new Error('This visit could not be read.')
-            return data
-          }}
-        />
+        <>
+          <Editor
+            key={visit.id}
+            visit={visit}
+            changed={changed}
+            newer={async () => {
+              const { data } = await refetch({ throwOnError: true })
+              if (!data) throw new Error('This visit could not be read.')
+              return data
+            }}
+          />
+          {check}
+        </>
       ) : (
-        <Final visit={visit} changed={changed} />
+        <Final visit={visit} changed={changed} check={check} />
       )}
     </>
   )

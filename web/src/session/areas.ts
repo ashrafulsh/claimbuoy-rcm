@@ -9,7 +9,10 @@ export const AREAS = [
   },
   {
     label: 'Charges',
-    pages: [{ to: '/encounters', label: 'Visits', permission: 'encounter.read' }],
+    pages: [
+      { to: '/encounters', label: 'Visits', permission: 'encounter.read' },
+      { to: '/scrub', label: 'Claim check', permission: 'scrub.finding.read' },
+    ],
   },
   {
     label: 'Partner exchange',
@@ -22,6 +25,7 @@ export const AREAS = [
       { to: '/setup/payers', label: 'Payers', permission: 'reference.read' },
       { to: '/setup/contracts', label: 'Contracts', permission: 'contract.read' },
       { to: '/setup/fee-schedules', label: 'Fee schedules', permission: 'feeschedule.read' },
+      { to: '/setup/rules', label: 'Claim rules', permission: 'scrub.rule.read' },
       { to: '/setup/codes', label: 'Code lists', permission: 'reference.read' },
       { to: '/setup/adjustment-roles', label: 'Adjustment reasons', permission: 'reference.read' },
       { to: '/setup/partners', label: 'Partners', permission: 'edi.partner.read' },
