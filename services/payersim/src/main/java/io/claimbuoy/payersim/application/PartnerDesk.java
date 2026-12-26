@@ -10,6 +10,7 @@ import io.claimbuoy.payersim.domain.AuthorizationQuestion;
 import io.claimbuoy.payersim.domain.EligibilityQuestion;
 import io.claimbuoy.payersim.domain.EligibilityReply;
 import io.claimbuoy.payersim.domain.Scenario;
+import io.claimbuoy.payersim.domain.SentClaim;
 import io.claimbuoy.payersim.domain.SentEnvelope;
 import java.time.Clock;
 import java.time.Duration;
@@ -27,6 +28,7 @@ public class PartnerDesk {
   private static final String ANSWERS = "FA";
 
   private final Mailbox mailbox;
+  private final ClaimStore claims;
   private final TransactionTemplate transaction;
   private final Clock clock;
   private final Duration answerAfter;
@@ -35,12 +37,14 @@ public class PartnerDesk {
 
   public PartnerDesk(
       Mailbox mailbox,
+      ClaimStore claims,
       TransactionTemplate transaction,
       Clock clock,
       Duration answerAfter,
       Silence silence,
       AuthorizationDesk authorizations) {
     this.mailbox = mailbox;
+    this.claims = claims;
     this.transaction = transaction;
     this.clock = clock;
     this.answerAfter = answerAfter;
@@ -58,7 +62,9 @@ public class PartnerDesk {
           Optional<Taken> fresh =
               mailbox.take(partner, name, sent.sender(), sent.controlNumber(), body);
           if (fresh.isPresent()) {
-            answer(partner, sent);
+            if (!answer(partner, sent)) {
+              claims.keep(partner, fresh.get().id(), SentClaim.read(body));
+            }
             return new Receipt(fresh.get(), false);
           }
           Taken first = mailbox.taken(partner, sent.sender(), sent.controlNumber()).orElseThrow();
@@ -99,10 +105,10 @@ public class PartnerDesk {
     return EligibilityReply.to(question, number, now, now.toLocalDate()).getBytes(US_ASCII);
   }
 
-  private void answer(String partner, SentEnvelope sent) {
+  private boolean answer(String partner, SentEnvelope sent) {
     boolean refused = mailbox.rejectsEnvelopes(partner);
     if (!refused && sent.groups().stream().allMatch(group -> group.type().equals(ANSWERS))) {
-      return;
+      return false;
     }
     int number = mailbox.nextControlNumber();
     LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
@@ -115,6 +121,7 @@ public class PartnerDesk {
             clock.instant().plus(answerAfter),
             (refused ? "ta1-%09d.txt" : "999-%09d.txt").formatted(number),
             text.getBytes(US_ASCII)));
+    return refused;
   }
 
   public Optional<Taken> byNumber(String partner, int controlNumber) {

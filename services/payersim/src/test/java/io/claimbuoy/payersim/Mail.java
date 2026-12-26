@@ -29,6 +29,18 @@ record Mail(int port, String partner) {
         .getBytes(US_ASCII);
   }
 
+  static byte[] oneClaim(int controlNumber) {
+    return new String(claims(controlNumber, "0001"), US_ASCII)
+        .replace(
+            "SE*2*0001~",
+            """
+            HL*1**22*0~
+            NM1*IL*1*TESTERSON*WOBBLE****MI*ZZM0000001~
+            CLM*0123456789ABCDEFG*150***11:B:1*Y*A*Y*Y~
+            SE*5*0001~""")
+        .getBytes(US_ASCII);
+  }
+
   HttpResponse<String> put(String name, byte[] body) {
     return send("PUT", "/in/" + name, body, Instant.now(), "");
   }

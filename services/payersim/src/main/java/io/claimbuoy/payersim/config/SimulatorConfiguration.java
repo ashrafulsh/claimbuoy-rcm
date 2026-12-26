@@ -2,6 +2,7 @@ package io.claimbuoy.payersim.config;
 
 import io.claimbuoy.payersim.application.AuthorizationDesk;
 import io.claimbuoy.payersim.application.AuthorizationStore;
+import io.claimbuoy.payersim.application.ClaimStore;
 import io.claimbuoy.payersim.application.Mailbox;
 import io.claimbuoy.payersim.application.PartnerDesk;
 import io.claimbuoy.payersim.application.Silence;
@@ -54,6 +55,7 @@ class SimulatorConfiguration {
   @Bean
   PartnerDesk partnerDesk(
       Mailbox mailbox,
+      ClaimStore claims,
       PlatformTransactionManager transactions,
       Clock clock,
       @Value("${claimbuoy.answer-after}") Duration answerAfter,
@@ -61,6 +63,7 @@ class SimulatorConfiguration {
       AuthorizationDesk authorizations) {
     return new PartnerDesk(
         mailbox,
+        claims,
         new TransactionTemplate(transactions),
         clock,
         answerAfter,
@@ -72,9 +75,10 @@ class SimulatorConfiguration {
   Stage stage(
       Mailbox mailbox,
       AuthorizationStore authorizations,
+      ClaimStore claims,
       PlatformTransactionManager transactions,
       Clock clock) {
-    return new Stage(mailbox, authorizations, new TransactionTemplate(transactions), clock);
+    return new Stage(mailbox, authorizations, claims, new TransactionTemplate(transactions), clock);
   }
 
   @Bean

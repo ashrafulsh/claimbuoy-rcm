@@ -30,16 +30,19 @@ public class Stage {
 
   private final Mailbox mailbox;
   private final AuthorizationStore authorizations;
+  private final ClaimStore claims;
   private final TransactionTemplate transaction;
   private final Clock clock;
 
   public Stage(
       Mailbox mailbox,
       AuthorizationStore authorizations,
+      ClaimStore claims,
       TransactionTemplate transaction,
       Clock clock) {
     this.mailbox = mailbox;
     this.authorizations = authorizations;
+    this.claims = claims;
     this.transaction = transaction;
     this.clock = clock;
   }
@@ -97,6 +100,10 @@ public class Stage {
 
   public List<AuthorizationStore.Known> authorizations(String partner) {
     return authorizations.last(partner, clock.instant());
+  }
+
+  public List<ClaimStore.Known> claims(String partner) {
+    return claims.last(partner);
   }
 
   public void deliverDue() {

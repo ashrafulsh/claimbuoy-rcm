@@ -60,6 +60,37 @@ class StageIT {
   }
 
   @Test
+  void showsTheClaimsOfAFileOnce() {
+    mail.put("a.837", Mail.oneClaim(7));
+    mail.put("a.837", Mail.oneClaim(7));
+
+    String shown = mail.admin("open", "{}").body();
+
+    assertThat(JsonPath.<List<Integer>>read(shown, "$.files[*].claims")).containsExactly(1);
+    assertThat(JsonPath.<List<Map<String, Object>>>read(shown, "$.claims"))
+        .singleElement()
+        .satisfies(
+            claim ->
+                assertThat(claim)
+                    .containsEntry("memberId", "ZZM0000001")
+                    .containsEntry("pcn", "0123456789ABCDEFG")
+                    .containsEntry("frequency", "1")
+                    .containsEntry("chargeCents", 15000)
+                    .containsEntry("answered", false)
+                    .hasEntrySatisfying(
+                        "payerRef", number -> assertThat((String) number).matches("ZZC[0-9]{10}")));
+  }
+
+  @Test
+  void aRefusedEnvelopeLeavesNoClaim() {
+    mail.admin("envelopes", "{\"rejects\": true}");
+
+    mail.put("a.837", Mail.oneClaim(7));
+
+    assertThat(JsonPath.<List<Object>>read(mail.admin("open", "{}").body(), "$.claims")).isEmpty();
+  }
+
+  @Test
   void anAnswerIsNotAnswered() {
     mail.admin("samples", "{\"sample\": \"SYNTAX_ANSWER\"}");
     String answer = mail.get("/out/" + offered().getFirst().get("id")).body();

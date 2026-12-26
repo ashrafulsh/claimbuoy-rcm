@@ -64,10 +64,26 @@ async function show() {
         file.direction === 'IN' ? 'from ClaimBuoy' : 'to ClaimBuoy',
         file.name,
         file.size,
+        file.claims,
         new Date(file.at).toLocaleTimeString(),
         file.direction === 'IN' || file.confirmed ? 'yes' : 'not yet',
       ]),
     ),
+  )
+  at('claims').replaceChildren(
+    ...mailbox.claims.map((claim) => {
+      const line = row([
+        claim.payerRef,
+        claim.memberId,
+        claim.pcn,
+        claim.frequency,
+        `$${(claim.chargeCents / 100).toFixed(2)}`,
+        claim.answered ? 'yes' : 'not yet',
+        new Date(claim.at).toLocaleTimeString(),
+      ])
+      line.cells[4].className = 'number'
+      return line
+    }),
   )
   at('authorizations').replaceChildren(
     ...mailbox.authorizations.map((one) =>
