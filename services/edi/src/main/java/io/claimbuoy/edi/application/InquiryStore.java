@@ -10,7 +10,8 @@ public interface InquiryStore {
 
   enum Kind {
     ELIGIBILITY,
-    AUTHORIZATION
+    AUTHORIZATION,
+    STATUS
   }
 
   enum State {

@@ -11,6 +11,7 @@ import io.claimbuoy.edi.application.FileMetrics;
 import io.claimbuoy.edi.application.FileStore;
 import io.claimbuoy.edi.application.Files;
 import io.claimbuoy.edi.application.Inquiries;
+import io.claimbuoy.edi.application.InquiryDesk;
 import io.claimbuoy.edi.application.InquiryEvents;
 import io.claimbuoy.edi.application.InquiryStore;
 import io.claimbuoy.edi.application.Intake;
@@ -24,6 +25,9 @@ import io.claimbuoy.edi.application.Polls;
 import io.claimbuoy.edi.application.Processing;
 import io.claimbuoy.edi.application.Questions;
 import io.claimbuoy.edi.application.Sending;
+import io.claimbuoy.edi.application.StatusEvents;
+import io.claimbuoy.edi.application.StatusInquiries;
+import io.claimbuoy.edi.application.StatusQuestions;
 import io.claimbuoy.edi.application.SubmissionContents;
 import io.claimbuoy.platform.audit.Audit;
 import io.claimbuoy.platform.crypto.SealedColumn;
@@ -177,16 +181,25 @@ class EdiConfiguration {
   }
 
   @Bean
-  Inquiries inquiries(
+  InquiryDesk inquiryDesk(
       InquiryStore store,
       PartnerStore partners,
       FileStore files,
       Exchange exchange,
-      Questions questions,
-      InquiryEvents events,
       TransactionTemplate transaction,
       Clock clock) {
-    return new Inquiries(store, partners, files, exchange, questions, events, transaction, clock);
+    return new InquiryDesk(store, partners, files, exchange, transaction, clock);
+  }
+
+  @Bean
+  Inquiries inquiries(InquiryDesk desk, Questions questions, InquiryEvents events) {
+    return new Inquiries(desk, questions, events);
+  }
+
+  @Bean
+  StatusInquiries statusInquiries(
+      InquiryDesk desk, StatusQuestions questions, StatusEvents events) {
+    return new StatusInquiries(desk, questions, events);
   }
 
   @Bean

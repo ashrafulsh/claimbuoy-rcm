@@ -6,19 +6,14 @@ import io.claimbuoy.edi.domain.Findings.Words;
 import io.claimbuoy.edi.domain.Partner;
 import io.claimbuoy.edi.domain.RawFile;
 import io.claimbuoy.edi.domain.Reading;
-import io.claimbuoy.x12.X12Event;
 import io.claimbuoy.x12.X12Event.Benefit;
 import io.claimbuoy.x12.X12Event.EligibilityAnswer;
 import io.claimbuoy.x12.X12Event.Period;
-import io.claimbuoy.x12.X12Event.TransactionEnd;
-import io.claimbuoy.x12.X12Event.TransactionStart;
-import io.claimbuoy.x12.X12Reader;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -55,33 +50,14 @@ record EligibilityReading(Reading reading, Optional<RawFile.Reason> trouble, Fin
       Reading reading = FileReading.of(new ByteArrayInputStream(content));
       Optional<RawFile.Reason> trouble = reading.trouble(partner, Set.of());
       List<EligibilityAnswer> answers =
-          trouble.isPresent() ? List.of() : about(trace, accepted(content));
+          trouble.isPresent()
+              ? List.of()
+              : about(trace, AcceptedSets.of(content, EligibilityAnswer.class));
       return new EligibilityReading(
           reading, trouble, findings(answers, memberId, serviceType, day));
     } catch (IOException impossible) {
       throw new UncheckedIOException(impossible);
     }
-  }
-
-  private static List<EligibilityAnswer> accepted(byte[] content) throws IOException {
-    List<EligibilityAnswer> accepted = new ArrayList<>();
-    List<EligibilityAnswer> ofTheSet = new ArrayList<>();
-    new X12Reader()
-        .read(
-            new ByteArrayInputStream(content),
-            (X12Event event) -> {
-              switch (event) {
-                case TransactionStart _ -> ofTheSet.clear();
-                case EligibilityAnswer answer -> ofTheSet.add(answer);
-                case TransactionEnd end -> {
-                  if (end.accepted()) {
-                    accepted.addAll(ofTheSet);
-                  }
-                }
-                default -> {}
-              }
-            });
-    return accepted;
   }
 
   private static List<EligibilityAnswer> about(String trace, List<EligibilityAnswer> all) {

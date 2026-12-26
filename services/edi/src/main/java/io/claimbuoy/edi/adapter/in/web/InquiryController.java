@@ -7,11 +7,15 @@ import io.claimbuoy.edi.adapter.in.web.generated.EligibilityFindings;
 import io.claimbuoy.edi.adapter.in.web.generated.EligibilityWish;
 import io.claimbuoy.edi.adapter.in.web.generated.EligibilityWords;
 import io.claimbuoy.edi.adapter.in.web.generated.InquiriesApi;
+import io.claimbuoy.edi.adapter.in.web.generated.StatusFindings;
+import io.claimbuoy.edi.adapter.in.web.generated.StatusOfClaim;
+import io.claimbuoy.edi.adapter.in.web.generated.StatusWish;
 import io.claimbuoy.edi.application.Authorizations;
 import io.claimbuoy.edi.application.Exchange.PartnerAway;
 import io.claimbuoy.edi.application.Exchange.PartnerRefused;
 import io.claimbuoy.edi.application.Inquiries;
 import io.claimbuoy.edi.application.Questions.Wish;
+import io.claimbuoy.edi.application.StatusInquiries;
 import io.claimbuoy.edi.domain.Findings;
 import io.claimbuoy.platform.web.Faults;
 import io.claimbuoy.platform.web.Problems;
@@ -32,10 +36,12 @@ class InquiryController implements InquiriesApi {
 
   private final Inquiries inquiries;
   private final Authorizations authorizations;
+  private final StatusInquiries claims;
 
-  InquiryController(Inquiries inquiries, Authorizations authorizations) {
+  InquiryController(Inquiries inquiries, Authorizations authorizations, StatusInquiries claims) {
     this.inquiries = inquiries;
     this.authorizations = authorizations;
+    this.claims = claims;
   }
 
   @Override
@@ -43,9 +49,43 @@ class InquiryController implements InquiriesApi {
     try {
       return ResponseEntity.ok(shown(inquiries.ask(wanted(wish))));
     } catch (PartnerAway | PartnerRefused silent) {
-      throw Problems.refusal(
-          HttpStatus.SERVICE_UNAVAILABLE, "payer-silent", "The payer did not answer in time.");
+      throw silent();
     }
+  }
+
+  @Override
+  public ResponseEntity<StatusFindings> askClaimStatus(UUID tenant, StatusWish wish) {
+    new Faults()
+        .unless(wish.getInquiryId() != null, "#/inquiryId", "Name the inquiry.")
+        .unless(wish.getClaimId() != null, "#/claimId", "Name the claim.")
+        .matches(wish.getTrace(), TRACE, "#/trace", "Send 20 capital letters or digits.")
+        .raise();
+    try {
+      return ResponseEntity.ok(
+          shown(claims.ask(wish.getInquiryId(), wish.getClaimId(), wish.getTrace())));
+    } catch (PartnerAway | PartnerRefused silent) {
+      throw silent();
+    }
+  }
+
+  private static RuntimeException silent() {
+    return Problems.refusal(
+        HttpStatus.SERVICE_UNAVAILABLE, "payer-silent", "The payer did not answer in time.");
+  }
+
+  private static StatusFindings shown(io.claimbuoy.edi.domain.StatusFindings found) {
+    return new StatusFindings(
+            StatusFindings.StateEnum.valueOf(found.state().name()),
+            found.statuses().stream()
+                .map(one -> new StatusOfClaim(one.category(), one.status(), one.entity()))
+                .toList())
+        .trouble(
+            found.trouble() == null
+                ? null
+                : StatusFindings.TroubleEnum.valueOf(found.trouble().name()))
+        .payerClaimNumber(found.payerClaimNumber())
+        .date(found.date())
+        .paidCents(found.paidCents());
   }
 
   @Override

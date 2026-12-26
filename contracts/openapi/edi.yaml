@@ -354,6 +354,33 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/EligibilityFindings" }
         default: { $ref: "#/components/responses/Refused" }
+  /internal/v1/status-inquiries:
+    post:
+      tags: [Inquiries]
+      operationId: askClaimStatus
+      summary: Ask the payer now what became of a claim
+      description: >-
+        Waits up to 20 seconds and reads the question from billing. The same inquiry asks once and gets the same answer
+        again. The result also leaves as the event ClaimStatusReported. The answer 503 means that the payer did not
+        answer and the caller should queue the inquiry.
+      x-callers: [billing]
+      x-repeatable: true
+      security:
+        - serviceSignIn: []
+      parameters:
+        - { $ref: "#/components/parameters/Tenant" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StatusWish" }
+      responses:
+        "200":
+          description: What the payer said, or why it cannot be asked
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StatusFindings" }
+        default: { $ref: "#/components/responses/Refused" }
   /internal/v1/eligibility/{id}/words:
     get:
       tags: [Inquiries]
@@ -666,6 +693,32 @@ components:
         lastName: { type: string }
         birthDate: { type: string, format: date }
         sex: { type: string, enum: [F, M, U] }
+    StatusWish:
+      type: object
+      required: [inquiryId, claimId, trace]
+      properties:
+        inquiryId: { type: string, format: uuid }
+        claimId: { type: string, format: uuid }
+        trace: { type: string, pattern: "^[A-Z0-9]{20}$" }
+    StatusFindings:
+      type: object
+      required: [state, statuses]
+      properties:
+        state: { type: string, enum: [ANSWERED, UNCLEAR, FAILED] }
+        trouble: { type: string, enum: [NO_ANSWER, NO_PARTNER, NOT_WRITABLE] }
+        payerClaimNumber: { type: string }
+        date: { type: string, format: date }
+        paidCents: { type: integer, format: int64 }
+        statuses:
+          type: array
+          items: { $ref: "#/components/schemas/StatusOfClaim" }
+    StatusOfClaim:
+      type: object
+      required: [category, status, entity]
+      properties:
+        category: { type: string }
+        status: { type: string }
+        entity: { type: string }
     EligibilityFindings:
       type: object
       required: [state, otherMember, texts, refusals, benefits]

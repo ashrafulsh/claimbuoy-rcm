@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CheckClaimStatus",
+  "description": "Ask the payer again, or for the first time, what became of a claim. The job names the inquiry only. edi reads the question from billing.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["inquiryId", "claimId", "trace"],
+  "properties": {
+    "inquiryId": { "type": "string", "format": "uuid" },
+    "claimId": { "type": "string", "format": "uuid" },
+    "trace": { "type": "string", "pattern": "^[A-Z0-9]{20}$" }
+  }
+}

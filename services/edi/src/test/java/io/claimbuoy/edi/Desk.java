@@ -201,6 +201,26 @@ class Desk {
     return authorizationAnswer(number, levels + decided + "~\n");
   }
 
+  static byte[] status(int number, String asked, String reported) {
+    String levels =
+        asked
+            .substring(asked.indexOf("HL*1*"), asked.indexOf("REF*"))
+            .replaceAll("DMG[^~]*~\\s*", "")
+            .replace("TRN*1", "TRN*2");
+    String claim =
+        reported.contains("REF*EJ")
+            ? ""
+            : asked.substring(asked.indexOf("REF*EJ"), asked.indexOf("AMT*")) + "\n";
+    String set =
+        "ST*277*0001*005010X212~\nBHT*0010*08*ZZ*20261225*1015*DG~\n"
+            + levels
+            + reported
+            + "~\n"
+            + claim;
+    return envelope(
+        number, false, "HN", "005010X212", set + "SE*%d*0001~\n".formatted(set.split("~").length));
+  }
+
   static byte[] authorizationAnswer(int number, String levels) {
     String set = "ST*278*0001*005010X217~\nBHT*0007*11*ZZ*20261225*1015*18~\n" + levels;
     return envelope(
