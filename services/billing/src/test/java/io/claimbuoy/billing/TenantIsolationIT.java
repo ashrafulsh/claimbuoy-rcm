@@ -155,6 +155,34 @@ class TenantIsolationIT extends TenantIsolation {
             insert into charge_line
               (tenant_id, practice_id, encounter_id, line_no, code, units, charge_cents)
             select tenant_id, practice_id, id, 1, 'ZZ101', 1, 10000 from encounter
+            """,
+            "insert into scrub_rule_set (tenant_id, number) select tenant_id, 1 from encounter",
+            """
+            insert into scrub_rule
+              (tenant_id, rule_set_id, code, name, severity, scope, condition, message, fix_text,
+               target)
+            select tenant_id, id, 'TRY-001', 'Try', 'ERROR', '{}', '{}', 'Seen', 'Do it', 'LINE'
+              from scrub_rule_set
+            """,
+            """
+            insert into scrub_test_run (tenant_id, rule_set_id, set_version)
+            select tenant_id, id, 0 from scrub_rule_set
+            """,
+            """
+            insert into scrub_run
+              (tenant_id, practice_id, encounter_id, service_date, rule_set_id, set_number,
+               subject_hash, content_hash, errors, warnings, micros)
+            select known.tenant_id, practice_id, known.id, service_date, sets.id, 1, repeat('a', 64),
+                   repeat('b', 64), 1, 0, 0
+              from encounter known, scrub_rule_set sets
+            """,
+            """
+            insert into scrub_finding
+              (tenant_id, practice_id, scrub_run_id, rule_id, code, severity, inputs, message,
+               content_hash)
+            select run.tenant_id, practice_id, run.id, rule.id, rule.code, 'ERROR', '{}', 'Seen',
+                   content_hash
+              from scrub_run run, scrub_rule rule
             """)) {
       owner.inside(() -> database.sql(sql).update());
     }

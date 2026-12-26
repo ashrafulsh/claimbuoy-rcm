@@ -5,14 +5,16 @@ const MOST = 99_999_999.99
 
 interface MoneyInputProps {
   id?: string
+  label?: string
   value?: number
   onChange?: (cents: number | undefined) => void
 }
 
-export function MoneyInput({ id, value, onChange }: MoneyInputProps) {
+export function MoneyInput({ id, label, value, onChange }: MoneyInputProps) {
   return (
     <InputNumber<number>
       id={id}
+      aria-label={label}
       min={0}
       max={MOST}
       precision={2}

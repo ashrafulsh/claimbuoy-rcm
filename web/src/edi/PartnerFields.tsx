@@ -2,7 +2,7 @@ import { keepPreviousData } from '@tanstack/react-query'
 import { useListPayers, type PayerPage } from '../../target/generated/billing'
 import { filled, matches } from '../admin/fields'
 import { useSession } from '../session/session'
-import { FormField, Input, InputNumber, Select } from '../ui'
+import { FormField, Input, InputNumber, MultiSelect } from '../ui'
 
 const EXCHANGE_ID = /^[A-Z0-9]{2,15}$/
 const EXCHANGE_FAULT = 'Write 2 to 15 capital letters or digits.'
@@ -26,9 +26,8 @@ interface PayersChoiceProps {
 function PayersChoice({ id, value = [], onChange }: PayersChoiceProps) {
   const { data } = useListPayers<PayerPage, Error>({ limit: MOST_PAYERS }, { query: { placeholderData: keepPreviousData } })
   return (
-    <Select
+    <MultiSelect
       id={id}
-      mode="multiple"
       optionFilterProp="label"
       placeholder="Pick payers"
       value={value}

@@ -101,3 +101,8 @@ queues:
     reader: billing
     jobs: [RenderLetter]
     retry: {times: 5, first: 30s, longest: 10m}
+  - name: cb.billing.test-rules
+    writer: billing
+    reader: billing
+    jobs: [TestRules]
+    retry: {times: 3, first: 10s, longest: 60s}

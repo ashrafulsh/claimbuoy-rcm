@@ -46,6 +46,12 @@ import io.claimbuoy.billing.application.PriorAuths;
 import io.claimbuoy.billing.application.ProviderStore;
 import io.claimbuoy.billing.application.Providers;
 import io.claimbuoy.billing.application.ReferenceEvents;
+import io.claimbuoy.billing.application.RuleSetStore;
+import io.claimbuoy.billing.application.RuleSets;
+import io.claimbuoy.billing.application.RuleTester;
+import io.claimbuoy.billing.application.RulesCache;
+import io.claimbuoy.billing.application.ScrubStore;
+import io.claimbuoy.billing.application.Scrubs;
 import io.claimbuoy.billing.application.SignIns;
 import io.claimbuoy.billing.application.SystemCheckStore;
 import io.claimbuoy.billing.application.SystemChecks;
@@ -55,6 +61,7 @@ import io.claimbuoy.billing.application.TenantStore;
 import io.claimbuoy.billing.application.Tenants;
 import io.claimbuoy.billing.application.TransitKeyReads;
 import io.claimbuoy.billing.application.Workplaces;
+import io.claimbuoy.billing.domain.scrub.ScrubRule;
 import io.claimbuoy.platform.audit.Audit;
 import io.claimbuoy.platform.crypto.SealedColumn;
 import io.claimbuoy.platform.crypto.TransitDesk;
@@ -63,14 +70,20 @@ import io.claimbuoy.platform.tenancy.TenantWalk;
 import io.claimbuoy.platform.web.GrantsSource;
 import io.claimbuoy.platform.web.Permissions;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.io.IOException;
+import java.io.InputStream;
 import java.time.Clock;
+import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.task.VirtualThreadTaskExecutor;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 
 @Configuration(proxyBeanMethods = false)
 @EnableScheduling
@@ -244,11 +257,42 @@ class BillingConfiguration {
       FeeScheduleStore schedules,
       Codes codes,
       EncounterEvents events,
+      Scrubs scrubs,
       MeterRegistry metrics,
       Audit audit,
       Clock clock) {
     return new Encounters(
-        store, patients, practices, providers, schedules, codes, events, metrics, audit, clock);
+        store, patients, practices, providers, schedules, codes, events, scrubs, metrics, audit,
+        clock);
+  }
+
+  @Bean
+  Scrubs scrubs(ScrubStore store, RuleSets rules, MeterRegistry metrics, Audit audit, Clock clock) {
+    return new Scrubs(store, rules, metrics, audit, clock);
+  }
+
+  @Bean
+  RuleSets ruleSets(
+      RuleSetStore store,
+      ScrubStore visits,
+      RulesCache cache,
+      RuleTester tester,
+      Audit audit,
+      Clock clock,
+      JsonMapper json,
+      PlatformTransactionManager transactions)
+      throws IOException {
+    try (InputStream file = new ClassPathResource("scrub/base-rules.json").getInputStream()) {
+      return new RuleSets(
+          store,
+          visits,
+          cache,
+          tester,
+          json.readValue(file, new TypeReference<List<ScrubRule.Wanted>>() {}),
+          audit,
+          clock,
+          new TransactionTemplate(transactions));
+    }
   }
 
   @Bean

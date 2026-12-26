@@ -65,16 +65,12 @@ final class AuthOffice {
         new Api(port, office.with("TENANT_ADMIN").token())
             .post(ROOT + "providers", ProvidersIT.provider(practice, "9000000015"))
             .id();
+    Map<String, Object> details = PatientIT.details("Wobble", "Testerson", "1980-02-29");
+    details.put("address", PatientIT.address());
     this.patient =
         desk.post(
                 ROOT + "patients",
-                Map.of(
-                    "practiceId",
-                    practice,
-                    "details",
-                    PatientIT.details("Wobble", "Testerson", "1980-02-29"),
-                    "coverages",
-                    List.of()))
+                Map.of("practiceId", practice, "details", details, "coverages", List.of()))
             .id();
     this.coverage =
         desk.post(

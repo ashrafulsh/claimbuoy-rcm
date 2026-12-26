@@ -62,6 +62,7 @@ public class Encounters {
   private final FeeScheduleStore schedules;
   private final Codes codes;
   private final EncounterEvents events;
+  private final Scrubs scrubs;
   private final MeterRegistry metrics;
   private final Audit audit;
   private final Clock clock;
@@ -74,6 +75,7 @@ public class Encounters {
       FeeScheduleStore schedules,
       Codes codes,
       EncounterEvents events,
+      Scrubs scrubs,
       MeterRegistry metrics,
       Audit audit,
       Clock clock) {
@@ -84,6 +86,7 @@ public class Encounters {
     this.schedules = schedules;
     this.codes = codes;
     this.events = events;
+    this.scrubs = scrubs;
     this.metrics = metrics;
     this.audit = audit;
     this.clock = clock;
@@ -133,6 +136,7 @@ public class Encounters {
     if (!store.save(id, known.version(), content(known.practiceId(), provider, charges))) {
       throw EntityTags.stale();
     }
+    scrubs.recheck(id);
     Encounter saved = found(id);
     note(saved)
         .changed(
@@ -200,6 +204,7 @@ public class Encounters {
       throw EntityTags.stale();
     }
     store.take(taking.units());
+    scrubs.check(id);
     Encounter done = found(id);
     Patient patient = patients.find(done.patientId()).orElseThrow();
     events.finalized(
@@ -366,7 +371,7 @@ public class Encounters {
     return LocalDate.ofInstant(now, zone).atStartOfDay(zone).toInstant();
   }
 
-  private static Place place(String cursor) {
+  static Place place(String cursor) {
     String after = Page.after(cursor);
     if (after.isEmpty()) {
       return null;

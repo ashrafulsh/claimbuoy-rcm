@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { seriousFindings } from './axe.ts'
 import { sessionOf } from './people.ts'
+import { pick } from './pick.ts'
 
 const MOST_TABS = 40
 
@@ -44,7 +45,9 @@ test('enters and finalises by keyboard only', async ({ page }) => {
   await expect(diagnoses).toBeVisible()
   await tabTo(page, diagnoses)
   await choose(page, 'elbow', 'ZZD01')
+  await expect(page.locator('.ant-select-dropdown:visible .ant-select-item-option-active')).toContainText('ZZD01')
   await page.keyboard.press('Enter')
+  await expect(page.getByText('1 ZZD01', { exact: true })).toBeVisible()
   await tabTo(page, page.getByRole('button', { name: 'Add line' }))
   await page.keyboard.press('Enter')
 
@@ -78,4 +81,80 @@ test('enters and finalises by keyboard only', async ({ page }) => {
   await page.getByText('Final today').click()
   await expect(page.getByLabel('Visits', { exact: true }).getByRole('row', { name: /Testerson, Wobble/ }).first()).toContainText('$285.00')
   expect(await seriousFindings(page)).toEqual([])
+})
+
+async function registerPatient(page: Page) {
+  const own = Date.now().toString()
+  await page.goto('/patients/new')
+  await page.getByLabel('First name', { exact: true }).fill('Perdita')
+  await page.getByLabel('Last name', { exact: true }).fill(`Testerson ${Array.from(own.slice(-7), (digit) => 'abcdefghij'[Number(digit)]).join('')}`)
+  await page.getByLabel('Birth date', { exact: true }).fill('1977-03-08')
+  await pick(page, 'Sex as a claim says it', 'Unknown')
+  const coverage = page.getByRole('group', { name: 'Coverage 1' })
+  await pick(page, 'Payer', 'Quibble Health HMO', coverage)
+  await coverage.getByLabel('Member id').fill(`ZZM${own.slice(-7)}`)
+  await coverage.getByLabel('Valid from').fill('2026-01-01')
+  await page.getByRole('button', { name: 'Register patient' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: /Perdita Testerson/ })).toBeVisible()
+  return new URL(page.url()).pathname
+}
+
+test('finding explains and links to the field', async ({ page, browser }) => {
+  test.setTimeout(60_000)
+  const desk = await browser.newPage({ storageState: sessionOf('fd.ada') })
+  const patient = await registerPatient(desk)
+  await desk.close()
+
+  await page.goto(`${patient}/encounters/new`)
+  await pick(page, 'Who gave the service', 'Brackwater, Ottoline')
+  await page.getByRole('button', { name: 'Open visit' }).click()
+  const diagnoses = page.getByRole('combobox', { name: 'Diagnoses, the main one first' })
+  await diagnoses.click()
+  await choose(page, 'elbow', 'ZZD01')
+  await expect(page.locator('.ant-select-dropdown:visible .ant-select-item-option-active')).toContainText('ZZD01')
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'Add line' }).click()
+  const line = page.getByRole('group', { name: 'Line 1' })
+  await line.getByLabel('Code').fill('ZZ301')
+  await line.getByLabel('Because of').press('Backspace')
+  await expect(line.getByLabel('Charge')).toHaveValue('310.00')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText('Visit saved')).toBeVisible()
+
+  const check = page.getByRole('region', { name: 'Check of the claim' })
+  await expect(check).toContainText('was not checked against the rules yet')
+  await check.getByRole('button', { name: 'Check now' }).click()
+  const pointer = check.getByRole('listitem').filter({ hasText: 'Line 1: ZZ301 points to no diagnosis.' })
+  await expect(pointer).toContainText('stops the claim')
+  await expect(check).toContainText('Line 1: ZZ301 needs an authorization.')
+  await pointer.getByRole('link', { name: 'Go to the field' }).click()
+  await expect(line.getByLabel('Code')).toBeFocused()
+  expect(await seriousFindings(page)).toEqual([])
+
+  await line.getByLabel('Because of').click()
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option', { hasText: 'ZZD01' }).click()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Save and finalize' }).click()
+  await expect(page.getByText('final', { exact: true })).toBeVisible()
+  await expect(check).toContainText('Line 1: ZZ301 needs an authorization.')
+  await expect(check).not.toContainText('points to no diagnosis')
+  const visit = new URL(page.url()).pathname
+
+  const office = await browser.newContext({ storageState: sessionOf('mgr.eve') })
+  const manager = await office.newPage()
+  await manager.goto(visit)
+  const seen = manager.getByRole('region', { name: 'Check of the claim' })
+  await expect(seen.getByRole('link', { name: 'Request authorization' })).toHaveAttribute('href', `${patient}/prior-auths/new`)
+  await seen.getByRole('link', { name: 'AUTH-001' }).click()
+  await expect(manager.getByRole('heading', { level: 1, name: 'AUTH-001 Authorization there and valid' })).toBeVisible()
+  await expect(manager.getByText('"line.auth"')).toBeVisible()
+  expect(await seriousFindings(manager)).toEqual([])
+
+  await manager.goto('/scrub')
+  await manager.getByRole('combobox', { name: 'Client in view' }).click()
+  await manager.locator('.ant-select-dropdown:visible .ant-select-item-option', { hasText: '(QFP)' }).click()
+  await manager.getByRole('table', { name: 'Rules with findings' }).getByRole('link', { name: 'AUTH-001' }).click()
+  await expect(manager.getByRole('table', { name: 'Findings', exact: true })).toContainText('Line 1: ZZ301 needs an authorization.')
+  expect(await seriousFindings(manager)).toEqual([])
+  await office.close()
 })

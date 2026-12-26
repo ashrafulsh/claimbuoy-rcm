@@ -8,10 +8,11 @@ interface ConfirmActionProps {
   object: string
   effect: string
   askReason?: boolean
+  longest?: number
   onConfirm: (reason: string) => Promise<unknown>
 }
 
-export function ConfirmAction({ action, object, effect, askReason = false, onConfirm }: ConfirmActionProps) {
+export function ConfirmAction({ action, object, effect, askReason = false, longest = 500, onConfirm }: ConfirmActionProps) {
   const [open, setOpen] = useState(false)
   const [reason, setReason] = useState('')
   const [running, setRunning] = useState(false)
@@ -68,7 +69,7 @@ export function ConfirmAction({ action, object, effect, askReason = false, onCon
             <Input.TextArea
               id={reasonId}
               rows={2}
-              maxLength={500}
+              maxLength={longest}
               value={reason}
               onChange={(event) => {
                 setReason(event.target.value)

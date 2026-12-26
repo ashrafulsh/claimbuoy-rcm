@@ -1,0 +1,120 @@
+[
+  {
+    "code": "BASE-001",
+    "name": "Birth date and address of the patient",
+    "severity": "ERROR",
+    "condition": {"any": [{"eq": ["patient.hasBirthDate", false]}, {"eq": ["patient.hasAddress", false]}]},
+    "message": "The birth date or the address of the patient is missing.",
+    "fix": "Write the birth date and the address on the page of the patient.",
+    "target": "PATIENT"
+  },
+  {
+    "code": "BASE-002",
+    "name": "Diagnosis of a line",
+    "severity": "ERROR",
+    "condition": {"forEach": "lines", "where": {"missing": "line.pointers"}},
+    "message": "Line {line.no}: {line.code} points to no diagnosis.",
+    "fix": "Choose the diagnosis that this line was done for.",
+    "target": "LINE"
+  },
+  {
+    "code": "BASE-003",
+    "name": "Service code valid on the date",
+    "severity": "ERROR",
+    "condition": {"forEach": "lines", "where": {"eq": ["line.valid", false]}},
+    "message": "Line {line.no}: {line.code} is not a valid code on {encounter.date}.",
+    "fix": "Choose a code that is valid on the date of service.",
+    "target": "LINE"
+  },
+  {
+    "code": "BASE-004",
+    "name": "Diagnosis code valid on the date",
+    "severity": "ERROR",
+    "condition": {"forEach": "diagnoses", "where": {"eq": ["diagnosis.valid", false]}},
+    "message": "Diagnosis {diagnosis.no}: {diagnosis.code} is not a valid code on {encounter.date}.",
+    "fix": "Choose a diagnosis that is valid on the date of service.",
+    "target": "DIAGNOSES"
+  },
+  {
+    "code": "ELIG-001",
+    "name": "Active insurance seen lately",
+    "severity": "WARNING",
+    "condition": {"all": [{"exists": "payer.id"}, {"any": [{"missing": "coverage.eligibilityDays"}, {"gt": ["coverage.eligibilityDays", 30]}]}]},
+    "message": "No answer within 30 days of {encounter.date} says that the insurance is active.",
+    "fix": "Check the insurance of the patient.",
+    "target": "ELIGIBILITY"
+  },
+  {
+    "code": "AUTH-001",
+    "name": "Authorization there and valid",
+    "severity": "ERROR",
+    "condition": {"forEach": "lines", "where": {"in": ["line.auth", ["MISSING", "EXPIRED"]]}},
+    "message": "Line {line.no}: {line.code} needs an authorization.",
+    "fix": "Ask the payer for an authorization, or enter the one that you have.",
+    "target": "AUTHORIZATION"
+  },
+  {
+    "code": "AUTH-002",
+    "name": "Units of the authorization",
+    "severity": "ERROR",
+    "condition": {"forEach": "lines", "where": {"eq": ["line.auth", "NOT_ENOUGH_UNITS"]}},
+    "message": "Line {line.no}: {line.units} units of {line.code} are more than the authorization has left.",
+    "fix": "Ask the payer for more units, or charge fewer.",
+    "target": "AUTHORIZATION"
+  },
+  {
+    "code": "PAIR-001",
+    "name": "Codes that do not go together",
+    "severity": "ERROR",
+    "condition": {"forEach": "lines", "where": {"pairConflict": "line"}},
+    "message": "Line {line.no}: {line.code} is part of {line.pairWith} on the same day.",
+    "fix": "Take the line away, or write the modifier that says why both were done.",
+    "target": "LINE"
+  },
+  {
+    "code": "UNIT-001",
+    "name": "Units of a day",
+    "severity": "ERROR",
+    "condition": {"forEach": "lines", "where": {"unitsOver": "line"}},
+    "message": "Line {line.no}: at most {line.unitLimit} units of {line.code} are paid.",
+    "fix": "Correct the units.",
+    "target": "LINE"
+  },
+  {
+    "code": "TIME-001",
+    "name": "Filing limit passed",
+    "severity": "ERROR",
+    "condition": {"lt": ["claim.filingDaysLeft", 0]},
+    "message": "The payer took claims for this visit until {claim.filingEnds}.",
+    "fix": "Look for proof that the claim was sent in time and ask your billing manager.",
+    "target": "VISIT"
+  },
+  {
+    "code": "TIME-002",
+    "name": "Filing limit close",
+    "severity": "WARNING",
+    "condition": {"all": [{"gte": ["claim.filingDaysLeft", 0]}, {"lt": ["claim.filingDaysLeft", 10]}]},
+    "message": "The payer takes this claim until {claim.filingEnds}, {claim.filingDaysLeft} days from now.",
+    "fix": "Send this claim first.",
+    "target": "VISIT"
+  },
+  {
+    "code": "DUP-001",
+    "name": "Charged on another visit",
+    "severity": "ERROR",
+    "condition": {"forEach": "lines", "where": {"duplicateOfEncounter": "line"}},
+    "message": "Line {line.no}: {line.code} is charged on another visit of the same day.",
+    "fix": "Take one of the two visits back, or write a modifier for a repeated service.",
+    "target": "LINE"
+  },
+  {
+    "code": "PAY2-001",
+    "name": "Modifier Z1 for injections",
+    "severity": "ERROR",
+    "payers": ["ZZPAY02"],
+    "condition": {"forEach": "lines", "where": {"all": [{"eq": ["line.code", "ZZ201"]}, {"not": {"eq": ["line.modifiers", "Z1"]}}]}},
+    "message": "Line {line.no}: {payer.id} wants modifier Z1 with {line.code}.",
+    "fix": "Write modifier Z1 on the line.",
+    "target": "LINE"
+  }
+]

@@ -33,6 +33,10 @@ tags:
     description: What the payer has to allow before a service is given, and what it decided
   - name: Encounters
     description: Visits, their diagnoses and the charges that become final
+  - name: Scrubbing
+    description: Claims checked against the rules, and what was found
+  - name: Rules
+    description: Versions of the scrub rules
   - name: Users
     description: People of a tenant, their roles and their practices
   - name: Tenants
@@ -1517,6 +1521,291 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/EncounterHead" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/encounters/{id}/scrub:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Scrubbing]
+      operationId: getEncounterScrub
+      summary: The latest check of a visit against the rules. Every look is recorded.
+      x-permission: scrub.finding.read
+      responses:
+        "200":
+          description: The latest run
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ScrubRun" }
+        default: { $ref: "#/components/responses/Refused" }
+    post:
+      tags: [Scrubbing]
+      operationId: scrubEncounter
+      summary: Check a visit against the rules that are in use today
+      x-permission: scrub.finding.write
+      x-repeatable: true
+      responses:
+        "200":
+          description: The run. One that saw the same content and the same rules before is given again.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ScrubRun" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/scrub-runs/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Scrubbing]
+      operationId: getScrubRun
+      summary: One check with its findings, as it was then
+      x-permission: scrub.finding.read
+      responses:
+        "200":
+          description: The run
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ScrubRun" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/scrub-findings:
+    get:
+      tags: [Scrubbing]
+      operationId: listScrubFindings
+      summary: Open findings of a practice, the oldest visit first. Every look is recorded.
+      x-permission: scrub.finding.read
+      parameters:
+        - { name: practiceId, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: code, in: query, description: Only findings of this rule, schema: { type: string, maxLength: 20 } }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ScrubFindingPage" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/scrub-findings/groups:
+    get:
+      tags: [Scrubbing]
+      operationId: countScrubFindings
+      summary: How many open findings each rule has in a practice
+      x-permission: scrub.finding.read
+      parameters:
+        - { name: practiceId, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: One entry for each rule
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ScrubGroups" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/scrub-findings/{id}/override:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Scrubbing]
+      operationId: overrideScrubFinding
+      summary: Let a claim go in spite of an error. It holds until the content of the claim changes.
+      x-permission: scrub.rule.approve
+      x-repeatable: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ScrubOverride" }
+      responses:
+        "200":
+          description: The latest run of the visit
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ScrubRun" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/rule-sets:
+    get:
+      tags: [Rules]
+      operationId: listRuleSets
+      summary: Versions of the scrub rules, the newest first
+      x-permission: scrub.rule.read
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RuleSetPage" }
+        default: { $ref: "#/components/responses/Refused" }
+    post:
+      tags: [Rules]
+      operationId: copyRuleSet
+      summary: Start a draft from another version
+      x-permission: scrub.rule.write
+      parameters:
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RuleSetSource" }
+      responses:
+        "201":
+          description: The draft
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RuleSet" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/rule-sets/fields:
+    get:
+      tags: [Rules]
+      operationId: listRuleFields
+      summary: What a condition can ask about
+      x-permission: scrub.rule.read
+      responses:
+        "200":
+          description: The fields
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RuleFields" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/rule-sets/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Rules]
+      operationId: getRuleSet
+      summary: One version with its rules
+      x-permission: scrub.rule.read
+      responses:
+        "200":
+          description: The version
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RuleSet" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/rule-sets/{id}/rules:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Rules]
+      operationId: addRule
+      summary: Add a rule to a draft
+      x-permission: scrub.rule.write
+      parameters:
+        - { $ref: "#/components/parameters/IfMatch" }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Rule" }
+      responses:
+        "201":
+          description: The draft
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RuleSet" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/rule-sets/{id}/rules/{ruleId}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+      - { name: ruleId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [Rules]
+      operationId: changeRule
+      summary: Write a rule of a draft anew
+      x-permission: scrub.rule.write
+      parameters:
+        - { $ref: "#/components/parameters/IfMatch" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Rule" }
+      responses:
+        "200":
+          description: The draft
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RuleSet" }
+        default: { $ref: "#/components/responses/Refused" }
+    delete:
+      tags: [Rules]
+      operationId: removeRule
+      summary: Take a rule out of a draft
+      x-permission: scrub.rule.write
+      parameters:
+        - { $ref: "#/components/parameters/IfMatch" }
+      responses:
+        "200":
+          description: The draft
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RuleSet" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/rule-sets/{id}/test-run:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Rules]
+      operationId: getRuleTest
+      summary: The newest test of a version
+      x-permission: scrub.rule.read
+      responses:
+        "200":
+          description: The test. The visits are only those of your clients.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RuleTest" }
+        default: { $ref: "#/components/responses/Refused" }
+    post:
+      tags: [Rules]
+      operationId: testRules
+      summary: Try a draft on up to 5,000 of the latest final visits
+      x-permission: scrub.rule.write
+      parameters:
+        - { $ref: "#/components/parameters/IfMatch" }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      responses:
+        "202":
+          description: The test has begun
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RuleTest" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/rule-sets/{id}/publish:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Rules]
+      operationId: publishRuleSet
+      summary: Put a draft in use. It never changes after that.
+      x-permission: scrub.rule.approve
+      x-repeatable: true
+      parameters:
+        - { $ref: "#/components/parameters/IfMatch" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RuleSetPublishing" }
+      responses:
+        "200":
+          description: In use
+          headers:
+            ETag: { $ref: "#/components/headers/ETag" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RuleSet" }
         default: { $ref: "#/components/responses/Refused" }
   /api/billing/v1/roles:
     get:
@@ -3013,6 +3302,220 @@ components:
           type: array
           items: { $ref: "#/components/schemas/EncounterRow" }
         next: { type: string }
+    ScrubSeverity:
+      type: string
+      enum: [ERROR, WARNING]
+    ScrubTarget:
+      type: string
+      enum: [PATIENT, COVERAGE, ELIGIBILITY, AUTHORIZATION, VISIT, DIAGNOSES, LINE]
+    ScrubFinding:
+      type: object
+      required: [id, code, name, severity, inputs, message, fix, target, overridden]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        severity: { $ref: "#/components/schemas/ScrubSeverity" }
+        lineNo: { type: integer, format: int32 }
+        inputs:
+          type: array
+          description: The values that the rule read
+          items: { $ref: "#/components/schemas/ScrubInput" }
+        message: { type: string }
+        fix: { type: string }
+        target: { $ref: "#/components/schemas/ScrubTarget" }
+        overridden: { type: boolean }
+        overrideReason: { type: string }
+    ScrubInput:
+      type: object
+      required: [field, value]
+      properties:
+        field: { type: string }
+        value: { type: string }
+    ScrubRun:
+      type: object
+      required: [id, encounterId, patientId, ruleSetId, setNumber, firstPass, latest, at, findings]
+      properties:
+        id: { type: string, format: uuid }
+        encounterId: { type: string, format: uuid }
+        patientId: { type: string, format: uuid }
+        ruleSetId: { type: string, format: uuid }
+        setNumber: { type: integer, format: int32 }
+        firstPass: { type: boolean, description: The first check of the final visit found no error }
+        latest: { type: boolean }
+        at: { type: string, format: date-time }
+        findings:
+          type: array
+          items: { $ref: "#/components/schemas/ScrubFinding" }
+    ScrubOverride:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 200 }
+    ScrubFindingRow:
+      type: object
+      required: [id, encounterId, patientId, firstName, lastName, serviceDate, state, severity, message, fix, target]
+      properties:
+        id: { type: string, format: uuid }
+        encounterId: { type: string, format: uuid }
+        patientId: { type: string, format: uuid }
+        firstName: { type: string }
+        lastName: { type: string }
+        payerName: { type: string }
+        serviceDate: { type: string, format: date }
+        state: { $ref: "#/components/schemas/EncounterState" }
+        severity: { $ref: "#/components/schemas/ScrubSeverity" }
+        message: { type: string }
+        fix: { type: string }
+        target: { $ref: "#/components/schemas/ScrubTarget" }
+    ScrubFindingPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ScrubFindingRow" }
+        next: { type: string }
+    ScrubGroup:
+      type: object
+      required: [code, name, severity, count]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        severity: { $ref: "#/components/schemas/ScrubSeverity" }
+        count: { type: integer, format: int64 }
+    ScrubGroups:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ScrubGroup" }
+    Rule:
+      type: object
+      required: [code, name, severity, condition, message, fix, target]
+      properties:
+        code: { type: string, description: Two to ten capital letters or digits and a number such as AUTH-001, pattern: "^[A-Z][A-Z0-9]{1,9}-[0-9]{3}$" }
+        name: { type: string, minLength: 1, maxLength: 80 }
+        severity: { $ref: "#/components/schemas/ScrubSeverity" }
+        payers:
+          type: array
+          description: Electronic ids of the payers, none for all
+          maxItems: 100
+          items: { type: string }
+        practices:
+          type: array
+          description: Codes of the clients, none for all
+          maxItems: 100
+          items: { type: string }
+        condition:
+          type: object
+          description: A finding exists when this is true
+          additionalProperties: true
+        message: { type: string, minLength: 1, maxLength: 300 }
+        fix: { type: string, minLength: 1, maxLength: 300 }
+        target: { $ref: "#/components/schemas/ScrubTarget" }
+    KeptRule:
+      type: object
+      required: [id, rule]
+      properties:
+        id: { type: string, format: uuid }
+        rule: { $ref: "#/components/schemas/Rule" }
+    RuleSetState:
+      type: string
+      enum: [DRAFT, PUBLISHED, RETIRED]
+    RuleSetHead:
+      type: object
+      required: [id, number, state, ruleCount, version]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: integer, format: int32 }
+        state: { $ref: "#/components/schemas/RuleSetState" }
+        effectiveFrom: { type: string, format: date }
+        note: { type: string }
+        ruleCount: { type: integer, format: int32 }
+        publishedAt: { type: string, format: date-time }
+        publishedBy: { type: string }
+        version: { type: integer, format: int32 }
+    RuleSet:
+      type: object
+      required: [head, rules]
+      properties:
+        head: { $ref: "#/components/schemas/RuleSetHead" }
+        rules:
+          type: array
+          items: { $ref: "#/components/schemas/KeptRule" }
+    RuleSetPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/RuleSetHead" }
+        next: { type: string }
+    RuleSetSource:
+      type: object
+      required: [fromId]
+      properties:
+        fromId: { type: string, format: uuid }
+    RuleSetPublishing:
+      type: object
+      properties:
+        effectiveFrom: { type: string, format: date, description: Today without it }
+        note: { type: string, minLength: 1, maxLength: 200 }
+        oftenAccepted: { type: boolean, description: A rule that fires on more than a quarter of the visits is meant to }
+    RuleField:
+      type: object
+      required: [name, list, type, choices]
+      properties:
+        name: { type: string }
+        list: { type: string, enum: [CLAIM, LINES, DIAGNOSES] }
+        type: { type: string, enum: [TEXT, NUMBER, MONEY, FLAG, DATE, TEXTS, NUMBERS] }
+        choices:
+          type: array
+          items: { type: string }
+    RuleFields:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/RuleField" }
+    RuleTestVisit:
+      type: object
+      required: [encounterId, serviceDate, patientNumber]
+      properties:
+        encounterId: { type: string, format: uuid }
+        serviceDate: { type: string, format: date }
+        patientNumber: { type: string }
+    RuleTestResult:
+      type: object
+      required: [code, severity, total, added, lost, addedVisits, lostVisits]
+      properties:
+        code: { type: string }
+        severity: { $ref: "#/components/schemas/ScrubSeverity" }
+        total: { type: integer, format: int32, description: Visits on which the rule fires }
+        added: { type: integer, format: int32, description: Visits on which it did not fire before }
+        lost: { type: integer, format: int32, description: Visits on which it fired before }
+        addedVisits:
+          type: array
+          items: { $ref: "#/components/schemas/RuleTestVisit" }
+        lostVisits:
+          type: array
+          items: { $ref: "#/components/schemas/RuleTestVisit" }
+    RuleTest:
+      type: object
+      required: [id, state, setVersion, visits, results, requestedAt]
+      properties:
+        id: { type: string, format: uuid }
+        state: { type: string, enum: [RUNNING, DONE, FAILED] }
+        setVersion: { type: integer, format: int32, description: The version of the draft that was tested }
+        visits: { type: integer, format: int32 }
+        results:
+          type: array
+          items: { $ref: "#/components/schemas/RuleTestResult" }
+        requestedAt: { type: string, format: date-time }
+        finishedAt: { type: string, format: date-time }
     NewFeeSchedule:
       type: object
       required: [version, firstDay]

@@ -1,7 +1,7 @@
 import { keepPreviousData } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useFindCodes, useListOftenUsedCodes, type CodeKind, type CodeList, type OftenUsedCodes } from '../../target/generated/billing'
-import { SearchInput, Select, useSettled } from '../ui'
+import { MultiSelect, SearchInput, useSettled } from '../ui'
 
 function useCodes(kind: CodeKind, typed: string, day: string) {
   const q = useSettled(typed.trim(), 200)
@@ -35,9 +35,8 @@ export function DiagnosesInput({ id, value = [], day, onChange }: DiagnosesInput
   const [typed, setTyped] = useState('')
   const { options, isFetching } = useCodes('DIAGNOSIS', typed, day)
   return (
-    <Select
+    <MultiSelect
       id={id}
-      mode="multiple"
       showSearch
       filterOption={false}
       maxCount={12}
