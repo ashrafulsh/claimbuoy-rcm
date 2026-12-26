@@ -112,8 +112,8 @@ public class Payers {
   public PayerRule addRule(
       UUID payer, String ifMatch, LocalDate first, LocalDate last, PayerRule.Terms terms) {
     Payer known = get(payer);
-    EntityTags.require(ifMatch, known.version());
     check(first, last, terms);
+    EntityTags.require(ifMatch, known.version());
     PayerRule added = store.addRule(payer, new Days(first, last), terms);
     audit
         .note(AuditSubject.PAYER, payer, null)
@@ -134,13 +134,13 @@ public class Payers {
       LocalDate last,
       PayerRule.Terms terms) {
     Payer known = get(payer);
-    EntityTags.require(ifMatch, known.version());
     PayerRule before =
         store.rules(payer).stream()
             .filter(one -> one.id().equals(rule))
             .findFirst()
             .orElseThrow(Problems::notFound);
     check(first, last, terms);
+    EntityTags.require(ifMatch, known.version());
     PayerRule changed = store.saveRule(payer, new PayerRule(rule, new Days(first, last), terms));
     audit
         .note(AuditSubject.PAYER, payer, null)
@@ -229,6 +229,18 @@ public class Payers {
             terms.overpaymentDays() == null || isUsual(terms.overpaymentDays()),
             "#/overpaymentDays",
             "Write a number from 1 to 3650, or leave it empty.")
+        .unless(
+            isMissingOrUpTo(terms.patience().fileAnswerHours(), MOST_HOURS),
+            "#/fileAnswerHours",
+            "Write a number from 1 to 720.")
+        .unless(
+            isMissingOrUpTo(terms.patience().claimAnswerDays(), MOST_DAYS),
+            "#/claimAnswerDays",
+            "Write a number from 1 to 365.")
+        .unless(
+            isMissingOrUpTo(terms.patience().decisionDays(), MOST_DAYS),
+            "#/decisionDays",
+            "Write a number from 1 to 365.")
         .raise();
   }
 

@@ -16,6 +16,7 @@ import io.claimbuoy.billing.adapter.in.web.generated.ClaimRow;
 import io.claimbuoy.billing.adapter.in.web.generated.ClaimState;
 import io.claimbuoy.billing.adapter.in.web.generated.ClaimSubmission;
 import io.claimbuoy.billing.adapter.in.web.generated.ClaimTask;
+import io.claimbuoy.billing.adapter.in.web.generated.ClaimTaskNote;
 import io.claimbuoy.billing.adapter.in.web.generated.ClaimView;
 import io.claimbuoy.billing.adapter.in.web.generated.ClaimVoidReason;
 import io.claimbuoy.billing.adapter.in.web.generated.ClaimsApi;
@@ -127,8 +128,8 @@ class ClaimController implements ClaimsApi {
   }
 
   @Override
-  public ResponseEntity<Void> closeClaimTask(UUID id, String ifMatch) {
-    submissions.closeTask(id, ifMatch);
+  public ResponseEntity<Void> closeClaimTask(UUID id, ClaimTaskNote wanted, String ifMatch) {
+    submissions.closeTask(id, ifMatch, wanted.getNote());
     return ResponseEntity.noContent().build();
   }
 

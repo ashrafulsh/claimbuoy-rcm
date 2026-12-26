@@ -35,7 +35,7 @@ class JdbcPayerStore implements PayerStore {
       filing_value, secondary_filing_basis, corrected_claim_policy, corrected_filing_days,
       prior_auth_route, auth_required_masks, auth_urgent_hours, auth_standard_days,
       appeal_levels::text, notice_presumed_days, overpayment_days,
-      omits_pr_in_reversal
+      omits_pr_in_reversal, file_answer_hours, claim_answer_days, decision_days
       """;
 
   private final JdbcClient database;
@@ -164,10 +164,12 @@ class JdbcPayerStore implements PayerStore {
           (tenant_id, created_by, payer_id, effective, filing_unit, filing_value,
            secondary_filing_basis, corrected_claim_policy, corrected_filing_days,
            prior_auth_route, auth_required_masks, auth_urgent_hours, auth_standard_days,
-           appeal_levels, notice_presumed_days, overpayment_days, omits_pr_in_reversal)
+           appeal_levels, notice_presumed_days, overpayment_days, omits_pr_in_reversal,
+           file_answer_hours, claim_answer_days, decision_days)
         values (:tenant, :actor, :payer, daterange(:first, :last, '[]'), :filingUnit,
                 :filingValue, :basis, :policy, :correctedDays, :route, :masks, :urgentHours,
-                :standardDays, :levels::jsonb, :presumed, :overpayment, :omits)
+                :standardDays, :levels::jsonb, :presumed, :overpayment, :omits,
+                :fileHours, :claimDays, :decisionDays)
         returning\s""",
         payer,
         null,
@@ -186,7 +188,8 @@ class JdbcPayerStore implements PayerStore {
                prior_auth_route = :route, auth_required_masks = :masks,
                auth_urgent_hours = :urgentHours, auth_standard_days = :standardDays, appeal_levels = :levels::jsonb,
                notice_presumed_days = :presumed, overpayment_days = :overpayment,
-               omits_pr_in_reversal = :omits
+               omits_pr_in_reversal = :omits, file_answer_hours = :fileHours,
+               claim_answer_days = :claimDays, decision_days = :decisionDays
          where id = :id and payer_id = :payer
         returning\s""",
         payer,
@@ -220,6 +223,9 @@ class JdbcPayerStore implements PayerStore {
           .param("presumed", terms.noticePresumedDays())
           .param("overpayment", terms.overpaymentDays())
           .param("omits", terms.omitsPatientShareInReversal())
+          .param("fileHours", terms.patience().fileAnswerHours())
+          .param("claimDays", terms.patience().claimAnswerDays())
+          .param("decisionDays", terms.patience().decisionDays())
           .query(this::rule)
           .single();
     } catch (DataIntegrityViolationException refused) {
@@ -252,6 +258,10 @@ class JdbcPayerStore implements PayerStore {
             List.of(json.readValue(row.getString("appeal_levels"), PayerRule.AppealLevel[].class)),
             row.getInt("notice_presumed_days"),
             row.getObject("overpayment_days", Integer.class),
-            row.getBoolean("omits_pr_in_reversal")));
+            row.getBoolean("omits_pr_in_reversal"),
+            new PayerRule.Patience(
+                row.getInt("file_answer_hours"),
+                row.getInt("claim_answer_days"),
+                row.getInt("decision_days"))));
   }
 }

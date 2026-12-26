@@ -149,7 +149,7 @@ class EligibilityController implements EligibilityApi {
         .check(visit.check() == null ? null : shown(visit.check()));
   }
 
-  private static AskedPerson asked(Coverage.Subscriber person) {
+  static AskedPerson asked(Coverage.Subscriber person) {
     return person == null
         ? null
         : new AskedPerson(

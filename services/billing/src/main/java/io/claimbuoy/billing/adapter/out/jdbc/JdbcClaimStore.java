@@ -583,7 +583,7 @@ class JdbcClaimStore implements ClaimStore {
   }
 
   @Override
-  public boolean closeTask(UUID claim, int version, Instant now) {
+  public boolean closeTask(UUID claim, int version, String note, Instant now) {
     return database
             .sql(
                 """
@@ -592,13 +592,14 @@ class JdbcClaimStore implements ClaimStore {
                    where id = :id and version = :version and task is not null
                   returning id, tenant_id, practice_id, state)
                 insert into claim_event
-                  (tenant_id, practice_id, claim_id, kind, from_state, to_state, by, at)
+                  (tenant_id, practice_id, claim_id, kind, from_state, to_state, by, at, detail)
                 select tenant_id, practice_id, id, 'TASK_CLOSED', state, state,
-                       cast(:actor as uuid), :now
+                       cast(:actor as uuid), :now, jsonb_build_object('reason', cast(:note as text))
                   from closed
                 """)
             .param("id", claim)
             .param("version", version)
+            .param("note", note)
             .param("actor", TenantContext.require().actor())
             .param("now", Timestamp.from(now))
             .update()

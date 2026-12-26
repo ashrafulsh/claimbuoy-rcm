@@ -10,7 +10,6 @@ import io.claimbuoy.platform.messaging.Message;
 import io.claimbuoy.platform.messaging.Outbox;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
-import java.net.http.HttpClient;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
@@ -18,7 +17,6 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -54,7 +52,6 @@ class ExchangeDesk implements PayerDesk {
   private record Job(UUID checkId, String trace) {}
 
   private static final Logger LOG = LoggerFactory.getLogger(ExchangeDesk.class);
-  private static final Duration CONNECT = Duration.ofSeconds(1);
   static final int A_PERSON_WAITS = 5;
   static final int NOBODY_WAITS = 1;
 
@@ -69,15 +66,7 @@ class ExchangeDesk implements PayerDesk {
       Outbox outbox,
       MeterRegistry metrics) {
     this.quick = line.at("/internal/v1/eligibility");
-    JdkClientHttpRequestFactory patient =
-        new JdkClientHttpRequestFactory(
-            HttpClient.newBuilder()
-                .version(HttpClient.Version.HTTP_1_1)
-                .connectTimeout(CONNECT)
-                .followRedirects(HttpClient.Redirect.NEVER)
-                .build());
-    patient.setReadTimeout(patience);
-    this.waiting = quick.mutate().requestFactory(patient).build();
+    this.waiting = line.waitingAt("/internal/v1/eligibility", patience);
     this.outbox = outbox;
     this.metrics = metrics;
   }

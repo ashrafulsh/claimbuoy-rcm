@@ -484,13 +484,14 @@ public class Submissions {
 
   @Audited(AuditAction.CLAIM_TASK_CLOSED)
   @Transactional
-  public void closeTask(UUID claim, String ifMatch) {
+  public void closeTask(UUID claim, String ifMatch, String note) {
     Head known = store.find(claim).orElseThrow(Problems::notFound);
     EntityTags.require(ifMatch, known.version());
-    if (!store.closeTask(claim, known.version(), clock.instant())) {
+    new Faults().text(note, "#/note", 1, 200).raise();
+    if (!store.closeTask(claim, known.version(), note, clock.instant())) {
       throw Problems.refusal(
           HttpStatus.CONFLICT, "no-task", "Nothing waits for a person on this claim.");
     }
-    audit.note(AuditSubject.CLAIM, claim, known.practice());
+    audit.note(AuditSubject.CLAIM, claim, known.practice()).with(AuditField.REASON, "given");
   }
 }

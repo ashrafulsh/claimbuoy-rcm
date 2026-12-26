@@ -31,6 +31,7 @@ import io.claimbuoy.billing.application.Payers.Details;
 import io.claimbuoy.billing.application.Providers;
 import io.claimbuoy.billing.domain.AdjustmentGroup;
 import io.claimbuoy.billing.domain.AdjustmentRole.Mapping;
+import io.claimbuoy.billing.domain.PayerRule.Patience;
 import io.claimbuoy.billing.domain.PayerRule.Terms;
 import io.claimbuoy.platform.web.EntityTags;
 import io.claimbuoy.platform.web.Page;
@@ -261,6 +262,9 @@ class ReferenceController implements ReferenceApi {
                 .map(level -> new AppealLevel(level.days(), same(AppealBasis.class, level.basis())))
                 .toList(),
             terms.noticePresumedDays(),
+            terms.patience().fileAnswerHours(),
+            terms.patience().claimAnswerDays(),
+            terms.patience().decisionDays(),
             terms.omitsPatientShareInReversal())
         .lastDay(rule.effective().last())
         .authUrgentHours(terms.authorizations().urgentHours())
@@ -294,7 +298,13 @@ class ReferenceController implements ReferenceApi {
         levels == null ? List.of() : levels.stream().map(ReferenceController::level).toList(),
         number(wanted.getNoticePresumedDays()),
         wanted.getOverpaymentDays(),
-        Boolean.TRUE.equals(wanted.getOmitsPatientShareInReversal()));
+        Boolean.TRUE.equals(wanted.getOmitsPatientShareInReversal()),
+        new Patience(
+            Optional.ofNullable(wanted.getFileAnswerHours())
+                .orElse(Patience.USUAL.fileAnswerHours()),
+            Optional.ofNullable(wanted.getClaimAnswerDays())
+                .orElse(Patience.USUAL.claimAnswerDays()),
+            Optional.ofNullable(wanted.getDecisionDays()).orElse(Patience.USUAL.decisionDays())));
   }
 
   private static io.claimbuoy.billing.domain.PayerRule.AppealLevel level(AppealLevel wanted) {

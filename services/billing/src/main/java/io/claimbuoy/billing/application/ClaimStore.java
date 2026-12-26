@@ -38,7 +38,11 @@ public interface ClaimStore {
     ARRIVED_LATE,
     ANSWER_CONFLICT,
     TWO_LIVE_CLAIMS,
-    UNKNOWN_CATEGORY
+    UNKNOWN_CATEGORY,
+    NO_FILE_ANSWER,
+    NO_CLAIM_ANSWER,
+    NOT_FOUND_AT_PAYER,
+    REMITTANCE_MISSING
   }
 
   enum BatchState {
@@ -296,7 +300,7 @@ public interface ClaimStore {
 
   void arrivedLate(UUID batch, String reason, Instant now);
 
-  boolean closeTask(UUID claim, int version, Instant now);
+  boolean closeTask(UUID claim, int version, String note, Instant now);
 
   Optional<Detail> detail(UUID claim);
 

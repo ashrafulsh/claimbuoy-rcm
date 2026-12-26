@@ -45,6 +45,7 @@ final class StubExchange {
     server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
     server.createContext("/internal/v1/eligibility", this::answer);
     server.createContext("/internal/v1/authorizations", this::answer);
+    server.createContext("/internal/v1/status-inquiries", this::answer);
     server.createContext("/internal/v1/void-checks", this::journal);
     server.start();
   }
@@ -119,7 +120,7 @@ final class StubExchange {
       status = said.isEmpty() ? 503 : 200;
     } else {
       JsonNode wish = JsonMapper.shared().readTree(call.getRequestBody().readAllBytes());
-      Line line = of(wish.path("memberId").asString());
+      Line line = of(wish.path(wish.has("claimId") ? "claimId" : "memberId").asString());
       line.asked.add(wish);
       if (line.held != null) {
         hold(line.held);

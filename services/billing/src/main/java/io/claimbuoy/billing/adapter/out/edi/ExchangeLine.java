@@ -2,13 +2,18 @@ package io.claimbuoy.billing.adapter.out.edi;
 
 import io.claimbuoy.platform.tenancy.TenantContext;
 import io.claimbuoy.platform.web.ServiceToken;
+import java.net.http.HttpClient;
 import java.time.Clock;
+import java.time.Duration;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
 @Component
 class ExchangeLine {
+
+  private static final Duration CONNECT = Duration.ofSeconds(1);
 
   private final RestClient.Builder clients;
   private final String address;
@@ -25,6 +30,18 @@ class ExchangeLine {
     this.token =
         new ServiceToken(
             clients, accounts + "/realms/claimbuoy", "claimbuoy-billing", secret, clock);
+  }
+
+  RestClient waitingAt(String path, Duration patience) {
+    JdkClientHttpRequestFactory patient =
+        new JdkClientHttpRequestFactory(
+            HttpClient.newBuilder()
+                .version(HttpClient.Version.HTTP_1_1)
+                .connectTimeout(CONNECT)
+                .followRedirects(HttpClient.Redirect.NEVER)
+                .build());
+    patient.setReadTimeout(patience);
+    return at(path).mutate().requestFactory(patient).build();
   }
 
   RestClient at(String path) {

@@ -37,6 +37,8 @@ tags:
     description: Visits, their diagnoses and the charges that become final
   - name: Claims
     description: What is sent to a payer, when, and by which day it must be there
+  - name: ClaimStatus
+    description: What the payer says when it is asked about a claim
   - name: Scrubbing
     description: Claims checked against the rules, and what was found
   - name: Rules
@@ -589,7 +591,7 @@ paths:
       x-permission: reference.read
       parameters:
         - { name: kind, in: query, required: true, schema: { $ref: "#/components/schemas/CodeKind" } }
-        - { name: q, in: query, required: true, schema: { type: string, minLength: 1, maxLength: 60 } }
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 1, maxLength: 60, pattern: "^[^\\x00]+$" } }
         - { name: day, in: query, description: "Only what is valid on this day", schema: { type: string, format: date } }
       responses:
         "200":
@@ -1703,19 +1705,64 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ClaimBatch" }
         default: { $ref: "#/components/responses/Refused" }
-  /api/billing/v1/claims/{id}/task:
+  /api/billing/v1/claims/{id}/task/close:
     parameters:
       - { $ref: "#/components/parameters/Id" }
-    delete:
+    post:
       tags: [Claims]
       operationId: closeClaimTask
-      summary: Say that a person has seen why a correction or a void did not go through
+      summary: Say what a person did about the thing that waited on a claim
       x-permission: claim.write
+      x-repeatable: true
       parameters:
         - { $ref: "#/components/parameters/IfMatch" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ClaimTaskNote" }
       responses:
         "204":
           description: Closed
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/claims/{id}/status-inquiries:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [ClaimStatus]
+      operationId: askClaimStatus
+      summary: Ask the payer what became of a claim
+      description: >-
+        Waits up to 20 seconds. When the payer is slower, the question stays open and is asked again from a queue. While
+        a question about the claim is open, a repeated call gives that one and asks nobody. The answer never moves money.
+      x-permission: claim.write
+      x-repeatable: true
+      responses:
+        "200":
+          description: What the payer said
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClaimStatusInquiry" }
+        "202":
+          description: The payer has not answered yet
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClaimStatusInquiry" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/billing/v1/claims/{id}/answers:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [ClaimStatus]
+      operationId: listClaimAnswers
+      summary: The last 50 questions to the payer about a claim, the newest first. Every look is recorded.
+      x-permission: claim.read
+      responses:
+        "200":
+          description: The questions with their answers
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClaimStatusInquiries" }
         default: { $ref: "#/components/responses/Refused" }
   /api/billing/v1/claim-batches:
     post:
@@ -2320,6 +2367,29 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/PriorAuthQuestion" }
         default: { $ref: "#/components/responses/Refused" }
+  /internal/v1/status-inquiries/{id}/question:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [ClaimStatus]
+      operationId: getClaimStatusQuestion
+      summary: What the payer has to be asked about a claim
+      x-callers: [edi]
+      security:
+        - serviceSignIn: []
+      parameters:
+        - name: X-CB-Tenant
+          in: header
+          required: true
+          description: Tenant of the caller's own work
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: The question
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClaimStatusQuestion" }
+        default: { $ref: "#/components/responses/Refused" }
   /internal/v1/submissions/content:
     post:
       tags: [Submissions]
@@ -2722,10 +2792,13 @@ components:
         appealLevels: { type: array, maxItems: 5, items: { $ref: "#/components/schemas/AppealLevel" } }
         noticePresumedDays: { type: integer, format: int32, minimum: 0, maximum: 60, description: "Days until a letter counts as received" }
         overpaymentDays: { type: integer, format: int32, minimum: 1, maximum: 3650, description: "Days to return money, missing when there is no rule" }
+        fileAnswerHours: { type: integer, format: int32, minimum: 1, maximum: 720, description: "Hours after which a file without an answer of the clearinghouse is a task, 24 when missing" }
+        claimAnswerDays: { type: integer, format: int32, minimum: 1, maximum: 365, description: "Days after which a claim without an answer is a task, 3 when missing" }
+        decisionDays: { type: integer, format: int32, minimum: 1, maximum: 365, description: "Days after which a claim without a decision is asked about, 21 when missing" }
         omitsPatientShareInReversal: { type: boolean, description: "This payer leaves the share of the patient out when it takes a payment back" }
     PayerRule:
       type: object
-      required: [id, firstDay, filingUnit, filingValue, secondaryFilingBasis, correctedClaimPolicy, correctedFilingDays, priorAuthRoute, authRequiredFor, appealLevels, noticePresumedDays, omitsPatientShareInReversal]
+      required: [id, firstDay, filingUnit, filingValue, secondaryFilingBasis, correctedClaimPolicy, correctedFilingDays, priorAuthRoute, authRequiredFor, appealLevels, noticePresumedDays, omitsPatientShareInReversal, fileAnswerHours, claimAnswerDays, decisionDays]
       properties:
         id: { type: string, format: uuid }
         firstDay: { type: string, format: date }
@@ -2742,6 +2815,9 @@ components:
         appealLevels: { type: array, maxItems: 5, items: { $ref: "#/components/schemas/AppealLevel" } }
         noticePresumedDays: { type: integer, format: int32, minimum: 0, maximum: 60, description: "Days until a letter counts as received" }
         overpaymentDays: { type: integer, format: int32, minimum: 1, maximum: 3650, description: "Days to return money, missing when there is no rule" }
+        fileAnswerHours: { type: integer, format: int32, minimum: 1, maximum: 720, description: "Hours after which a file without an answer of the clearinghouse is a task" }
+        claimAnswerDays: { type: integer, format: int32, minimum: 1, maximum: 365, description: "Days after which a claim without an answer is a task" }
+        decisionDays: { type: integer, format: int32, minimum: 1, maximum: 365, description: "Days after which a claim without a decision is asked about" }
         omitsPatientShareInReversal: { type: boolean, description: "This payer leaves the share of the patient out when it takes a payment back" }
     PayerRuleList:
       type: object
@@ -3651,7 +3727,7 @@ components:
       enum: [ALL, TO_FIX, READY, ON_THE_WAY, REJECTED, NO_ANSWER, FILING_NEAR, NEEDS_PERSON]
     ClaimTask:
       type: string
-      enum: [CORRECTION_FAILED, VOID_FAILED, NEW_CLAIM_FAILED, ARRIVED_LATE, ANSWER_CONFLICT, TWO_LIVE_CLAIMS, UNKNOWN_CATEGORY]
+      enum: [CORRECTION_FAILED, VOID_FAILED, NEW_CLAIM_FAILED, ARRIVED_LATE, ANSWER_CONFLICT, TWO_LIVE_CLAIMS, UNKNOWN_CATEGORY, NO_FILE_ANSWER, NO_CLAIM_ANSWER, NOT_FOUND_AT_PAYER, REMITTANCE_MISSING]
     SubmissionState:
       type: string
       enum: [QUEUED, SUBMITTED, OMITTED, ABANDONED, ACCEPTED, REJECTED, ACCEPTED_BY_PAYER]
@@ -3782,6 +3858,54 @@ components:
       properties:
         reason: { type: string, minLength: 1, maxLength: 200 }
         payerAskedForNewClaim: { type: boolean, description: For a payer that takes no corrected claims }
+    ClaimTaskNote:
+      type: object
+      required: [note]
+      properties:
+        note: { type: string, minLength: 1, maxLength: 200 }
+    ClaimStatusState:
+      type: string
+      description: REQUESTED and QUEUED wait for the payer. NOT_FOUND means that the payer says it does not have the claim.
+      enum: [REQUESTED, QUEUED, IN_PROCESS, FINALIZED, NOT_FOUND, UNCLEAR, FAILED]
+    ClaimStatusInquiry:
+      type: object
+      required: [id, submissionId, state, source, requestedAt]
+      properties:
+        id: { type: string, format: uuid }
+        submissionId: { type: string, format: uuid }
+        state: { $ref: "#/components/schemas/ClaimStatusState" }
+        source: { type: string, enum: [PERSON, WATCH] }
+        trouble: { type: string, enum: [NO_ANSWER, NO_PARTNER, NOT_WRITABLE], description: Only with FAILED }
+        requestedAt: { type: string, format: date-time }
+        answeredAt: { type: string, format: date-time }
+        reason: { type: string, description: What the codes of the payer mean }
+        reportedOn: { type: string, format: date, description: The day the payer gives for its answer }
+        paidCents: { type: integer, format: int64, minimum: 0, description: What the payer says it paid. Only with FINALIZED. Nothing is posted from it. }
+    ClaimStatusInquiries:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/ClaimStatusInquiry" } }
+    ClaimStatusQuestion:
+      type: object
+      required: [inquiryId, practiceId, trace, payerId, payerName, payerCode, providerName, npi, patientControlNumber, memberId, subscriber, chargeCents, firstDay, lastDay]
+      properties:
+        inquiryId: { type: string, format: uuid }
+        practiceId: { type: string, format: uuid }
+        trace: { type: string }
+        payerId: { type: string, format: uuid }
+        payerName: { type: string }
+        payerCode: { type: string }
+        providerName: { type: string }
+        npi: { type: string }
+        patientControlNumber: { type: string }
+        payerClaimNumber: { type: string }
+        memberId: { type: string }
+        subscriber: { $ref: "#/components/schemas/AskedPerson" }
+        patient: { $ref: "#/components/schemas/AskedPerson" }
+        chargeCents: { type: integer, format: int64 }
+        firstDay: { type: string, format: date }
+        lastDay: { type: string, format: date }
     ClaimVoidReason:
       type: object
       required: [reason]

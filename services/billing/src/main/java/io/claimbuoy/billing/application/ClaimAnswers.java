@@ -9,7 +9,6 @@ import io.claimbuoy.billing.application.ClaimStore.Reject;
 import io.claimbuoy.billing.application.ClaimStore.Task;
 import io.claimbuoy.billing.application.ClaimStore.Try;
 import io.claimbuoy.billing.application.CodeSetStore.Code;
-import io.claimbuoy.billing.application.CodeSetStore.Meaning;
 import io.claimbuoy.billing.domain.CodeSet.Kind;
 import io.claimbuoy.billing.domain.claim.Acknowledgement;
 import io.claimbuoy.billing.domain.claim.CategoryRole;
@@ -26,11 +25,9 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,11 +37,11 @@ public class ClaimAnswers {
 
   public record Status(String category, String status, String entity) {
 
-    private Code group() {
+    Code group() {
       return new Code(Kind.CLAIM_STATUS_CATEGORY, category);
     }
 
-    private Code detail() {
+    Code detail() {
       return new Code(Kind.CLAIM_STATUS, status);
     }
 
@@ -73,9 +70,6 @@ public class ClaimAnswers {
       LocalDate date) {}
 
   private static final int CHUNK = 500;
-  private static final int MOST_CODES = 20;
-  private static final int LONGEST_REASON = 500;
-  private static final int LONGEST_TASK = 200;
   private static final int SHARE_OF_A_BATCH = 5;
   private static final int SMALLEST_BATCH = 20;
 
@@ -106,14 +100,13 @@ public class ClaimAnswers {
   @Transactional
   public void rejected(UUID batch, RejectStage stage, String code, List<String> issues) {
     List<String> why =
-        issues.isEmpty() ? List.of(code) : issues.stream().limit(MOST_CODES).toList();
+        issues.isEmpty() ? List.of(code) : issues.stream().limit(StatusCodes.MOST_CODES).toList();
     String words =
-        cut(
+        StatusCodes.reason(
             (stage == RejectStage.ENVELOPE
                     ? "The clearinghouse refused the envelope of the file: "
                     : "The clearinghouse could not read the file: ")
-                + String.join(", ", why),
-            LONGEST_REASON);
+                + String.join(", ", why));
     Answer answer =
         new Answer(
             SubmissionState.REJECTED, words, new Reject(stage, why, words), null, null, null);
@@ -143,49 +136,36 @@ public class ClaimAnswers {
   }
 
   private Map<UUID, Answer> understood(Collection<Said> said) {
-    Set<Code> asked = new HashSet<>();
-    said.stream()
-        .flatMap(one -> one.statuses().stream())
-        .forEach(
-            one -> {
-              asked.add(one.group());
-              asked.add(one.detail());
-            });
-    Map<Code, Meaning> meanings =
-        codes.meanings(asked, LocalDate.ofInstant(clock.instant(), clock.getZone()));
-    Map<String, CategoryRole> roles = new HashMap<>();
-    meanings.forEach(
-        (code, meaning) -> {
-          if (meaning.role() != null) {
-            roles.put(code.code(), meaning.role());
-          }
-        });
+    StatusCodes known =
+        StatusCodes.of(
+            codes,
+            said.stream().flatMap(one -> one.statuses().stream()),
+            LocalDate.ofInstant(clock.instant(), clock.getZone()));
     Map<UUID, Answer> answers = new HashMap<>();
-    said.forEach(one -> answers.put(one.submission(), understood(one, meanings, roles)));
+    said.forEach(one -> answers.put(one.submission(), understood(one, known)));
     return answers;
   }
 
-  private static Answer understood(
-      Said said, Map<Code, Meaning> meanings, Map<String, CategoryRole> roles) {
+  private static Answer understood(Said said, StatusCodes known) {
     Acknowledgement heard =
         Acknowledgement.of(
             said.statuses().stream().map(Status::category).toList(),
-            roles,
+            known.roles(),
             said.payerNumber() != null);
     Reject reject = null;
     if (heard.says() == SubmissionState.REJECTED) {
       List<Status> bad =
           said.statuses().stream()
-              .filter(one -> roles.get(one.category()) == CategoryRole.REJECTED)
-              .limit(MOST_CODES)
+              .filter(one -> known.roles().get(one.category()) == CategoryRole.REJECTED)
+              .limit(StatusCodes.MOST_CODES)
               .toList();
       reject =
           new Reject(
-              RejectStage.FRONT_DOOR, bad.stream().map(Status::key).toList(), words(bad, meanings));
+              RejectStage.FRONT_DOOR, bad.stream().map(Status::key).toList(), known.words(bad));
     }
     return new Answer(
         heard.says(),
-        words(said.statuses(), meanings),
+        known.words(said.statuses()),
         reject,
         doubt(heard),
         heard.says() == SubmissionState.ACCEPTED_BY_PAYER ? said.payerNumber() : null,
@@ -200,37 +180,7 @@ public class ClaimAnswers {
     }
     return heard.unknown().isEmpty()
         ? null
-        : new Doubt(
-            Task.UNKNOWN_CATEGORY,
-            cut(
-                "No list of status groups has a meaning for "
-                    + String.join(", ", heard.unknown())
-                    + ". Read the answer and add the code.",
-                LONGEST_TASK));
-  }
-
-  private static String words(List<Status> statuses, Map<Code, Meaning> meanings) {
-    String words =
-        statuses.stream()
-            .limit(MOST_CODES)
-            .map(
-                one ->
-                    Stream.of(one.group(), one.detail())
-                        .filter(code -> !code.code().isEmpty())
-                        .map(code -> described(code, meanings))
-                        .collect(joining(": ")))
-            .distinct()
-            .collect(joining("; "));
-    return words.isEmpty() ? "The answer names no status." : cut(words, LONGEST_REASON);
-  }
-
-  private static String described(Code code, Map<Code, Meaning> meanings) {
-    Meaning known = meanings.get(code);
-    return known == null ? code.code() : known.description() + " (" + code.code() + ")";
-  }
-
-  private static String cut(String text, int most) {
-    return text.length() > most ? text.substring(0, most - 1) + "…" : text;
+        : new Doubt(Task.UNKNOWN_CATEGORY, StatusCodes.unknown(heard.unknown()));
   }
 
   private void settle(Map<UUID, Answer> answers) {
@@ -335,9 +285,7 @@ public class ClaimAnswers {
               "An answer came for a try that was marked as not sent. The payer may have this claim twice.");
       case NONE -> {
         Task failed = isRejected ? held.sent().failed() : null;
-        yield failed == null
-            ? answer.doubt()
-            : new Doubt(failed, cut(answer.words(), LONGEST_TASK));
+        yield failed == null ? answer.doubt() : new Doubt(failed, StatusCodes.task(answer.words()));
       }
     };
   }

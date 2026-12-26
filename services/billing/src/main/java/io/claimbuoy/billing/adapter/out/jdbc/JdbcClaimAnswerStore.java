@@ -18,6 +18,8 @@ import tools.jackson.databind.json.JsonMapper;
 @Repository
 class JdbcClaimAnswerStore implements ClaimAnswerStore {
 
+  static final String[] SILENCES = {"NO_FILE_ANSWER", "NO_CLAIM_ANSWER", "NOT_FOUND_AT_PAYER"};
+
   private final JdbcClient database;
   private final JsonMapper json;
 
@@ -129,7 +131,13 @@ class JdbcClaimAnswerStore implements ClaimAnswerStore {
                      (one ->> 'metOn')::date as met_on
                 from jsonb_array_elements(:outcomes::jsonb) one),
             known as materialized (
-              select claim.id, claim.tenant_id, claim.practice_id, claim.state, wanted.*
+              select claim.id, claim.tenant_id, claim.practice_id, claim.state, wanted.*,
+                     claim.task = any(:silences)
+                       and not exists (select from claim_submission sent
+                                         join claim_submission later
+                                           on later.claim_id = sent.claim_id and later.seq > sent.seq
+                                          and later.state not in ('OMITTED', 'ABANDONED')
+                                        where sent.id = wanted.submission) as breaks_silence
                 from wanted join claim on claim.id = wanted.claim),
             answered as (
               update claim_submission sent set state = known.answered
@@ -141,8 +149,10 @@ class JdbcClaimAnswerStore implements ClaimAnswerStore {
                                      else :now end,
                      pccn = coalesce(known.payer_number, claim.pccn),
                      task = case when claim.task = 'TWO_LIVE_CLAIMS' then claim.task
+                                 when known.breaks_silence then known.task
                                  else coalesce(known.task, claim.task) end,
                      task_reason = case when claim.task = 'TWO_LIVE_CLAIMS' then claim.task_reason
+                                        when known.breaks_silence then known.task_reason
                                         else coalesce(known.task_reason, claim.task_reason) end,
                      reject_stage = case when known.reject_over then null
                                          when known.reject ->> 'stage' is null then claim.reject_stage
@@ -156,6 +166,7 @@ class JdbcClaimAnswerStore implements ClaimAnswerStore {
                 from known
                where claim.id = known.claim and claim.state <> 'VOIDED'
                  and (claim.state <> known.to_state or known.task is not null or known.reject_over
+                      or known.breaks_silence
                       or known.reject ->> 'stage' is not null or known.payer_number is not null)),
             met as (
               update deadline due set state = 'MET', met_on = known.met_on
@@ -169,6 +180,7 @@ class JdbcClaimAnswerStore implements ClaimAnswerStore {
               from known order by claim
             """)
         .param("outcomes", json.writeValueAsString(outcomes))
+        .param("silences", SILENCES)
         .param("now", Timestamp.from(now))
         .update();
   }
@@ -178,8 +190,17 @@ class JdbcClaimAnswerStore implements ClaimAnswerStore {
     database
         .sql(
             """
-            update claim_batch set syntax_accepted_at = :at
-             where id = :batch and syntax_accepted_at is null
+            with read as (
+              update claim_batch set syntax_accepted_at = :at
+               where id = :batch and syntax_accepted_at is null returning id)
+            update claim set task = null, task_reason = null, version = version + 1
+             where task = 'NO_FILE_ANSWER'
+               and id in (select sent.claim_id from read
+                            join claim_submission sent on sent.batch_id = read.id
+                           where not exists (
+                             select from claim_submission later
+                              where later.claim_id = sent.claim_id and later.seq > sent.seq
+                                and later.state not in ('OMITTED', 'ABANDONED')))
             """)
         .param("batch", batch)
         .param("at", Timestamp.from(at))

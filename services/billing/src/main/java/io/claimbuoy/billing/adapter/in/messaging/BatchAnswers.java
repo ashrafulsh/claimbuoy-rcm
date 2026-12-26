@@ -89,7 +89,7 @@ class BatchAnswers implements EventReader {
         heard.statuses());
   }
 
-  private static boolean isIncomplete(Status one) {
+  static boolean isIncomplete(Status one) {
     return one == null || one.category() == null || one.status() == null || one.entity() == null;
   }
 

@@ -218,6 +218,11 @@ class TenantIsolationIT extends TenantIsolation {
             """
             insert into deadline (tenant_id, practice_id, kind, claim_id, due_on, basis)
             select tenant_id, practice_id, 'FILING_ORIGINAL', id, '2026-10-29', '{}' from claim
+            """,
+            """
+            insert into status_inquiry
+              (tenant_id, practice_id, claim_id, submission_id, source, requested_at)
+            select tenant_id, practice_id, claim_id, id, 'PERSON', now() from claim_submission
             """)) {
       owner.inside(() -> database.sql(sql).update());
     }
