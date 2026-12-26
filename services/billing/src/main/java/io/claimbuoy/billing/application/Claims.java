@@ -4,6 +4,7 @@ import io.claimbuoy.billing.application.ClaimStore.Batch;
 import io.claimbuoy.billing.application.ClaimStore.Detail;
 import io.claimbuoy.billing.application.ClaimStore.Due;
 import io.claimbuoy.billing.application.ClaimStore.Filter;
+import io.claimbuoy.billing.application.ClaimStore.RejectGroup;
 import io.claimbuoy.billing.application.ClaimStore.Shown;
 import io.claimbuoy.billing.application.ClaimStore.View;
 import io.claimbuoy.billing.domain.claim.Deadline;
@@ -24,6 +25,8 @@ import java.util.UUID;
 import org.springframework.transaction.annotation.Transactional;
 
 public class Claims {
+
+  private static final int MOST_GROUPS = 50;
 
   private final ClaimStore store;
   private final Scrubs scrubs;
@@ -63,6 +66,12 @@ public class Claims {
         size,
         one ->
             (filter.view() == View.FILING_NEAR ? one.due() : one.serviceDate()) + " " + one.id());
+  }
+
+  @NotAudited(because = "it counts and names nobody")
+  @Transactional(readOnly = true)
+  public List<RejectGroup> rejectGroups(UUID practice, UUID payer) {
+    return store.rejectGroups(practice, payer, MOST_GROUPS);
   }
 
   @NotAudited(because = "the check of the visit records it")

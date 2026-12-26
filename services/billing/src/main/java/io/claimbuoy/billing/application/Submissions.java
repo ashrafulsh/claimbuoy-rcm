@@ -9,8 +9,10 @@ import io.claimbuoy.billing.application.ClaimStore.Moved;
 import io.claimbuoy.billing.application.ClaimStore.NewSubmission;
 import io.claimbuoy.billing.application.ClaimStore.Omission;
 import io.claimbuoy.billing.application.ClaimStore.Prepared;
+import io.claimbuoy.billing.application.ClaimStore.Reject;
 import io.claimbuoy.billing.application.ClaimStore.Step;
 import io.claimbuoy.billing.application.ClaimStore.Task;
+import io.claimbuoy.billing.application.ClaimStore.Try;
 import io.claimbuoy.billing.application.ClaimStore.Turned;
 import io.claimbuoy.billing.domain.PayerRule;
 import io.claimbuoy.billing.domain.claim.ClaimState;
@@ -198,7 +200,9 @@ public class Submissions {
     List<Moved> moved =
         store.move(
             claims.stream()
-                .map(claim -> new Step(claim, ClaimState.QUEUED, kind, null, detail, null, null))
+                .map(
+                    claim ->
+                        new Step(claim, ClaimState.QUEUED, kind, null, detail, null, null, null))
                 .toList(),
             from,
             now);
@@ -361,13 +365,18 @@ public class Submissions {
         store.move(
             turned.stream()
                 .filter(Turned::isNewest)
-                .map(one -> step(one, ClaimState.SUBMITTED, "SENT", Map.of(), null))
+                .map(one -> step(one.sent(), ClaimState.SUBMITTED, "SENT", Map.of(), null, null))
                 .toList(),
             Set.of(ClaimState.QUEUED),
             now),
         now);
-    events.submitted(batch, turned, at);
-    turned.forEach(
+    List<Try> tries = turned.stream().map(Turned::sent).toList();
+    events.submitted(tries, at);
+    count(metrics, tries);
+  }
+
+  static void count(MeterRegistry metrics, List<Try> tries) {
+    tries.forEach(
         one ->
             metrics
                 .counter("cb.claims.submitted", "payer_kind", one.payerKind().name())
@@ -398,7 +407,8 @@ public class Submissions {
           store.turn(batch, null, SubmissionState.ABANDONED),
           "NOT_SENT",
           one -> one.hasErrors() ? ClaimState.SCRUB_FAILED : ClaimState.READY,
-          one -> "The batch was not sent.");
+          one -> "The batch was not sent.",
+          one -> null);
     }
   }
 
@@ -418,7 +428,7 @@ public class Submissions {
     Map<UUID, Left> why =
         left.stream().collect(Collectors.toMap(Left::submission, Function.identity(), (a, b) -> a));
     List<Turned> turned = store.turn(batch, why.keySet(), SubmissionState.OMITTED);
-    Function<Turned, Left> of = one -> why.get(one.submission());
+    Function<Turned, Left> of = one -> why.get(one.sent().submission());
     List<Omission> findings = new ArrayList<>();
     turned.stream()
         .filter(Turned::isNewest)
@@ -432,7 +442,8 @@ public class Submissions {
         turned,
         "LEFT_OUT",
         one -> SPECIAL.getOrDefault(of.apply(one).code(), ClaimState.SCRUB_FAILED),
-        one -> FileFault.words(of.apply(one)));
+        one -> FileFault.words(of.apply(one)),
+        one -> SPECIAL.containsKey(of.apply(one).code()) ? null : FileFault.reject(of.apply(one)));
     if (!store.hasQueued(batch)) {
       store.turnBatch(batch, BatchState.ABANDONED, "ALL_LEFT_OUT", at);
     }
@@ -442,7 +453,8 @@ public class Submissions {
       Collection<Turned> turned,
       String kind,
       Function<Turned, ClaimState> wanted,
-      Function<Turned, String> why) {
+      Function<Turned, String> why,
+      Function<Turned, Reject> reject) {
     Instant now = clock.instant();
     events.moved(
         store.move(
@@ -451,11 +463,12 @@ public class Submissions {
                 .map(
                     one ->
                         step(
-                            one,
-                            one.from().afterFailedTry(wanted.apply(one)),
+                            one.sent(),
+                            one.sent().from().afterFailedTry(wanted.apply(one)),
                             kind,
                             Map.of("reason", why.apply(one)),
-                            why.apply(one)))
+                            why.apply(one),
+                            reject.apply(one)))
                 .toList(),
             Set.of(ClaimState.QUEUED),
             now),
@@ -463,17 +476,10 @@ public class Submissions {
   }
 
   private static Step step(
-      Turned one, ClaimState to, String kind, Map<String, String> detail, String why) {
-    Task task =
-        why == null || !one.from().isDecided()
-            ? null
-            : switch (one.frequency()) {
-              case "7" -> Task.CORRECTION_FAILED;
-              case "8" -> Task.VOID_FAILED;
-              default -> Task.NEW_CLAIM_FAILED;
-            };
+      Try one, ClaimState to, String kind, Map<String, String> detail, String why, Reject reject) {
+    Task task = why == null ? null : one.failed();
     return new Step(
-        one.claim(), to, kind, one.submission(), detail, task, task == null ? null : why);
+        one.claim(), to, kind, one.submission(), detail, task, task == null ? null : why, reject);
   }
 
   @Audited(AuditAction.CLAIM_TASK_CLOSED)

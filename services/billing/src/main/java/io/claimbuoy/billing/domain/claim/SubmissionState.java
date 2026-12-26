@@ -1,18 +1,29 @@
 package io.claimbuoy.billing.domain.claim;
 
 public enum SubmissionState {
-  QUEUED,
-  SUBMITTED,
-  OMITTED,
-  ABANDONED,
-  ACCEPTED,
-  REJECTED;
+  QUEUED(5),
+  SUBMITTED(10),
+  OMITTED(0),
+  ABANDONED(0),
+  ACCEPTED(20),
+  REJECTED(25),
+  ACCEPTED_BY_PAYER(30);
+
+  private final int rank;
+
+  SubmissionState(int rank) {
+    this.rank = rank;
+  }
+
+  public boolean isOut() {
+    return rank > 0;
+  }
 
   public boolean canBecome(SubmissionState next) {
-    return switch (this) {
-      case QUEUED -> next == SUBMITTED || next == OMITTED || next == ABANDONED;
-      case SUBMITTED -> next == ACCEPTED || next == REJECTED;
-      default -> false;
-    };
+    return this == QUEUED && !next.isOut() || isOut() && next.rank > rank;
+  }
+
+  public SubmissionState after(SubmissionState answer) {
+    return isOut() && canBecome(answer) ? answer : this;
   }
 }

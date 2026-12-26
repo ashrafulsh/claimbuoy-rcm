@@ -130,6 +130,12 @@ begin
         from added cross join (values ('ZZ201', 4, 'DAY'), ('ZZ301', 2, 'LINE')) edit (code, most, basis)
        where kind = 'UNIT_EDIT';
 
+    update code_entry set attributes = jsonb_build_object('role', demo.role)
+      from code_set, (values ('ZZA1', 'ACCEPTED'), ('ZZA2', 'ACCEPTED'), ('ZZA3', 'REJECTED'),
+                             ('ZZP1', 'PENDING'), ('ZZF1', 'FINALIZED')) demo (code, role)
+     where code_set.id = code_entry.code_set_id and code_set.kind = 'CLAIM_STATUS_CATEGORY'
+       and code_set.version = 'demo-1' and code_entry.code = demo.code and code_entry.attributes is null;
+
     insert into outbox (id, tenant_id, channel, destination, msg_key, type, payload, created_at)
       select id, here, 'KAFKA', 'cb.billing.reference.v1', here || ':' || entity, type,
              jsonb_strip_nulls(jsonb_build_object(

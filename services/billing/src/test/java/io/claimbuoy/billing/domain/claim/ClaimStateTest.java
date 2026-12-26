@@ -19,10 +19,13 @@ class ClaimStateTest {
   private static final Map<String, String> CLAIM =
       Map.ofEntries(
           Map.entry("DRAFT", "SCRUB_FAILED READY VOIDED"),
-          Map.entry("SCRUB_FAILED", "READY VOIDED"),
-          Map.entry("READY", "SCRUB_FAILED QUEUED VOIDED"),
+          Map.entry("SCRUB_FAILED", "READY ACCEPTED_BY_PAYER VOIDED"),
+          Map.entry("READY", "SCRUB_FAILED QUEUED ACCEPTED_BY_PAYER VOIDED"),
           Map.entry(
-              "QUEUED", "DRAFT SCRUB_FAILED READY SUBMITTED REJECTED VOIDED CLOSED " + DECIDED),
+              "QUEUED",
+              "DRAFT SCRUB_FAILED READY SUBMITTED ACCEPTED_BY_CLEARINGHOUSE ACCEPTED_BY_PAYER"
+                  + " REJECTED VOIDED CLOSED "
+                  + DECIDED),
           Map.entry(
               "SUBMITTED",
               "QUEUED ACCEPTED_BY_CLEARINGHOUSE ACCEPTED_BY_PAYER REJECTED VOIDED CLOSED "
@@ -30,21 +33,22 @@ class ClaimStateTest {
           Map.entry(
               "ACCEPTED_BY_CLEARINGHOUSE", "ACCEPTED_BY_PAYER REJECTED VOIDED CLOSED " + DECIDED),
           Map.entry("ACCEPTED_BY_PAYER", "REJECTED VOIDED CLOSED " + DECIDED),
-          Map.entry("REJECTED", "SCRUB_FAILED READY VOIDED " + DECIDED),
-          Map.entry("ADJUDICATED_PAID", "QUEUED CLOSED VOIDED " + DECIDED),
-          Map.entry("ADJUDICATED_PARTIAL", "QUEUED CLOSED VOIDED " + DECIDED),
-          Map.entry("ADJUDICATED_DENIED", "QUEUED CLOSED VOIDED " + DECIDED),
-          Map.entry("CLOSED", "QUEUED VOIDED " + DECIDED),
+          Map.entry("REJECTED", "SCRUB_FAILED READY ACCEPTED_BY_PAYER VOIDED " + DECIDED),
+          Map.entry("ADJUDICATED_PAID", "QUEUED ACCEPTED_BY_PAYER CLOSED VOIDED " + DECIDED),
+          Map.entry("ADJUDICATED_PARTIAL", "QUEUED ACCEPTED_BY_PAYER CLOSED VOIDED " + DECIDED),
+          Map.entry("ADJUDICATED_DENIED", "QUEUED ACCEPTED_BY_PAYER CLOSED VOIDED " + DECIDED),
+          Map.entry("CLOSED", "QUEUED ACCEPTED_BY_PAYER VOIDED " + DECIDED),
           Map.entry("VOIDED", ""));
 
   private static final Map<String, String> SUBMISSION =
       Map.of(
-          "QUEUED", "SUBMITTED OMITTED ABANDONED",
-          "SUBMITTED", "ACCEPTED REJECTED",
+          "QUEUED", "SUBMITTED OMITTED ABANDONED ACCEPTED REJECTED ACCEPTED_BY_PAYER",
+          "SUBMITTED", "ACCEPTED REJECTED ACCEPTED_BY_PAYER",
           "OMITTED", "",
           "ABANDONED", "",
-          "ACCEPTED", "",
-          "REJECTED", "");
+          "ACCEPTED", "REJECTED ACCEPTED_BY_PAYER",
+          "REJECTED", "ACCEPTED_BY_PAYER",
+          "ACCEPTED_BY_PAYER", "");
 
   static Stream<Arguments> claims() {
     return Arrays.stream(ClaimState.values())

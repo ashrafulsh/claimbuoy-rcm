@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.claimbuoy.billing.Api.Answer;
 import io.claimbuoy.billing.application.RuleSets;
+import io.claimbuoy.platform.messaging.Event;
 import io.claimbuoy.platform.messaging.EventReader;
 import io.claimbuoy.testkit.RoundTrips;
 import java.util.Arrays;
@@ -12,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,6 +39,9 @@ class ClaimRoundTripsIT {
   @Autowired private RoundTrips trips;
   @Autowired private RuleSets rules;
   @Autowired private List<EventReader> readers;
+
+  private static final Map<String, Object> REJECTED =
+      Map.of("stage", "SYNTAX", "code", "R", "issues", List.of("CLM @22:2 1"));
 
   private ClaimOffice office;
 
@@ -94,6 +99,50 @@ class ClaimRoundTripsIT {
     assertThat(many - all.length * names)
         .as("%s", String.join("\n", trips.seen()))
         .isEqualTo(one - names);
+  }
+
+  @Test
+  void fiftyAnswersAreSettledAsOneIs() {
+    office.listStatuses();
+    UUID[] alone = office.copies(1);
+    office.queued(alone);
+    Event[] single = rejects(alone);
+    int one = trips.during(() -> office.tell(single));
+    UUID[] all = office.copies(50);
+    office.queued(all);
+    Event[] many = rejects(all);
+
+    int told = trips.during(() -> office.tell(many));
+
+    assertThat(told)
+        .as("%s", String.join("\n", trips.seen()))
+        .isEqualTo(one)
+        .isLessThanOrEqualTo(7 + 2);
+    assertThat(
+            office.rows(
+                "select state || ' ' || count(*) from claim where state = 'REJECTED' group by state"))
+        .containsExactly("REJECTED 51");
+  }
+
+  private Event[] rejects(UUID... claims) {
+    return Stream.of(claims)
+        .map(
+            one ->
+                office.answer(
+                    office.newest(one), Map.of(), ClaimOffice.status("ZZA3", "ZZS01", "IL")))
+        .toArray(Event[]::new);
+  }
+
+  @Test
+  void aRejectedFileCostsTheSameForFiftyClaims() {
+    UUID alone = office.copies(1)[0];
+    UUID first = office.queued(alone);
+    int one = trips.during(() -> office.tell("BatchRejected", first, REJECTED));
+    UUID second = office.queued(office.copies(50));
+
+    int many = trips.during(() -> office.tell("BatchRejected", second, REJECTED));
+
+    assertThat(many).as("%s", String.join("\n", trips.seen())).isEqualTo(one);
   }
 
   @Test

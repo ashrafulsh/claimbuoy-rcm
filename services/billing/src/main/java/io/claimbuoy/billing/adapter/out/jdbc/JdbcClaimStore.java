@@ -7,6 +7,7 @@ import io.claimbuoy.billing.domain.Encounter;
 import io.claimbuoy.billing.domain.Payer;
 import io.claimbuoy.billing.domain.claim.ClaimState;
 import io.claimbuoy.billing.domain.claim.Deadline;
+import io.claimbuoy.billing.domain.claim.RejectStage;
 import io.claimbuoy.billing.domain.claim.SubmissionState;
 import io.claimbuoy.billing.domain.pricing.PriceStep;
 import io.claimbuoy.billing.domain.pricing.PricedLine;
@@ -234,7 +235,7 @@ class JdbcClaimStore implements ClaimStore {
               select (step ->> 'claim')::uuid as claim, step ->> 'to' as to_state,
                      step ->> 'kind' as kind, (step ->> 'submission')::uuid as submission,
                      coalesce(step -> 'detail', '{}') as detail, step ->> 'task' as task,
-                     step ->> 'taskReason' as task_reason
+                     step ->> 'taskReason' as task_reason, step -> 'reject' as reject
                 from jsonb_array_elements(:steps::jsonb) step),
             held as materialized (
               select claim.id, claim.state from claim
@@ -243,10 +244,21 @@ class JdbcClaimStore implements ClaimStore {
             moved as (
               update claim
                  set state = wanted.to_state, state_at = :now, version = version + 1,
-                     task = case when wanted.to_state = 'QUEUED' then null
+                     task = case when claim.task = 'TWO_LIVE_CLAIMS' then claim.task
+                                 when wanted.to_state = 'QUEUED' then null
                                  else coalesce(wanted.task, claim.task) end,
-                     task_reason = case when wanted.to_state = 'QUEUED' then null
-                                        else coalesce(wanted.task_reason, claim.task_reason) end
+                     task_reason = case when claim.task = 'TWO_LIVE_CLAIMS' then claim.task_reason
+                                        when wanted.to_state = 'QUEUED' then null
+                                        else coalesce(wanted.task_reason, claim.task_reason) end,
+                     reject_stage = case when wanted.to_state = 'QUEUED' then null
+                                         when wanted.reject ->> 'stage' is null then claim.reject_stage
+                                         else wanted.reject ->> 'stage' end,
+                     reject_codes = case when wanted.to_state = 'QUEUED' then null
+                                         when wanted.reject ->> 'stage' is null then claim.reject_codes
+                                         else wanted.reject -> 'codes' end,
+                     reject_reason = case when wanted.to_state = 'QUEUED' then null
+                                          when wanted.reject ->> 'stage' is null then claim.reject_reason
+                                          else wanted.reject ->> 'reason' end
                 from held join wanted on wanted.claim = held.id
                where claim.id = held.id and held.state <> wanted.to_state
               returning claim.id, claim.tenant_id, claim.practice_id, claim.encounter_id,
@@ -461,7 +473,7 @@ class JdbcClaimStore implements ClaimStore {
               update claim_submission set state = :to
                where batch_id = :batch and state = 'QUEUED'
                  and (cast(:ids as uuid[]) is null or id = any(:ids))
-              returning id, claim_id, practice_id, seq, pcn, frequency, from_state)
+              returning id, claim_id, practice_id, batch_id, seq, pcn, frequency, from_state)
             select turned.*, payer.kind,
                    not exists (select from claim_submission later
                                 where later.claim_id = turned.claim_id
@@ -479,18 +491,21 @@ class JdbcClaimStore implements ClaimStore {
         .param("ids", submissions == null ? null : submissions.toArray(UUID[]::new))
         .query(
             (row, number) ->
-                new Turned(
-                    row.getObject("id", UUID.class),
-                    row.getObject("claim_id", UUID.class),
-                    row.getObject("practice_id", UUID.class),
-                    row.getInt("seq"),
-                    row.getString("pcn"),
-                    row.getString("frequency"),
-                    ClaimState.valueOf(row.getString("from_state")),
-                    row.getBoolean("newest"),
-                    row.getBoolean("broken"),
-                    Payer.Kind.valueOf(row.getString("kind"))))
+                new Turned(sent(row), row.getBoolean("newest"), row.getBoolean("broken")))
         .list();
+  }
+
+  static Try sent(ResultSet row) throws SQLException {
+    return new Try(
+        row.getObject("id", UUID.class),
+        row.getObject("claim_id", UUID.class),
+        row.getObject("practice_id", UUID.class),
+        row.getObject("batch_id", UUID.class),
+        row.getInt("seq"),
+        row.getString("pcn"),
+        row.getString("frequency"),
+        ClaimState.valueOf(row.getString("from_state")),
+        Payer.Kind.valueOf(row.getString("kind")));
   }
 
   @Override
@@ -550,7 +565,8 @@ class JdbcClaimStore implements ClaimStore {
               update claim set task = 'ARRIVED_LATE', task_reason = :reason, version = version + 1
                 from claim_submission sent
                where sent.batch_id = :batch and sent.state = 'ABANDONED' and claim.id = sent.claim_id
-                 and claim.state <> 'VOIDED' and claim.task is distinct from 'ARRIVED_LATE'
+                 and claim.state <> 'VOIDED'
+                 and (claim.task is null or claim.task not in ('ARRIVED_LATE', 'TWO_LIVE_CLAIMS'))
               returning claim.id, claim.tenant_id, claim.practice_id, claim.state,
                         sent.id as submission)
             insert into claim_event
@@ -671,7 +687,7 @@ class JdbcClaimStore implements ClaimStore {
           case READY -> "claim.state = 'READY'";
           case ON_THE_WAY ->
               "claim.state in ('QUEUED', 'SUBMITTED', 'ACCEPTED_BY_CLEARINGHOUSE', 'ACCEPTED_BY_PAYER')";
-          case REJECTED -> "claim.state = 'REJECTED'";
+          case REJECTED -> "claim.reject_stage is not null and claim.state <> 'VOIDED'";
           case NO_ANSWER ->
               "claim.state = 'SUBMITTED' and claim.state_at < cast(:now as timestamptz) - interval '7 days'";
           case NEEDS_PERSON -> "claim.task is not null";
@@ -692,6 +708,7 @@ class JdbcClaimStore implements ClaimStore {
                   on due.claim_id = claim.id and due.kind = 'FILING_ORIGINAL'
                  and due.practice_id = claim.practice_id
                where claim.practice_id = :practice and cast(:now as timestamptz) is not null
+                 and (cast(:code as text) is null or claim.reject_codes ->> 0 = :code)
                  and (cast(:payer as uuid) is null or claim.payer_id = :payer)
                  and (cast(:day as date) is null
                       or (%1$s, claim.id) > (cast(:day as date), cast(:after as uuid)))
@@ -709,6 +726,7 @@ class JdbcClaimStore implements ClaimStore {
                     isNear ? "due.due_on" : "claim.service_date", isNear ? "" : "left", wanted))
         .param("practice", filter.practice())
         .param("payer", filter.payer())
+        .param("code", filter.rejectCode())
         .param("now", Timestamp.from(now))
         .param("day", after == null ? null : after.day())
         .param("after", after == null ? null : after.id())
@@ -735,7 +753,45 @@ class JdbcClaimStore implements ClaimStore {
         row.getObject("expected_cents", Long.class),
         row.getObject("due_on", LocalDate.class),
         due == null ? null : Deadline.State.valueOf(due),
-        task == null ? null : Task.valueOf(task));
+        task == null ? null : Task.valueOf(task),
+        reject(row));
+  }
+
+  private Reject reject(ResultSet row) throws SQLException {
+    String stage = row.getString("reject_stage");
+    return stage == null
+        ? null
+        : new Reject(
+            RejectStage.valueOf(stage),
+            List.of(json.readValue(row.getString("reject_codes"), String[].class)),
+            row.getString("reject_reason"));
+  }
+
+  @Override
+  public List<RejectGroup> rejectGroups(UUID practice, UUID payer, int most) {
+    return database
+        .sql(
+            """
+            select reject_stage, reject_codes ->> 0 as code, min(reject_reason) as reason,
+                   count(*) as claims, sum(charge_cents) as cents
+              from claim
+             where practice_id = :practice and reject_stage is not null and state <> 'VOIDED'
+               and (cast(:payer as uuid) is null or payer_id = :payer)
+             group by reject_stage, reject_codes ->> 0
+             order by count(*) desc, code limit :most
+            """)
+        .param("practice", practice)
+        .param("payer", payer)
+        .param("most", most)
+        .query(
+            (row, number) ->
+                new RejectGroup(
+                    RejectStage.valueOf(row.getString("reject_stage")),
+                    row.getString("code"),
+                    row.getString("reason"),
+                    row.getInt("claims"),
+                    row.getLong("cents")))
+        .list();
   }
 
   @Override
@@ -754,6 +810,7 @@ class JdbcClaimStore implements ClaimStore {
         .query(
             (row, number) -> {
               Timestamp sent = row.getTimestamp("sent_at");
+              Timestamp readable = row.getTimestamp("syntax_accepted_at");
               return new Batch(
                   row.getObject("id", UUID.class),
                   row.getObject("practice_id", UUID.class),
@@ -764,6 +821,7 @@ class JdbcClaimStore implements ClaimStore {
                   row.getTimestamp("state_at").toInstant(),
                   row.getInt("claims"),
                   sent == null ? null : sent.toInstant(),
+                  readable == null ? null : readable.toInstant(),
                   row.getTimestamp("created_at").toInstant(),
                   json.readValue(row.getString("counts"), COUNTS));
             })
@@ -883,7 +941,7 @@ class JdbcClaimStore implements ClaimStore {
             """
             select exists (select from claim_submission
                             where coverage_id = :coverage
-                              and state in ('QUEUED', 'SUBMITTED', 'ACCEPTED'))
+                              and state in ('QUEUED', 'SUBMITTED', 'ACCEPTED', 'ACCEPTED_BY_PAYER'))
             """)
         .param("coverage", coverage)
         .query(Boolean.class)

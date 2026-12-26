@@ -8,6 +8,10 @@ import io.claimbuoy.billing.adapter.in.web.generated.ClaimDeadline;
 import io.claimbuoy.billing.adapter.in.web.generated.ClaimEvent;
 import io.claimbuoy.billing.adapter.in.web.generated.ClaimLine;
 import io.claimbuoy.billing.adapter.in.web.generated.ClaimPage;
+import io.claimbuoy.billing.adapter.in.web.generated.ClaimReject;
+import io.claimbuoy.billing.adapter.in.web.generated.ClaimRejectGroup;
+import io.claimbuoy.billing.adapter.in.web.generated.ClaimRejectStage;
+import io.claimbuoy.billing.adapter.in.web.generated.ClaimRejects;
 import io.claimbuoy.billing.adapter.in.web.generated.ClaimRow;
 import io.claimbuoy.billing.adapter.in.web.generated.ClaimState;
 import io.claimbuoy.billing.adapter.in.web.generated.ClaimSubmission;
@@ -51,18 +55,40 @@ class ClaimController implements ClaimsApi {
 
   @Override
   public ResponseEntity<ClaimPage> listClaims(
-      UUID practiceId, ClaimView view, UUID payerId, Integer limit, String cursor) {
+      UUID practiceId,
+      ClaimView view,
+      UUID payerId,
+      String rejectCode,
+      Integer limit,
+      String cursor) {
     Page<Shown> page =
         claims.page(
             new Filter(
                 view == null ? ClaimStore.View.ALL : ClaimStore.View.valueOf(view.name()),
                 practiceId,
-                payerId),
+                payerId,
+                rejectCode),
             limit,
             cursor);
     return ResponseEntity.ok(
         new ClaimPage(page.items().stream().map(ClaimController::shown).toList())
             .next(page.next()));
+  }
+
+  @Override
+  public ResponseEntity<ClaimRejects> listClaimRejects(UUID practiceId, UUID payerId) {
+    return ResponseEntity.ok(
+        new ClaimRejects(
+            claims.rejectGroups(practiceId, payerId).stream()
+                .map(
+                    one ->
+                        new ClaimRejectGroup(
+                            ClaimRejectStage.valueOf(one.stage().name()),
+                            one.code(),
+                            one.reason(),
+                            one.claims(),
+                            one.chargeCents()))
+                .toList()));
   }
 
   @Override
@@ -165,8 +191,12 @@ class ClaimController implements ClaimsApi {
             batch.at(),
             batch.count(io.claimbuoy.billing.domain.claim.SubmissionState.QUEUED),
             batch.count(io.claimbuoy.billing.domain.claim.SubmissionState.SUBMITTED),
-            batch.count(io.claimbuoy.billing.domain.claim.SubmissionState.OMITTED))
+            batch.count(io.claimbuoy.billing.domain.claim.SubmissionState.OMITTED),
+            batch.count(io.claimbuoy.billing.domain.claim.SubmissionState.ACCEPTED)
+                + batch.count(io.claimbuoy.billing.domain.claim.SubmissionState.ACCEPTED_BY_PAYER),
+            batch.count(io.claimbuoy.billing.domain.claim.SubmissionState.REJECTED))
         .code(batch.code())
+        .readableAt(batch.readableAt())
         .sentAt(batch.sentAt());
   }
 
@@ -186,7 +216,14 @@ class ClaimController implements ClaimsApi {
         .expectedCents(one.expectedCents())
         .dueOn(one.due())
         .deadline(one.deadline() == null ? null : DeadlineState.valueOf(one.deadline().name()))
-        .task(one.task() == null ? null : ClaimTask.valueOf(one.task().name()));
+        .task(one.task() == null ? null : ClaimTask.valueOf(one.task().name()))
+        .reject(shown(one.reject()));
+  }
+
+  private static ClaimReject shown(ClaimStore.Reject one) {
+    return one == null
+        ? null
+        : new ClaimReject(ClaimRejectStage.valueOf(one.stage().name()), one.codes(), one.reason());
   }
 
   private static Claim shown(Detail claim) {

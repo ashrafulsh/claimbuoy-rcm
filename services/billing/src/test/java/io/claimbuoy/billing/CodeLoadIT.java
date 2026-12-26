@@ -95,6 +95,24 @@ class CodeLoadIT {
   }
 
   @Test
+  void aStatusCategoryKeepsWhatItMeans() {
+    UUID id = announce("CLAIM_STATUS_CATEGORY", "v1", "2026-01-01", null);
+
+    Answer loaded =
+        load(id, HEADER.replace("\n", ",role\n") + "ZZA3,Demo rejected,2026-01-01,,REJECTED\n");
+
+    assertThat(loaded.body().path("status").asString()).isEqualTo("CHECKED");
+    assertThat(
+            office.inside(
+                () ->
+                    database
+                        .sql("select attributes ->> 'role' from code_entry")
+                        .query(String.class)
+                        .list()))
+        .containsExactly("REJECTED");
+  }
+
+  @Test
   void aCheckedListIsFoundAfterItWasSwitchedOn() {
     UUID id = announce("PROCEDURE", "v1", "2026-01-01", null);
     Answer loaded =

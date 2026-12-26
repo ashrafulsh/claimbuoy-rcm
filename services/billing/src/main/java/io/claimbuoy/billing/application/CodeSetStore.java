@@ -5,6 +5,7 @@ import io.claimbuoy.billing.domain.ChargeNote;
 import io.claimbuoy.billing.domain.CodeRow;
 import io.claimbuoy.billing.domain.CodeSet;
 import io.claimbuoy.billing.domain.Days;
+import io.claimbuoy.billing.domain.claim.CategoryRole;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -17,6 +18,10 @@ public interface CodeSetStore {
   record Found(String code, String description) {}
 
   record Listed(String code, String description, Days effective) {}
+
+  record Code(CodeSet.Kind kind, String code) {}
+
+  record Meaning(String description, CategoryRole role) {}
 
   CodeSet add(CodeSet wanted);
 
@@ -51,6 +56,8 @@ public interface CodeSetStore {
   Set<String> known(CodeSet.Kind kind, Map<String, LocalDate> codes);
 
   Map<String, String> described(CodeSet.Kind kind, Set<String> codes, LocalDate day);
+
+  Map<Code, Meaning> meanings(Set<Code> codes, LocalDate day);
 
   List<ChargeNote.UnitLimit> unitLimits(Set<String> codes, LocalDate day);
 

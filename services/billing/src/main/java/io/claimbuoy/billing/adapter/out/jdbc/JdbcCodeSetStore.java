@@ -9,12 +9,14 @@ import io.claimbuoy.billing.domain.CodeRow;
 import io.claimbuoy.billing.domain.CodeSet;
 import io.claimbuoy.billing.domain.CodeSet.Status;
 import io.claimbuoy.billing.domain.Days;
+import io.claimbuoy.billing.domain.claim.CategoryRole;
 import io.claimbuoy.platform.tenancy.TenantContext;
 import io.claimbuoy.platform.web.Problems;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -151,11 +153,13 @@ class JdbcCodeSetStore implements CodeSetStore {
         set,
         lines(rows),
         """
-        insert into code_entry (tenant_id, code_set_id, code, description, effective)
-        select :tenant, :set, code, description, daterange(first, last, '[]') from given
+        insert into code_entry (tenant_id, code_set_id, code, description, effective, attributes)
+        select :tenant, :set, code, description, daterange(first, last, '[]'),
+               case when role is not null then jsonb_build_object('role', role) end
+          from given
         """,
-        "unnest(:lines, :codes, :descriptions, :first::date[], :last::date[])"
-            + " as given (line, code, description, first, last)",
+        "unnest(:lines, :codes, :descriptions, :first::date[], :last::date[], :roles)"
+            + " as given (line, code, description, first, last, role)",
         """
         select 1 from code_entry old
          where old.code_set_id = :set and old.code = given.code
@@ -165,6 +169,7 @@ class JdbcCodeSetStore implements CodeSetStore {
         Map.of(
             "codes", texts(rows, CodeRow.Entry::code),
             "descriptions", texts(rows, CodeRow.Entry::description),
+            "roles", texts(rows, row -> Objects.toString(row.role(), null)),
             "first", texts(rows, row -> row.effective().first().toString()),
             "last", texts(rows, row -> Objects.toString(row.effective().last(), null))));
   }
@@ -351,6 +356,35 @@ class JdbcCodeSetStore implements CodeSetStore {
         .list()
         .stream()
         .collect(Collectors.toMap(Found::code, Found::description, (first, second) -> first));
+  }
+
+  @Override
+  public Map<Code, Meaning> meanings(Set<Code> codes, LocalDate day) {
+    List<Code> asked = List.copyOf(codes);
+    Map<Code, Meaning> found = new HashMap<>();
+    database
+        .sql(
+            """
+            select wanted.kind, wanted.code, entry.description, entry.attributes ->> 'role' as role
+              from unnest(:kinds::text[], :codes::text[]) wanted (kind, code)
+              join code_set on code_set.kind = wanted.kind and code_set.status = 'ACTIVE'
+               and code_set.effective @> cast(:day as date)
+              join code_entry entry on entry.code_set_id = code_set.id
+               and entry.code = wanted.code and entry.effective @> cast(:day as date)
+            """)
+        .param("kinds", asked.stream().map(one -> one.kind().name()).toArray(String[]::new))
+        .param("codes", asked.stream().map(Code::code).toArray(String[]::new))
+        .param("day", day)
+        .query(
+            row -> {
+              String role = row.getString("role");
+              found.put(
+                  new Code(CodeSet.Kind.valueOf(row.getString("kind")), row.getString("code")),
+                  new Meaning(
+                      row.getString("description"),
+                      role == null ? null : CategoryRole.valueOf(role)));
+            });
+    return found;
   }
 
   @Override

@@ -5,6 +5,7 @@ import io.claimbuoy.billing.domain.Patient;
 import io.claimbuoy.billing.domain.Payer;
 import io.claimbuoy.billing.domain.claim.ClaimState;
 import io.claimbuoy.billing.domain.claim.Deadline;
+import io.claimbuoy.billing.domain.claim.RejectStage;
 import io.claimbuoy.billing.domain.claim.SubmissionState;
 import io.claimbuoy.billing.domain.pricing.PriceStep;
 import io.claimbuoy.billing.domain.pricing.PricedLine;
@@ -34,7 +35,10 @@ public interface ClaimStore {
     CORRECTION_FAILED,
     VOID_FAILED,
     NEW_CLAIM_FAILED,
-    ARRIVED_LATE
+    ARRIVED_LATE,
+    ANSWER_CONFLICT,
+    TWO_LIVE_CLAIMS,
+    UNKNOWN_CATEGORY
   }
 
   enum BatchState {
@@ -74,6 +78,12 @@ public interface ClaimStore {
       boolean isTimed,
       int version) {}
 
+  record Reject(RejectStage stage, List<String> codes, String reason) {
+    public Reject {
+      codes = List.copyOf(codes);
+    }
+  }
+
   record Step(
       UUID claim,
       ClaimState to,
@@ -81,10 +91,11 @@ public interface ClaimStore {
       UUID submission,
       Map<String, String> detail,
       Task task,
-      String taskReason) {
+      String taskReason,
+      Reject reject) {
 
     static Step to(UUID claim, ClaimState to, String kind) {
-      return new Step(claim, to, kind, null, Map.of(), null, null);
+      return new Step(claim, to, kind, null, Map.of(), null, null, null);
     }
   }
 
@@ -103,21 +114,35 @@ public interface ClaimStore {
       ClaimState from,
       Prepared prepared) {}
 
-  record Turned(
+  record Try(
       UUID submission,
       UUID claim,
       UUID practice,
+      UUID batch,
       int seq,
       String pcn,
       String frequency,
       ClaimState from,
-      boolean isNewest,
-      boolean hasErrors,
-      Payer.Kind payerKind) {}
+      Payer.Kind payerKind) {
+
+    Task failed() {
+      return !from.isDecided()
+          ? null
+          : switch (frequency) {
+            case "7" -> Task.CORRECTION_FAILED;
+            case "8" -> Task.VOID_FAILED;
+            default -> Task.NEW_CLAIM_FAILED;
+          };
+    }
+  }
+
+  record Turned(Try sent, boolean isNewest, boolean hasErrors) {}
 
   record Omission(UUID submission, Integer line, String message, Map<String, String> inputs) {}
 
-  record Filter(View view, UUID practice, UUID payer) {}
+  record Filter(View view, UUID practice, UUID payer, String rejectCode) {}
+
+  record RejectGroup(RejectStage stage, String code, String reason, int claims, long chargeCents) {}
 
   record Shown(
       UUID id,
@@ -133,7 +158,8 @@ public interface ClaimStore {
       Long expectedCents,
       LocalDate due,
       Deadline.State deadline,
-      Task task) {}
+      Task task,
+      Reject reject) {}
 
   record Line(
       UUID id,
@@ -201,6 +227,7 @@ public interface ClaimStore {
       Instant stateAt,
       int claims,
       Instant sentAt,
+      Instant readableAt,
       Instant at,
       Map<SubmissionState, Integer> submissions) {
 
@@ -274,6 +301,8 @@ public interface ClaimStore {
   Optional<Detail> detail(UUID claim);
 
   List<Shown> page(Filter filter, EncounterStore.Place after, int most, Instant now);
+
+  List<RejectGroup> rejectGroups(UUID practice, UUID payer, int most);
 
   List<Batch> batches(Collection<UUID> ids);
 
