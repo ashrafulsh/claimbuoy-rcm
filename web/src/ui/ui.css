@@ -510,6 +510,11 @@ section + .cb-facts {
     border-bottom: 1px solid var(--cb-line);
   }
 }
+:is(p:not(.cb-facts-line), .cb-levels) a:not(.ant-btn) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .cb-reasons {
   max-width: 900px;
   margin: 0 0 var(--cb-space-4);

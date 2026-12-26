@@ -150,7 +150,7 @@ test('finding explains and links to the field', async ({ page, browser }) => {
   await manager.getByRole('combobox', { name: 'Client in view' }).click()
   await manager.locator('.ant-select-dropdown:visible .ant-select-item-option', { hasText: '(QFP)' }).click()
   await manager.getByRole('table', { name: 'Rules with findings' }).getByRole('link', { name: 'AUTH-001' }).click()
-  await expect(manager.getByRole('table', { name: 'Findings' })).toContainText('Line 1: ZZ301 needs an authorization.')
+  await expect(manager.getByRole('table', { name: 'Findings', exact: true })).toContainText('Line 1: ZZ301 needs an authorization.')
   expect(await seriousFindings(manager)).toEqual([])
   await manager.close()
 })
