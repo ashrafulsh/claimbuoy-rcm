@@ -64,41 +64,6 @@ class JdbcScrubStore implements ScrubStore {
     private final Set<Integer> duplicates = new HashSet<>();
   }
 
-  private static final String HEADS =
-      """
-      select visit.id, visit.practice_id, visit.state, visit.service_date, visit.place_of_service,
-             practice.code as practice, practice.time_zone, provider.npi, provider.taxonomy,
-             patient.id as patient_id, patient.birth_date_enc,
-             patient.address_enc is not null as has_address,
-             cover.order_no, cover.relationship, payer.electronic_id, payer.kind,
-             rule.filing_unit, rule.filing_value, rule.auth_required_masks,
-             (select min(abs(seen.on_date - visit.service_date)) from eligibility_check seen
-               where seen.coverage_id = cover.id and seen.state = 'ACTIVE') as eligibility_days,
-             array(select code from encounter_diagnosis
-                    where encounter_id = visit.id order by position) as diagnoses,
-             (select coalesce(jsonb_agg(
-                       jsonb_build_object('code', code, 'modifiers', modifiers, 'units', units,
-                                          'cents', charge_cents, 'pointers', pointers)
-                       order by line_no), '[]')
-                from charge_line where encounter_id = visit.id)::text as lines
-        from encounter visit
-        join practice on practice.id = visit.practice_id
-        join provider on provider.id = visit.provider_id
-        join patient on patient.id = visit.patient_id
-        left join lateral (
-          select * from coverage known
-           where known.patient_id = visit.patient_id
-             and (known.id = visit.coverage_id
-                  or visit.state = 'OPEN' and known.status = 'ACTIVE'
-                     and known.effective @> visit.service_date)
-           order by known.order_no limit 1) cover on true
-        left join payer on payer.id = cover.payer_id
-        left join payer_rule rule
-          on rule.payer_id = cover.payer_id and rule.effective @> visit.service_date
-       where visit.id = any(:ids)
-       order by visit.id
-      """;
-
   private static final String CODES =
       """
       with visit as (
@@ -237,7 +202,40 @@ class JdbcScrubStore implements ScrubStore {
               of.apply(row.getObject("visit", UUID.class)).duplicates.add(row.getInt(2) - 1);
             });
     return database
-        .sql(HEADS)
+        .sql(
+            """
+      select visit.id, visit.practice_id, visit.state, visit.service_date, visit.place_of_service,
+             practice.code as practice, practice.time_zone, provider.npi, provider.taxonomy,
+             patient.id as patient_id, patient.birth_date_enc,
+             patient.address_enc is not null as has_address,
+             cover.order_no, cover.relationship, payer.electronic_id, payer.kind,
+             rule.filing_unit, rule.filing_value, rule.auth_required_masks,
+             (select min(abs(seen.on_date - visit.service_date)) from eligibility_check seen
+               where seen.coverage_id = cover.id and seen.state = 'ACTIVE') as eligibility_days,
+             array(select code from encounter_diagnosis
+                    where encounter_id = visit.id order by position) as diagnoses,
+             (select coalesce(jsonb_agg(
+                       jsonb_build_object('code', code, 'modifiers', modifiers, 'units', units,
+                                          'cents', charge_cents, 'pointers', pointers)
+                       order by line_no), '[]')
+                from charge_line where encounter_id = visit.id)::text as lines
+        from encounter visit
+        join practice on practice.id = visit.practice_id
+        join provider on provider.id = visit.provider_id
+        join patient on patient.id = visit.patient_id
+        left join lateral (
+          select * from coverage known
+           where known.patient_id = visit.patient_id
+             and (known.id = visit.coverage_id
+                  or visit.state = 'OPEN' and known.status = 'ACTIVE'
+                     and known.effective @> visit.service_date)
+           order by known.order_no limit 1) cover on true
+        left join payer on payer.id = cover.payer_id
+        left join payer_rule rule
+          on rule.payer_id = cover.payer_id and rule.effective @> visit.service_date
+       where visit.id = any(:ids)
+       order by visit.id
+      """)
         .param("ids", ids)
         .query((row, number) -> facts(row, of.apply(row.getObject("id", UUID.class))))
         .list();

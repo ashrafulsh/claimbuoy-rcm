@@ -314,13 +314,11 @@ public class RuleSets {
             run.ruleSet(), 0, compile(transaction.execute(status -> store.rules(run.ruleSet()))));
     List<UUID> latest = transaction.execute(status -> visits.latestFinal(MOST_VISITS));
     Map<String, Trial> trials = new TreeMap<>();
-    latest.stream()
-        .gather(Gatherers.windowFixed(AT_ONCE))
-        .forEach(
-            slice ->
-                transaction
-                    .execute(status -> visits.facts(slice))
-                    .forEach(facts -> compare(facts, now, next, trials)));
+    for (List<UUID> slice : latest.stream().gather(Gatherers.windowFixed(AT_ONCE)).toList()) {
+      transaction
+          .execute(status -> visits.facts(slice))
+          .forEach(facts -> compare(facts, now, next, trials));
+    }
     List<Tried> results = trials.values().stream().map(Trial::told).toList();
     transaction.executeWithoutResult(
         status -> store.endTest(run.id(), TestState.DONE, latest.size(), results, clock.instant()));
