@@ -4,7 +4,10 @@ import io.claimbuoy.payersim.application.ClaimStore;
 import io.claimbuoy.payersim.domain.Answers.Checked;
 import io.claimbuoy.payersim.domain.Scenario;
 import io.claimbuoy.payersim.domain.SentClaim;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -50,15 +53,32 @@ class JdbcClaimStore implements ClaimStore {
             claims.stream()
                 .map(one -> Scenario.of(one.memberId()) == Scenario.REFUSED_AT_FIRST)
                 .toArray(Boolean[]::new))
-        .query(
-            (row, number) ->
-                new Checked(
-                    row.getString("pcn"),
-                    row.getString("member_id"),
-                    row.getLong("charge_cents"),
-                    row.getString("payer_ref"),
-                    row.getBoolean("is_refused")))
+        .query(JdbcClaimStore::checked)
         .list();
+  }
+
+  private static Checked checked(ResultSet row, int number) throws SQLException {
+    return new Checked(
+        row.getString("pcn"),
+        row.getString("member_id"),
+        row.getLong("charge_cents"),
+        row.getString("payer_ref"),
+        row.getBoolean("is_refused"));
+  }
+
+  @Override
+  public Optional<Checked> newest(String partner, String memberId, String pcn) {
+    return database
+        .sql(
+            """
+            select pcn, member_id, charge_cents, payer_ref, answer_state = 'REFUSED' as is_refused
+              from sim_claim
+             where partner = ? and member_id = ? and pcn = ?
+             order by id desc limit 1
+            """)
+        .params(partner, memberId, pcn)
+        .query(JdbcClaimStore::checked)
+        .optional();
   }
 
   @Override

@@ -13,7 +13,7 @@ All paths start with the address of the mailbox, for example `http://payersim:21
 | `GET /out` | Lists the files that wait for us. |
 | `GET /out/{id}` | Reads one of them. |
 | `POST /out/{id}/confirm` | Says that we have stored it. The partner then stops offering it. |
-| `POST /realtime` | Asks one question, a 270 or a 278, as `application/edi-x12`. The answer is in the response. |
+| `POST /realtime` | Asks one question, a 270, a 276 or a 278, as `application/edi-x12`. The answer is in the response. |
 | `POST /fhir/Claim/$submit` | Asks for an authorization with a FHIR R4 bundle, as `application/fhir+json`. The answer is in the response. |
 | `POST /fhir/Claim/$inquire` | Asks what became of that request, with the same bundle. ClaimBuoy uses it once the partner has answered; until then it submits again. |
 

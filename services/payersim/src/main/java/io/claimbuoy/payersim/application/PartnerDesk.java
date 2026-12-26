@@ -13,6 +13,8 @@ import io.claimbuoy.payersim.domain.EligibilityReply;
 import io.claimbuoy.payersim.domain.Scenario;
 import io.claimbuoy.payersim.domain.SentClaim;
 import io.claimbuoy.payersim.domain.SentEnvelope;
+import io.claimbuoy.payersim.domain.StatusQuestion;
+import io.claimbuoy.payersim.domain.StatusReply;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -85,26 +87,43 @@ public class PartnerDesk {
     if (wish.isPresent()) {
       return authorizations.askX12(partner, wish.get(), body);
     }
+    Optional<StatusQuestion> claim = StatusQuestion.read(body);
+    if (claim.isPresent()) {
+      return askStatus(partner, claim.get(), body);
+    }
     EligibilityQuestion question =
         EligibilityQuestion.read(body)
             .orElseThrow(() -> new Refusal(422, "question-unreadable", "This is not a question."));
     SentEnvelope sent = question.envelope();
-    transaction.executeWithoutResult(
-        status -> {
-          mailbox.open(partner);
-          mailbox.take(
-              partner,
-              "270-%09d.txt".formatted(sent.controlNumber()),
-              sent.sender(),
-              sent.controlNumber(),
-              body);
-        });
+    transaction.executeWithoutResult(status -> keep(partner, "270", sent, body));
     if (question.scenario() == Scenario.NO_ANSWER_IN_TIME) {
       throw silence.keep();
     }
     LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
     int number = transaction.execute(status -> mailbox.nextControlNumber());
     return EligibilityReply.to(question, number, now, now.toLocalDate()).getBytes(US_ASCII);
+  }
+
+  private byte[] askStatus(String partner, StatusQuestion question, byte[] body) {
+    transaction.executeWithoutResult(status -> keep(partner, "276", question.envelope(), body));
+    if (Scenario.of(question.memberId()) == Scenario.NO_ANSWER_IN_TIME) {
+      throw silence.keep();
+    }
+    LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
+    int number = transaction.execute(status -> mailbox.nextControlNumber());
+    return StatusReply.to(
+            question, claims.newest(partner, question.memberId(), question.pcn()), number, now)
+        .getBytes(US_ASCII);
+  }
+
+  private void keep(String partner, String kind, SentEnvelope sent, byte[] body) {
+    mailbox.open(partner);
+    mailbox.take(
+        partner,
+        "%s-%09d.txt".formatted(kind, sent.controlNumber()),
+        sent.sender(),
+        sent.controlNumber(),
+        body);
   }
 
   private boolean answer(String partner, SentEnvelope sent) {
