@@ -26,12 +26,12 @@ class OpenQuestions {
     this.night = tenants.each("eligibility-night", visits::beginNight);
   }
 
-  @Scheduled(initialDelayString = "PT1M", fixedDelayString = "PT1M")
+  @Scheduled(initialDelayString = "${claimbuoy.follow-up.first:PT1M}", fixedDelayString = "PT1M")
   void followUp() {
     walk(followUp);
   }
 
-  @Scheduled(initialDelayString = "PT2M", fixedDelayString = "PT5M")
+  @Scheduled(initialDelayString = "${claimbuoy.follow-up.first:PT2M}", fixedDelayString = "PT5M")
   void authorizations() {
     walk(authorizations);
   }

@@ -9,6 +9,7 @@ The table is a copy of [permissions.yaml](../../contracts/permissions.yaml). A t
 | eligibility | read, write | read | read, write | read | read | - | - | read | - |
 | priorauth | read, write | read | read, write | - | read, write | - | - | read | - |
 | encounter | read | read, write | read | read | read | - | - | read | - |
+| encounter.void | - | read, write | - | - | read, write, approve | - | - | - | - |
 | charge | read | read, write | read | read | read | - | - | read | - |
 | scrub.finding | - | read, write | read, write | - | read, write | - | - | read | - |
 | scrub.rule | - | read | read | - | read, write, approve | - | - | read | - |

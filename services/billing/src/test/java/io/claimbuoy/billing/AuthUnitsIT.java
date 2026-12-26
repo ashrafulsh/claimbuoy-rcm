@@ -3,8 +3,12 @@ package io.claimbuoy.billing;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.claimbuoy.billing.application.PriorAuths;
+import io.claimbuoy.billing.application.EncounterStore;
+import io.claimbuoy.billing.domain.AuthTaking;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
@@ -13,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -24,7 +29,7 @@ class AuthUnitsIT {
   @LocalServerPort private int port;
   @Autowired private JdbcClient database;
   @Autowired private PlatformTransactionManager transactions;
-  @Autowired private PriorAuths authorizations;
+  @Autowired private EncounterStore encounters;
 
   private AuthOffice clinic;
 
@@ -99,9 +104,7 @@ class AuthUnitsIT {
             2,
             () ->
                 clinic.office.inside(
-                    () ->
-                        authorizations.reserve(
-                            request, "ZZ30" + place.incrementAndGet(), 1, clinic.today)));
+                    () -> reserve("ZZ30" + place.incrementAndGet(), 1, clinic.today)));
 
     assertThat(won).containsExactly(true, true);
     assertThat(clinic.row(request)).isEqualTo("USED_UP ZZA1 1 1");
@@ -119,23 +122,47 @@ class AuthUnitsIT {
   void nothingIsTakenOutsideTheDaysOrFromACancelledOne() {
     UUID request = clinic.approved(5);
 
-    assertThat(
-            clinic.office.inside(
-                () -> authorizations.reserve(request, "ZZ301", 1, clinic.today.plusDays(91))))
+    assertThat(clinic.office.inside(() -> reserve("ZZ301", 1, clinic.today.plusDays(91))))
         .isFalse();
-    assertThat(
-            clinic.office.inside(() -> authorizations.reserve(request, "ZZ302", 1, clinic.today)))
-        .isFalse();
+    assertThat(clinic.office.inside(() -> reserve("ZZ302", 1, clinic.today))).isFalse();
     clinic.change("update prior_auth set state = 'CANCELLED'");
     assertThat(reserve(request, 1)).isFalse();
   }
 
   private boolean reserve(UUID request, int units) {
-    return clinic.office.inside(
-        () -> authorizations.reserve(request, "ZZ301", units, clinic.today));
+    return clinic.office.inside(() -> reserve("ZZ301", units, clinic.today));
+  }
+
+  private boolean reserve(String code, int units, LocalDate day) {
+    AuthTaking taking =
+        AuthTaking.of(
+            day,
+            List.of(new AuthTaking.Wanted(code, units)),
+            encounters.holdAuthorizations(clinic.coverage, Set.of(code), day));
+    encounters.take(taking.units());
+    return !taking.units().isEmpty();
   }
 
   private boolean giveBack(UUID request, int units) {
-    return clinic.office.inside(() -> authorizations.giveBack(request, "ZZ301", units));
+    UUID line =
+        clinic.office.inside(
+            () ->
+                database
+                    .sql(
+                        "select id from prior_auth_line where prior_auth_id = :id and code = 'ZZ301'")
+                    .param("id", request)
+                    .query(UUID.class)
+                    .single());
+    AuthTaking given = new AuthTaking(List.of(line), Map.of(line, units));
+    try {
+      clinic.office.inside(
+          () -> {
+            encounters.giveBack(given.units());
+            return true;
+          });
+      return true;
+    } catch (DataIntegrityViolationException moreThanTaken) {
+      return false;
+    }
   }
 }

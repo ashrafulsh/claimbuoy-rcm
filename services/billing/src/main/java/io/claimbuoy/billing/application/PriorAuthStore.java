@@ -84,9 +84,5 @@ public interface PriorAuthStore {
 
   long late(Instant now);
 
-  List<AuthNeed.Granted> granted(UUID coverage, String code);
-
-  boolean reserve(UUID id, String code, int units, LocalDate on);
-
-  boolean giveBack(UUID id, String code, int units);
+  List<AuthNeed.Granted> granted(UUID coverage, Set<String> codes);
 }

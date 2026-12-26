@@ -43,6 +43,15 @@ NAMED = [
 ]
 PRACTICES = {"QFP": 200, "MGO": 120, "LFP": 80}
 DESKS = {"fd.ada": ["QFP"], "fd.ulla": ["MGO", "LFP"]}
+PRICES = {
+    "ZZ101": 15000, "ZZ102": 21500, "ZZ103": 26000, "ZZ104": 24000, "ZZ201": 13500, "ZZ202": 2400, "ZZ203": 16500,
+    "ZZ204": 9800, "ZZ301": 31000, "ZZ302": 38500, "ZZ303": 11500, "ZZ401": 7000,
+}
+VISIT_CODES = [["ZZ101"], ["ZZ102", "ZZ202"], ["ZZ103"], ["ZZ101", "ZZ201"], ["ZZ104", "ZZ202"], ["ZZ203"], ["ZZ401"], ["ZZ301"]]
+DIAGNOSES = ["ZZD01", "ZZD02", "ZZD03", "ZZD04", "ZZD05", "ZZD06"]
+VISIT_COLUMNS = "practice,patient_number,provider_npi,service_date,diagnoses,code,modifiers,units,charge"
+VISITS_BACK = 120
+OPEN_ONES = 12
 WITH_TWO = 130
 ALONE = 10
 NEXT_CODE = 31
@@ -148,6 +157,33 @@ class Desk:
             if at % 10 != 9:
                 self.ask("POST", f"{API}/prior-auths/{added['id']}/send")
 
+    def set_prices(self, practice):
+        wanted = {"practiceId": practice, "version": "demo-1", "firstDay": "2024-01-01"}
+        added = self.ask("POST", API + "/fee-schedules", wanted)
+        rows = [f"{code},,,{cents / 100:.2f}" for code, cents in PRICES.items()]
+        content = "\n".join(["code,modifier,place_of_service,amount", *rows])
+        self.ask("POST", f"{API}/fee-schedules/{added['id']}/file", content, **{"Content-Type": "text/csv"})
+
+    def visits(self, practice, page=""):
+        return self.ask("GET", f"{API}/encounters?practiceId={practice}&limit=100{page}")
+
+    def add_visits(self, code):
+        practice = self.practices[code]
+        providers = self.ask("GET", f"{API}/providers?practiceId={practice}")["items"]
+        rows = visit_rows(code, [provider["npi"] for provider in providers])
+        content = "\n".join([VISIT_COLUMNS, *rows])
+        loaded = self.ask("POST", API + "/encounters/imports", content, **{"Content-Type": "text/csv"})
+        if loaded["badRows"]:
+            raise SystemExit(f"a demo visit was refused: {loaded['badRows'][0]}")
+        page = self.visits(practice, "&tab=OPEN")
+        visits = page["items"]
+        while "next" in page:
+            page = self.visits(practice, f"&tab=OPEN&cursor={page['next']}")
+            visits += page["items"]
+        for visit in visits[OPEN_ONES:]:
+            self.ask("POST", f"{API}/encounters/{visit['id']}/finalize", **{"If-Match": '"0"'})
+        return loaded["added"]
+
     def estimate(self, details):
         address = f"{API}/patients/{self.look_up(details)[0]['id']}"
         patient = self.ask("GET", address)
@@ -163,6 +199,30 @@ class Desk:
             if problem["type"] == "urn:claimbuoy:problem:possible-duplicate":
                 return None
             raise SystemExit(f"a demo patient was refused: {problem}") from None
+
+
+def visit_rows(code, npis):
+    chance = random.Random(f"{SEED} {code}")
+    today = datetime.date.today()
+    for number in range(1, PRACTICES[code] + 1):
+        day = today - datetime.timedelta(days=chance.randint(1, VISITS_BACK))
+        diagnoses = " ".join(chance.sample(DIAGNOSES, chance.randint(1, 2)))
+        npi = chance.choice(npis)
+        for service in chance.choice(VISIT_CODES):
+            yield f"{code},P{number:08},{npi},{day},{diagnoses},{service},,1,{PRICES[service] / 100:.2f}"
+
+
+def charges(logins):
+    coder = sign_in("coder.bo", logins)
+    missing = [code for code in PRACTICES if not coder.visits(coder.practices[code])["items"]]
+    if not missing:
+        return
+    manager = sign_in("mgr.eve", logins)
+    known = {schedule.get("practiceId") for schedule in manager.ask("GET", API + "/fee-schedules?limit=100")["items"]}
+    for code in missing:
+        if manager.practices[code] not in known:
+            manager.set_prices(manager.practices[code])
+        print(f"{coder.add_visits(code)} demo visits of {code} are ready")
 
 
 def password_of(username, logins):
@@ -231,6 +291,7 @@ def main(logins):
             desk.plan(code, planned[: 5 * VISITS_A_DAY])
             desk.authorize(desk.practices[code], covered[code][:REQUESTS_A_PRACTICE])
     print(f"demo patients are ready, {added} are new")
+    charges(logins)
 
 
 if __name__ == "__main__":

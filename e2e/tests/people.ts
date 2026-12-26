@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 
 const ROOT = new URL('../../', import.meta.url).pathname
 
-export const KEPT = ['fd.ada', 'ops.kit', 'admin.gil', 'biller.cy', 'biller.ivo', 'mgr.eve'] as const
+export const KEPT = ['fd.ada', 'coder.bo', 'ops.kit', 'admin.gil', 'biller.cy', 'biller.ivo', 'mgr.eve'] as const
 
 export function sessionOf(username: (typeof KEPT)[number]) {
   return `${ROOT}e2e/.local/${username}.json`

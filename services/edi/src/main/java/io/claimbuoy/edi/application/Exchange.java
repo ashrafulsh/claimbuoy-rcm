@@ -64,9 +64,9 @@ public interface Exchange {
 
   Receipt standing(Line line, int controlNumber);
 
-  byte[] ask(Line line, byte[] question);
+  byte[] ask(Line line, byte[] question, boolean isRepeated);
 
-  byte[] askFhir(Line line, String operation, byte[] question);
+  byte[] askFhir(Line line, String operation, byte[] question, boolean isRepeated);
 
   static Line line(Partner partner, String secret) {
     return new Line(partner.id(), partner.details().address(), secret);

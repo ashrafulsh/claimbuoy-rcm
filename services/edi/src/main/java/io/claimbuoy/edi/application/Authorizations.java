@@ -192,8 +192,9 @@ public class Authorizations {
         transaction.execute(status -> files.chunk(inquiry.request(), 0)).orElseThrow();
     byte[] answer =
         route == Route.FHIR
-            ? exchange.askFhir(line, wasAnswered(inquiry) ? INQUIRE : SUBMIT, question)
-            : exchange.ask(line, question);
+            ? exchange.askFhir(
+                line, wasAnswered(inquiry) ? INQUIRE : SUBMIT, question, inquiry.isRepeated())
+            : exchange.ask(line, question, inquiry.isRepeated());
     Read read =
         route == Route.FHIR
             ? fhir(inquiry.trace(), round, question, answer)

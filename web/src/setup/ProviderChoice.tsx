@@ -7,12 +7,13 @@ interface ProviderChoiceProps {
   id?: string
   value?: string
   practiceId: string
+  known?: { id: string; name: string }
   onChange?: (provider: string | undefined) => void
 }
 
-export function ProviderChoice({ id, value, practiceId, onChange }: ProviderChoiceProps) {
+export function ProviderChoice({ id, value, practiceId, known, onChange }: ProviderChoiceProps) {
   const [typed, setTyped] = useState('')
-  const [picked, setPicked] = useState<{ value: string; label: string }>()
+  const [picked, setPicked] = useState(known && { value: known.id, label: known.name })
   const q = useDeferredValue(typed.trim())
   const { data, isFetching } = useListProviders<ProviderPage, Error>({ practiceId, ...(q ? { q } : {}) }, { query: { placeholderData: keepPreviousData } })
   const options = data?.items.filter(({ status }) => status === 'ACTIVE').map((one) => ({ value: one.id, label: `${one.lastName}, ${one.firstName} (${one.npi})` })) ?? []

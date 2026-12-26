@@ -17,6 +17,11 @@ import io.claimbuoy.billing.application.Contracts;
 import io.claimbuoy.billing.application.CoverageRules;
 import io.claimbuoy.billing.application.EligibilityChecks;
 import io.claimbuoy.billing.application.EligibilityStore;
+import io.claimbuoy.billing.application.EncounterEvents;
+import io.claimbuoy.billing.application.EncounterImports;
+import io.claimbuoy.billing.application.EncounterNotes;
+import io.claimbuoy.billing.application.EncounterStore;
+import io.claimbuoy.billing.application.Encounters;
 import io.claimbuoy.billing.application.FeeScheduleStore;
 import io.claimbuoy.billing.application.FeeSchedules;
 import io.claimbuoy.billing.application.FileLoad;
@@ -128,12 +133,14 @@ class BillingConfiguration {
   FeeSchedules feeSchedules(
       FeeScheduleStore store,
       PayerStore payers,
+      PracticeStore practices,
       Audit audit,
       MeterRegistry metrics,
       PlatformTransactionManager transactions) {
     return new FeeSchedules(
         store,
         payers,
+        practices,
         audit,
         loads("cb.fee.load", metrics, transactions),
         new TransactionTemplate(transactions));
@@ -226,6 +233,43 @@ class BillingConfiguration {
   @Bean
   AuthorizationMetrics authorizationMetrics(MeterRegistry metrics) {
     return new AuthorizationMetrics(metrics);
+  }
+
+  @Bean
+  Encounters encounters(
+      EncounterStore store,
+      PatientStore patients,
+      PracticeStore practices,
+      ProviderStore providers,
+      FeeScheduleStore schedules,
+      Codes codes,
+      EncounterEvents events,
+      MeterRegistry metrics,
+      Audit audit,
+      Clock clock) {
+    return new Encounters(
+        store, patients, practices, providers, schedules, codes, events, metrics, audit, clock);
+  }
+
+  @Bean
+  EncounterImports encounterImports(
+      EncounterStore store, FeeScheduleStore schedules, Audit audit, Clock clock) {
+    return new EncounterImports(store, schedules, audit, clock);
+  }
+
+  @Bean
+  EncounterNotes encounterNotes(
+      EncounterStore store,
+      PatientStore patients,
+      ProviderStore providers,
+      PayerStore payers,
+      PriorAuthStore authorizations,
+      CodeSetStore codes,
+      FeeScheduleStore schedules,
+      Audit audit,
+      Clock clock) {
+    return new EncounterNotes(
+        store, patients, providers, payers, authorizations, codes, schedules, audit, clock);
   }
 
   @Bean

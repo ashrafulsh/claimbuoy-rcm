@@ -12,6 +12,13 @@ What ClaimBuoy does not do, so that nobody has to find out by surprise.
 - **The FHIR route has the shape of the Da Vinci PAS guide and is not certified.** It was tried with the simulator of this repository only.
 - A change or a withdrawal is not sent to the payer. "Cancel" only stops the use of an authorization here.
 
+## Charges
+
+- **ClaimBuoy does not choose a code.** It says what stands out about the ones that a person chose.
+- **Charges come by hand or from a CSV file.** There is no HL7 or FHIR import from a health record.
+- A file holds one visit for a patient, provider and day. A second visit on the same day is written by hand.
+- A request to take a visit back can be agreed to, not refused or withdrawn. Until somebody agrees, the visit stays final.
+
 ## Partners
 
 - Sending a file once needs the promise of the partner that the same file gets the first receipt. A real clearinghouse without this promise needs a rule of its own.

@@ -4,6 +4,7 @@ import static io.claimbuoy.billing.adapter.out.jdbc.LoadedLists.texts;
 
 import io.claimbuoy.billing.application.CodeSetStore;
 import io.claimbuoy.billing.domain.BadRow;
+import io.claimbuoy.billing.domain.ChargeNote;
 import io.claimbuoy.billing.domain.CodeRow;
 import io.claimbuoy.billing.domain.CodeSet;
 import io.claimbuoy.billing.domain.CodeSet.Status;
@@ -20,6 +21,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -330,6 +332,69 @@ class JdbcCodeSetStore implements CodeSetStore {
             "days", asked.stream().map(code -> codes.get(code).toString()).toArray(String[]::new))
         .query(String.class)
         .set();
+  }
+
+  @Override
+  public Map<String, String> described(CodeSet.Kind kind, Set<String> codes, LocalDate day) {
+    return database
+        .sql(
+            """
+            select entry.code, entry.description
+              from code_set join code_entry entry on entry.code_set_id = code_set.id
+             where code_set.kind = :kind and code_set.status = 'ACTIVE' and code_set.effective @> :day
+               and entry.code = any(:codes) and entry.effective @> :day
+            """)
+        .param("kind", kind.name())
+        .param("codes", codes.toArray(String[]::new))
+        .param("day", day)
+        .query(Found.class)
+        .list()
+        .stream()
+        .collect(Collectors.toMap(Found::code, Found::description, (first, second) -> first));
+  }
+
+  @Override
+  public List<ChargeNote.UnitLimit> unitLimits(Set<String> codes, LocalDate day) {
+    return database
+        .sql(
+            """
+            select edit.code, min(edit.max_units) as most, bool_or(edit.basis = 'DAY') as per_day
+              from code_set join code_unit_edit edit on edit.code_set_id = code_set.id
+             where code_set.kind = 'UNIT_EDIT' and code_set.status = 'ACTIVE'
+               and code_set.effective @> :day and edit.code = any(:codes)
+             group by edit.code
+            """)
+        .param("codes", codes.toArray(String[]::new))
+        .param("day", day)
+        .query(
+            (row, number) ->
+                new ChargeNote.UnitLimit(
+                    row.getString("code"), row.getInt("most"), row.getBoolean("per_day")))
+        .list();
+  }
+
+  @Override
+  public List<ChargeNote.Pair> pairs(Set<String> codes, LocalDate day) {
+    return database
+        .sql(
+            """
+            select edit.column_one, edit.column_two, bool_and(edit.modifier_allowed) as allowed
+              from code_set join code_pair_edit edit on edit.code_set_id = code_set.id
+             where code_set.kind = 'PAIR_EDIT' and code_set.status = 'ACTIVE'
+               and code_set.effective @> :day and edit.effective @> :day
+               and edit.column_one = any(:codes) and edit.column_two = any(:codes)
+             group by edit.column_one, edit.column_two
+             order by edit.column_one, edit.column_two limit 1000
+            """)
+        .param("codes", codes.toArray(String[]::new))
+        .param("day", day)
+        .query(
+            (row, number) ->
+                new ChargeNote.Pair(
+                    row.getString("column_one"),
+                    row.getString("column_two"),
+                    row.getBoolean("allowed")))
+        .list();
   }
 
   @Override

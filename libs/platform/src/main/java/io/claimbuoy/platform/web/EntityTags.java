@@ -30,7 +30,7 @@ public final class EntityTags {
     }
   }
 
-  static ErrorResponseException stale() {
+  public static ErrorResponseException stale() {
     return Problems.refusal(
         HttpStatus.PRECONDITION_FAILED,
         "changed-meanwhile",

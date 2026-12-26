@@ -37,7 +37,7 @@ final class FeeFile {
         column + " needs 2 capital letters or digits, or nothing.");
   }
 
-  private static long cents(String text) {
+  static long cents(String text) {
     String amount =
         require(
             AMOUNT.matcher(text).matches(),

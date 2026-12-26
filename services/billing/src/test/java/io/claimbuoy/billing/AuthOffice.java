@@ -100,6 +100,48 @@ final class AuthOffice {
                 .update());
   }
 
+  void listEdits() {
+    for (String kind : List.of("UNIT_EDIT", "PAIR_EDIT")) {
+      change(
+          """
+          insert into code_set
+            (tenant_id, kind, name, version, effective, source, licence_attested_by,
+             licence_attested_at, status)
+          select tenant_id, '%s', name, version, effective, source, licence_attested_by,
+                 licence_attested_at, status
+            from code_set where kind = 'PROCEDURE'
+          """
+              .formatted(kind));
+    }
+    change(
+        """
+        insert into code_unit_edit (tenant_id, code_set_id, code, max_units, basis)
+        select tenant_id, id, 'ZZ101', 2, 'LINE' from code_set where kind = 'UNIT_EDIT'
+        """);
+    change(
+        """
+        insert into code_pair_edit
+          (tenant_id, code_set_id, column_one, column_two, effective, modifier_allowed)
+        select tenant_id, id, 'ZZ101', 'ZZ102', '[2020-01-01,)', true
+          from code_set where kind = 'PAIR_EDIT'
+        """);
+  }
+
+  void listDiagnoses() {
+    change(
+        """
+        with load as (
+          insert into code_set
+            (tenant_id, kind, name, version, effective, source, licence_attested_by,
+             licence_attested_at, status)
+          select tenant_id, 'DIAGNOSIS', name, version, effective, source, licence_attested_by,
+                 licence_attested_at, status
+            from code_set where kind = 'PROCEDURE' returning tenant_id, id)
+        insert into code_entry (tenant_id, code_set_id, code, description, effective)
+        select tenant_id, id, 'ZZD0' || n, 'Demo', '[2020-01-01,)' from load, generate_series(1, 9) n
+        """);
+  }
+
   Map<String, Object> wanted(Object... lines) {
     return new HashMap<>(
         Map.of(

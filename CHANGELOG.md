@@ -46,3 +46,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - Documentation site, built from the documents of the repository and published with every change to them.
 - Eligibility: the front desk asks a payer whether a coverage is active and sees copayment, share and deductible. A payer that needs longer than 20 seconds is asked again from a queue, and an unclear answer is never shown as active. An ended coverage or another member id can be applied to the record.
 - Planned visits, one by one or from a file, and a check of their coverages every night.
+- Prior authorizations by a 278 message, by FHIR or by a person who asks the payer. A request that the payer decides later is asked again every 6 hours, and approved units are counted down and never overused. [ADR-009](docs/adr/009-two-routes-for-an-authorization.md)
+- Visits with diagnoses and charge lines, written by keyboard alone or loaded from a file. Notes beside the lines name what a payer may stumble over. A final visit is frozen, and after its day only a second person can take it back.
+- Price lists of the practices. A charge begins with the listed price, and another amount is marked.

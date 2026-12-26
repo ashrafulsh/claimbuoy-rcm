@@ -1,6 +1,6 @@
 import { WarningOutlined } from '@ant-design/icons'
 import { Button, Form } from 'antd'
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { asFailure, type Failure } from './failure'
 import { Trace } from './StateView'
 
@@ -19,6 +19,7 @@ interface FormPageProps<V extends object> {
   initial?: Partial<V>
   version?: number
   onSave: (values: V, version: number) => Promise<unknown>
+  other?: { action: string; onSave: (values: V, version: number) => Promise<unknown> }
   onLoadNewer?: () => Promise<Newer<V>>
   children: ReactNode
 }
@@ -43,37 +44,105 @@ type FieldPath = string | (string | number)[]
 
 export const useField = (name: (string | number)[]): unknown => Form.useWatch(name)
 
+export function useFill() {
+  const form = Form.useFormInstance<Values>()
+  return {
+    read: (name: (string | number)[]): unknown => form.getFieldValue(name),
+    write: (name: (string | number)[], value: unknown) => {
+      form.setFieldValue(name, value)
+    },
+  }
+}
+
+function firstInput(row: Element | null | undefined) {
+  return row?.querySelector<HTMLElement>('input:not([type=hidden])')
+}
+
+function Entry({ focusRef, onKeyDown, children }: { focusRef: RefObject<boolean>; onKeyDown: (event: KeyboardEvent) => void; children: ReactNode }) {
+  const row = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!focusRef.current) return
+    focusRef.current = false
+    firstInput(row.current)?.focus()
+  }, [focusRef])
+  return (
+    <div ref={row} data-entry onKeyDown={onKeyDown}>
+      {children}
+    </div>
+  )
+}
+
+function AfterRemoval({ count, whole, goneRef }: { count: number; whole: RefObject<HTMLDivElement | null>; goneRef: RefObject<number | undefined> }) {
+  useEffect(() => {
+    if (goneRef.current === undefined) return
+    const rows = whole.current?.querySelectorAll('[data-entry]') ?? []
+    const next = firstInput(rows[Math.min(goneRef.current, rows.length - 1)]) ?? whole.current?.querySelector<HTMLElement>('button')
+    goneRef.current = undefined
+    next?.focus()
+  }, [count, whole, goneRef])
+  return null
+}
+
 interface FormListProps {
   name: string
   add: string
   most: number
   fresh: () => object
+  enterAdds?: boolean
+  className?: string
   children: (at: number, remove: ReactNode) => ReactNode
 }
 
-export function FormList({ name, add, most, fresh, children }: FormListProps) {
+export function FormList({ name, add, most, fresh, enterAdds = false, className = 'cb-entries', children }: FormListProps) {
+  const focusRef = useRef(false)
+  const whole = useRef<HTMLDivElement>(null)
+  const goneRef = useRef<number>(undefined)
+
+  function goOn(event: KeyboardEvent, isLast: boolean, append: () => void) {
+    if (!enterAdds || event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return
+    if (event.defaultPrevented && !event.target.closest('[data-enter-goes-on]')) return
+    event.preventDefault()
+    if (!isLast) {
+      firstInput(event.target.closest('[data-entry]')?.nextElementSibling)?.focus()
+      return
+    }
+    focusRef.current = true
+    append()
+  }
+
   return (
     <Form.List name={name}>
       {(entries, { add: append, remove }) => (
-        <div className="cb-entries">
+        <div ref={whole} className={className}>
           {entries.map(({ key, name: at }) => (
-            <div key={key}>
+            <Entry
+              key={key}
+              focusRef={focusRef}
+              onKeyDown={(event) => {
+                goOn(event, at === entries.length - 1, () => {
+                  if (entries.length < most) append(fresh())
+                })
+              }}
+            >
               {children(
                 at,
                 <Button
                   onClick={() => {
+                    goneRef.current = at
                     remove(at)
                   }}
                 >
                   Remove
                 </Button>,
               )}
-            </div>
+            </Entry>
           ))}
+          <AfterRemoval count={entries.length} whole={whole} goneRef={goneRef} />
           {entries.length < most ? (
             <div>
               <Button
                 onClick={() => {
+                  focusRef.current = enterAdds
                   append(fresh())
                 }}
               >
@@ -100,10 +169,11 @@ export function FormField({ name, label, check, children }: { name: FieldPath; l
 }
 
 export function FormPage<V extends object>(props: FormPageProps<V>) {
-  const { submit, saved, refused = 'Not saved', initial, version = 0, onSave, onLoadNewer, children } = props
+  const { submit, saved, refused = 'Not saved', initial, version = 0, onSave, other, onLoadNewer, children } = props
   const [form] = Form.useForm<Values>()
   const busy = useRef(false)
   const typed = useRef(false)
+  const byOther = useRef(false)
   const [phase, setPhase] = useState<'open' | 'saving' | 'saved'>('open')
   const [failure, setFailure] = useState<Failure>()
   const known = JSON.stringify(initial)
@@ -142,13 +212,15 @@ export function FormPage<V extends object>(props: FormPageProps<V>) {
   }
 
   async function save(values: Values) {
+    const way = other && byOther.current ? other.onSave : onSave
+    byOther.current = false
     if (busy.current) return
     busy.current = true
     typed.current = false
     setPhase('saving')
     setFailure(undefined)
     try {
-      const made = await onSave(values as V, filled.current.version)
+      const made = await way(values as V, filled.current.version)
       if (typeof made === 'number') filled.current = { known: '', version: made }
       if (!initial && !typed.current) fill({})
       setPhase(typed.current ? 'open' : 'saved')
@@ -187,6 +259,9 @@ export function FormPage<V extends object>(props: FormPageProps<V>) {
       initialValues={initial}
       scrollToFirstError={NEAREST}
       onFinish={(values) => void save(values)}
+      onFinishFailed={() => {
+        byOther.current = false
+      }}
       onValuesChange={() => {
         typed.current = true
         setPhase((before) => (before === 'saved' ? 'open' : before))
@@ -209,6 +284,17 @@ export function FormPage<V extends object>(props: FormPageProps<V>) {
         <Button type="primary" htmlType="submit" loading={phase === 'saving'}>
           {submit}
         </Button>
+        {other ? (
+          <Button
+            htmlType="submit"
+            disabled={phase === 'saving'}
+            onClick={() => {
+              byOther.current = true
+            }}
+          >
+            {other.action}
+          </Button>
+        ) : null}
         <span role="status">{phase === 'saved' ? saved : ''}</span>
       </div>
     </Form>

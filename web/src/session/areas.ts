@@ -8,6 +8,10 @@ export const AREAS = [
     ],
   },
   {
+    label: 'Charges',
+    pages: [{ to: '/encounters', label: 'Visits', permission: 'encounter.read' }],
+  },
+  {
     label: 'Partner exchange',
     pages: [{ to: '/edi/files', label: 'Files', permission: 'edi.file.read' }],
   },

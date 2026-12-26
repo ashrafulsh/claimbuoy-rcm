@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EncounterVoided",
+  "description": "A final visit that was taken back. All its lines stop to count.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "encounterId",
+    "practiceId",
+    "patientId",
+    "serviceDate",
+    "lines"
+  ],
+  "properties": {
+    "encounterId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "practiceId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "patientId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "serviceDate": {
+      "type": "string",
+      "format": "date"
+    },
+    "lines": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "description": "The ids of the lines",
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      }
+    }
+  }
+}

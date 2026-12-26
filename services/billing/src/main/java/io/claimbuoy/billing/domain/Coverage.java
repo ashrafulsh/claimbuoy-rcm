@@ -1,6 +1,8 @@
 package io.claimbuoy.billing.domain;
 
 import java.time.LocalDate;
+import java.util.Comparator;
+import java.util.List;
 import java.util.UUID;
 
 public record Coverage(
@@ -25,6 +27,13 @@ public record Coverage(
 
   public boolean covers(LocalDate day) {
     return status == Patient.Status.ACTIVE && terms.effective().contains(day);
+  }
+
+  public static List<Coverage> on(LocalDate day, List<Coverage> all) {
+    return all.stream()
+        .filter(one -> one.covers(day))
+        .sorted(Comparator.comparingInt(one -> one.terms().order()))
+        .toList();
   }
 
   public Subscriber holder(Patient patient) {

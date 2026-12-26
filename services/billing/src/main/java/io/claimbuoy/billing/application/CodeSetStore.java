@@ -1,6 +1,7 @@
 package io.claimbuoy.billing.application;
 
 import io.claimbuoy.billing.domain.BadRow;
+import io.claimbuoy.billing.domain.ChargeNote;
 import io.claimbuoy.billing.domain.CodeRow;
 import io.claimbuoy.billing.domain.CodeSet;
 import io.claimbuoy.billing.domain.Days;
@@ -48,6 +49,12 @@ public interface CodeSetStore {
   Optional<CodeSet> activate(UUID id);
 
   Set<String> known(CodeSet.Kind kind, Map<String, LocalDate> codes);
+
+  Map<String, String> described(CodeSet.Kind kind, Set<String> codes, LocalDate day);
+
+  List<ChargeNote.UnitLimit> unitLimits(Set<String> codes, LocalDate day);
+
+  List<ChargeNote.Pair> pairs(Set<String> codes, LocalDate day);
 
   List<Listed> listed(UUID set, String code);
 

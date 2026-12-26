@@ -28,6 +28,7 @@ public class FeeSchedules {
 
   private final FeeScheduleStore store;
   private final PayerStore payers;
+  private final PracticeStore practices;
   private final Audit audit;
   private final FileLoad loads;
   private final TransactionTemplate transaction;
@@ -35,25 +36,35 @@ public class FeeSchedules {
   public FeeSchedules(
       FeeScheduleStore store,
       PayerStore payers,
+      PracticeStore practices,
       Audit audit,
       FileLoad loads,
       TransactionTemplate transaction) {
     this.store = store;
     this.payers = payers;
+    this.practices = practices;
     this.audit = audit;
     this.loads = loads;
     this.transaction = transaction;
   }
 
   @Audited(AuditAction.FEE_SCHEDULE_ADDED)
-  public FeeSchedule add(UUID payer, String name, String version, LocalDate first, LocalDate last) {
+  public FeeSchedule add(
+      UUID payer, UUID practice, String said, String version, LocalDate first, LocalDate last) {
+    String name = practice == null ? said : FeeSchedule.PRICE_LIST;
     return transaction.execute(
         status -> {
           new Faults()
               .unless(
-                  payer != null && payers.find(payer).isPresent(),
+                  practice == null
+                      ? payer != null && payers.find(payer).isPresent()
+                      : payer == null,
                   "#/payerId",
-                  "Choose a payer from the list.")
+                  "Choose a payer from the list, or a practice for its own prices.")
+              .unless(
+                  practice == null || practices.find(practice).isPresent(),
+                  "#/practiceId",
+                  "Choose a practice from the list.")
               .text(name, "#/name", 1, 60)
               .matches(
                   version,
@@ -62,9 +73,9 @@ public class FeeSchedules {
                   "Write 1 to 30 letters, digits, dots, dashes or underscores.")
               .days(first, last)
               .raise();
-          FeeSchedule added = store.add(payer, name, version, new Days(first, last));
+          FeeSchedule added = store.add(payer, practice, name, version, new Days(first, last));
           audit
-              .note(AuditSubject.FEE_SCHEDULE, added.id(), null)
+              .note(AuditSubject.FEE_SCHEDULE, added.id(), practice)
               .with(AuditField.PAYER, payer)
               .with(AuditField.NAME, name)
               .with(AuditField.VERSION, version);

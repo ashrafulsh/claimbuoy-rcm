@@ -44,6 +44,6 @@ export function timelineOf(rules: PayerRule[]): (PayerRule | Gap)[] {
 
 export const isRule = (part: PayerRule | Gap): part is PayerRule => 'id' in part
 
-export function dayIn(zone: string) {
+export function dayIn(zone = Intl.DateTimeFormat().resolvedOptions().timeZone) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(new Date())
 }

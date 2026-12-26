@@ -3,6 +3,7 @@ package io.claimbuoy.edi.adapter.out.http;
 import io.claimbuoy.edi.application.Exchange;
 import io.claimbuoy.edi.application.ExchangeSignature;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import java.io.IOException;
@@ -189,15 +190,18 @@ class HttpExchange implements Exchange {
   }
 
   @Override
-  public byte[] ask(Line line, byte[] question) {
+  public byte[] ask(Line line, byte[] question, boolean isRepeated) {
     return guarded(
-        line, () -> call(question(line, "/realtime", X12, question), HttpExchange::whole));
+        line,
+        isRepeated,
+        () -> call(question(line, "/realtime", X12, question), HttpExchange::whole));
   }
 
   @Override
-  public byte[] askFhir(Line line, String operation, byte[] question) {
+  public byte[] askFhir(Line line, String operation, byte[] question, boolean isRepeated) {
     return guarded(
         line,
+        isRepeated,
         () ->
             call(
                 question(line, operation, FHIR, question).accept(FHIR),
@@ -205,16 +209,26 @@ class HttpExchange implements Exchange {
                 HttpExchange::whole));
   }
 
-  private byte[] guarded(Line line, Supplier<byte[]> call) {
+  private byte[] guarded(Line line, boolean isRepeated, Supplier<byte[]> call) {
     if (!questions.tryAcquire()) {
       throw new PartnerAway("too many questions wait for an answer", null);
     }
     try {
-      return breakers.circuitBreaker(line.partner().toString()).executeSupplier(call);
+      CircuitBreaker breaker = breakers.circuitBreaker(line.partner().toString());
+      return isRepeated ? repeated(breaker, call) : breaker.executeSupplier(call);
     } catch (CallNotPermittedException open) {
       throw new PartnerAway("the partner failed too often a moment ago", null);
     } finally {
       questions.release();
+    }
+  }
+
+  private static byte[] repeated(CircuitBreaker breaker, Supplier<byte[]> call) {
+    breaker.acquirePermission();
+    try {
+      return call.get();
+    } finally {
+      breaker.releasePermission();
     }
   }
 

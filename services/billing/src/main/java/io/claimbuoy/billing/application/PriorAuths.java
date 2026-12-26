@@ -463,26 +463,11 @@ public class PriorAuths {
     List<String> masks =
         rule(known, on).map(rule -> rule.terms().authorizations().requiredFor()).orElse(List.of());
     return AuthNeed.of(
-        masks, masks.isEmpty() ? List.of() : store.granted(coverage, code), code, on, units);
-  }
-
-  @NotAudited(because = "the service that is given has the entry")
-  @Transactional
-  public boolean reserve(UUID id, String code, int units, LocalDate on) {
-    return store.reserve(id, code, counted(units), on);
-  }
-
-  @NotAudited(because = "the service that is taken back has the entry")
-  @Transactional
-  public boolean giveBack(UUID id, String code, int units) {
-    return store.giveBack(id, code, counted(units));
-  }
-
-  private static int counted(int units) {
-    if (units < 1) {
-      throw new IllegalArgumentException("at least one unit is taken or given back");
-    }
-    return units;
+        masks,
+        masks.isEmpty() ? List.of() : store.granted(coverage, Set.of(code)),
+        code,
+        on,
+        units);
   }
 
   @Transactional(readOnly = true)

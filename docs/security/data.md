@@ -24,6 +24,8 @@ Only invented people are in this repository. A member id of the demo starts with
 | Member id and texts of the payer in an eligibility answer | file in `edi` | yes | sealed, `billing` reads them when a person opens the check, and that leaves an entry |
 | State, number, codes, units and days of an authorization | `billing.prior_auth`, `prior_auth_line`, `prior_auth_answer` | no name | clear |
 | Request to the payer and texts of its answer | file in `edi` | yes | sealed, `billing` reads the texts when a person opens the request, and that leaves an entry |
+| Date of service, provider, diagnoses, codes, units and charges of a visit | `billing.encounter`, `encounter_diagnosis`, `charge_line` | no name | clear |
+| Why a visit was taken back | `billing.encounter`; the audit trail says only that a reason was given | it is free text | clear |
 | Day of a planned visit | `billing.planned_visit` | no name | clear, removed 30 days after the day |
 
 `ledger` holds the number of a patient and never a name. When it prints a statement it asks `billing` for the name and the address, and no other service may ask that.
