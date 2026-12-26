@@ -2,7 +2,9 @@ package io.claimbuoy.billing.application;
 
 import io.claimbuoy.billing.application.ClaimStore.Batch;
 import io.claimbuoy.billing.application.ClaimStore.BatchState;
+import io.claimbuoy.billing.application.ClaimStore.Dispatch;
 import io.claimbuoy.billing.application.ClaimStore.Head;
+import io.claimbuoy.billing.application.ClaimStore.Leaving;
 import io.claimbuoy.billing.application.ClaimStore.Moved;
 import io.claimbuoy.billing.application.ClaimStore.NewSubmission;
 import io.claimbuoy.billing.application.ClaimStore.Omission;
@@ -24,11 +26,13 @@ import io.claimbuoy.platform.audit.AuditField;
 import io.claimbuoy.platform.audit.AuditSubject;
 import io.claimbuoy.platform.audit.Audited;
 import io.claimbuoy.platform.audit.NotAudited;
+import io.claimbuoy.platform.tenancy.TenantContext;
 import io.claimbuoy.platform.web.EntityTags;
 import io.claimbuoy.platform.web.Faults;
 import io.claimbuoy.platform.web.Problems;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -36,6 +40,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.random.RandomGenerator;
 import java.util.stream.Collectors;
@@ -57,7 +62,14 @@ public class Submissions {
 
   public record Left(UUID submission, String field, String code) {}
 
+  public record Contents(UUID practice, String submitter, List<Leaving> claims, UUID next) {
+    public Contents {
+      claims = List.copyOf(claims);
+    }
+  }
+
   private static final int CHUNK = 500;
+  private static final int MOST_AT_ONCE = 200;
   private static final int MOST_TRIES = 5;
   private static final Map<String, ClaimState> SPECIAL =
       Map.of(
@@ -74,6 +86,7 @@ public class Submissions {
   private final MeterRegistry metrics;
   private final Audit audit;
   private final Clock clock;
+  private final Map<UUID, Instant> oldest = new ConcurrentHashMap<>();
 
   public Submissions(
       ClaimStore store,
@@ -94,6 +107,14 @@ public class Submissions {
     this.metrics = metrics;
     this.audit = audit;
     this.clock = clock;
+    metrics.gauge(
+        "cb.claim.queue.oldest.seconds",
+        oldest,
+        known ->
+            known.values().stream()
+                .mapToLong(since -> Duration.between(since, clock.instant()).toSeconds())
+                .max()
+                .orElse(0));
   }
 
   @Audited(AuditAction.CLAIMS_SENT)
@@ -316,6 +337,18 @@ public class Submissions {
     return Problems.refusal(HttpStatus.UNPROCESSABLE_CONTENT, code, detail);
   }
 
+  @NotAudited(because = "the person who sent the batch is on record")
+  @Transactional(readOnly = true)
+  public Contents contents(UUID batch, UUID after) {
+    Dispatch known = store.dispatch(batch).orElseThrow(Problems::notFound);
+    List<Leaving> found = store.leaving(batch, after, MOST_AT_ONCE);
+    return new Contents(
+        known.practice(),
+        known.submitter(),
+        found,
+        found.size() < MOST_AT_ONCE ? null : found.getLast().id());
+  }
+
   @NotAudited(because = "it repeats what the exchange says")
   @Transactional
   public void sent(UUID batch, Instant at) {
@@ -341,6 +374,15 @@ public class Submissions {
                 .increment());
   }
 
+  @NotAudited(because = "it measures and names nobody")
+  @Transactional(readOnly = true)
+  public void measure() {
+    UUID tenant = TenantContext.require().tenant();
+    store
+        .oldestQueued()
+        .ifPresentOrElse(since -> oldest.put(tenant, since), () -> oldest.remove(tenant));
+  }
+
   @NotAudited(because = "it repeats what the exchange says")
   @Transactional
   public void held(UUID batch, BatchState state, String code, Instant at) {
@@ -358,6 +400,15 @@ public class Submissions {
           one -> one.hasErrors() ? ClaimState.SCRUB_FAILED : ClaimState.READY,
           one -> "The batch was not sent.");
     }
+  }
+
+  @NotAudited(because = "it repeats what the exchange says")
+  @Transactional
+  public void arrivedLate(UUID batch) {
+    store.arrivedLate(
+        batch,
+        "The clearinghouse took a file that was marked as not sent. This claim may be there twice.",
+        clock.instant());
   }
 
   @NotAudited(because = "it repeats what the exchange says")

@@ -68,7 +68,7 @@ test('who cannot open ClaimBuoy can still sign out', async () => {
 })
 
 test('the menu shows only what the roles allow', async () => {
-  serve({ [ME]: [200, BILLER] })
+  serve({ [ME]: [200, { ...BILLER, permissions: [] }] })
   openApp('/')
 
   expect(await screen.findByRole('heading', { level: 1, name: 'Nothing to do here yet' })).toBeTruthy()

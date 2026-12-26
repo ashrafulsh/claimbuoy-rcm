@@ -52,6 +52,7 @@ final class StubPartner {
     volatile Runnable halfWay = () -> {};
     volatile int cutAfter = -1;
     volatile int refuseWith;
+    volatile boolean forgets;
     volatile boolean keepBeforeWaiting = true;
     volatile CountDownLatch heldPut;
     volatile CountDownLatch heldReply;
@@ -286,7 +287,8 @@ final class StubPartner {
     if (held != null && !mailbox.keepBeforeWaiting) {
       await(held);
     }
-    byte[] first = mailbox.stored.putIfAbsent(number, body);
+    byte[] first =
+        mailbox.forgets ? mailbox.stored.get(number) : mailbox.stored.putIfAbsent(number, body);
     if (held != null && mailbox.keepBeforeWaiting) {
       await(held);
     }

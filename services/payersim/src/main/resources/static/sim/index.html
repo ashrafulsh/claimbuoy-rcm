@@ -57,11 +57,20 @@
             </table>
           </div>
         </section>
+        <section aria-labelledby="received">
+          <h2 id="received">Claims received</h2>
+          <div class="scroll" role="region" aria-labelledby="received" tabindex="0">
+            <table>
+              <thead><tr><th scope="col">Number of the payer</th><th scope="col">Member</th><th scope="col">Control number</th><th scope="col">Frequency</th><th scope="col" class="number">Charge</th><th scope="col">Answered</th><th scope="col">Time</th></tr></thead>
+              <tbody id="claims"></tbody>
+            </table>
+          </div>
+        </section>
         <section aria-labelledby="moved">
           <h2 id="moved">Last files</h2>
           <div class="scroll" role="region" aria-labelledby="moved" tabindex="0">
             <table>
-              <thead><tr><th scope="col">Way</th><th scope="col">Name</th><th scope="col" class="number">Bytes</th><th scope="col">Time</th><th scope="col">Taken</th></tr></thead>
+              <thead><tr><th scope="col">Way</th><th scope="col">Name</th><th scope="col" class="number">Bytes</th><th scope="col" class="number">Claims</th><th scope="col">Time</th><th scope="col">Taken</th></tr></thead>
               <tbody id="files"></tbody>
             </table>
           </div>

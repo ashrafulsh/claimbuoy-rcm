@@ -55,6 +55,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - Journal, months that a finance manager closes and opens again, and the balance on each visit. A visit with money on it cannot be taken back.
 - A claim for every final visit with a coverage, with the expected price of each line and the last day on which the payer takes it. Claims that pass the check are put into a batch, each one exactly once, also when two people press the button together. Corrections and voids follow the rule of the payer, and a try that fails leaves the decision of the payer as it was.
 - Address of a practice. Without it and the tax id no claim leaves.
+- Claims leave as 837P files. A batch goes out once, also when the service stops or the line breaks in the middle: ClaimBuoy asks the clearinghouse whether it has the file before it sends anything again. A batch that nobody can settle waits for a person, with the reason and what can be done. [Life of a claim](site/pages/claims.md)
+- Pages for claims, one claim and one batch: choose and submit, see on one line where a claim is and how many days are left, correct it or take it back.
 
 ### Fixed
 

@@ -3,7 +3,7 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 usage() {
-  echo "usage: scripts/rabbit.sh queues | publish-poison <queue>" >&2
+  echo "usage: scripts/rabbit.sh queues | depth <queue> | publish-poison <queue>" >&2
   exit 64
 }
 
@@ -15,6 +15,11 @@ case "${1:-}" in
   queues)
     [ $# -eq 1 ] || usage
     api 'queues?columns=name,messages' | tr '{' '\n' | sed -nE 's/.*"messages":([0-9]+),"name":"([^"]+)".*/\1 \2/p' | sort -k2
+    ;;
+  depth)
+    [[ $# -eq 2 && $2 =~ ^cb\.[a-z.-]+$ ]] || usage
+    api "queues/%2F/$2?columns=messages_ready,messages_unacknowledged" | sed -E 's/.*"messages_ready":([0-9]+),"messages_unacknowledged":([0-9]+).*/\1 ready, \2 unacked/'
+    echo
     ;;
   publish-poison)
     [[ $# -eq 2 && $2 =~ ^cb\.[a-z.-]+$ ]] || usage

@@ -53,6 +53,7 @@ class BatchAnswers implements EventReader {
     switch (event.eventType()) {
       case "BatchSent" -> submissions.sent(answer.batchId(), event.occurredAt());
       case "BatchAbandoned" -> submissions.abandoned(answer.batchId(), event.occurredAt());
+      case "BatchArrivedLate" -> submissions.arrivedLate(answer.batchId());
       case "BatchHeld" -> {
         if (answer.state() == null) {
           throw new MessageRefused("The event names no state.");

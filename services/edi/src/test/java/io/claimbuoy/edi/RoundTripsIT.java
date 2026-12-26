@@ -3,6 +3,7 @@ package io.claimbuoy.edi;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.claimbuoy.edi.Desk.Office;
+import io.claimbuoy.edi.application.Outbound;
 import io.claimbuoy.testkit.RoundTrips;
 import io.claimbuoy.testkit.SignedTokens;
 import java.net.URI;
@@ -32,9 +33,15 @@ class RoundTripsIT {
   @Autowired private Desk desk;
   @Autowired private JdbcClient database;
   @Autowired private RoundTrips trips;
+  @Autowired private Outbound outbound;
 
   @ParameterizedTest
-  @CsvSource({"files?limit=100, 2", "partners?limit=100, 2", "files/FILE, 5"})
+  @CsvSource({
+    "files?limit=100, 2",
+    "partners?limit=100, 2",
+    "outbound-batches?limit=100, 2",
+    "files/FILE, 5"
+  })
   void readingManyRowsAsksAsOftenAsReadingOne(String path, int most) throws Exception {
     int one = reading(path, 1);
     int many = reading(path, 50);
@@ -48,6 +55,33 @@ class RoundTripsIT {
     int many = storing(50);
 
     assertThat(many).as("%s", trips.seen()).isEqualTo(one);
+  }
+
+  @Test
+  void aBatchWithManyClaimsIsSentAsOneWithFew() {
+    sending(1);
+    int one = sending(1);
+    int many = sending(50);
+
+    assertThat(many).as("%s", trips.seen()).isEqualTo(one);
+  }
+
+  private int sending(int claims) {
+    UUID payer = UUID.randomUUID();
+    Office office = desk.openFor(payer);
+    SentClaims batch = SentClaims.of(UUID.randomUUID(), claims);
+    int count =
+        trips.during(
+            () ->
+                Desk.inside(
+                    office.tenant(),
+                    () -> {
+                      outbound.send(batch.batch(), batch.practice(), payer);
+                      return null;
+                    }));
+    assertThat(desk.states(office)).containsExactly("SENT");
+    assertThat(desk.count(office, "outbound_claim")).isEqualTo(claims);
+    return count;
   }
 
   private int reading(String path, int rows) throws Exception {
@@ -80,6 +114,11 @@ class RoundTripsIT {
                           select :tenant, :partner, id, 'IN', 'PAYERSIM', 'CLAIMBUOY', n, '2026-12-25', true
                             from first, generate_series(1, :rows) n
                           returning id),
+                        batches as (
+                          insert into outbound_batch
+                            (id, tenant_id, practice_id, payer_id, state, state_at)
+                          select gen_random_uuid(), :tenant, :partner, :partner, 'HELD', now()
+                            from generate_series(1, :rows)),
                         sets as (
                           insert into transaction_set
                             (tenant_id, interchange_id, group_control, set_control, type, state)
@@ -91,7 +130,8 @@ class RoundTripsIT {
                     .param("rows", rows)
                     .query(UUID.class)
                     .single());
-    String token = SignedTokens.LOCAL.person(office.tenant(), UUID.randomUUID(), "TENANT_ADMIN");
+    String token =
+        SignedTokens.LOCAL.person(office.tenant(), UUID.randomUUID(), "TENANT_ADMIN", "BILLER");
     HttpRequest request =
         HttpRequest.newBuilder(
                 URI.create(

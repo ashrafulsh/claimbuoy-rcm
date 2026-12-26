@@ -90,6 +90,7 @@ services:
       PARTNER_ORIGINS: http://payersim:21414
       BILLING_ADDRESS: billing:21410
       KEYCLOAK_ADDRESS: http://keycloak:8080
+      SPRING_PROFILES_ACTIVE: ${CLAIMBUOY_EDI_PROFILE:-}
     secrets: [postgres_edi_owner, postgres_edi_app, postgres_edi_relay, kafka_edi, rabbitmq_edi, master_key_edi, keycloak_edi_client]
     volumes: ["audit-anchor:/anchors:ro"]
     depends_on: *brokers-and-database

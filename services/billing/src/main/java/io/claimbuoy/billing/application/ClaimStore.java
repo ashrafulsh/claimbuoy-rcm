@@ -33,7 +33,8 @@ public interface ClaimStore {
   enum Task {
     CORRECTION_FAILED,
     VOID_FAILED,
-    NEW_CLAIM_FAILED
+    NEW_CLAIM_FAILED,
+    ARRIVED_LATE
   }
 
   enum BatchState {
@@ -208,6 +209,17 @@ public interface ClaimStore {
     }
   }
 
+  record Dispatch(UUID practice, String submitter) {}
+
+  record Leaving(
+      UUID id,
+      UUID claim,
+      int seq,
+      String pcn,
+      String frequency,
+      String payerNumber,
+      ClaimContent content) {}
+
   record Due(
       UUID id,
       Deadline.Kind kind,
@@ -249,9 +261,13 @@ public interface ClaimStore {
 
   boolean hasQueued(UUID batch);
 
+  Optional<Instant> oldestQueued();
+
   List<Turned> turn(UUID batch, Collection<UUID> submissions, SubmissionState to);
 
   void omitted(List<Omission> omissions, Instant now);
+
+  void arrivedLate(UUID batch, String reason, Instant now);
 
   boolean closeTask(UUID claim, int version, Instant now);
 
@@ -260,6 +276,10 @@ public interface ClaimStore {
   List<Shown> page(Filter filter, EncounterStore.Place after, int most, Instant now);
 
   List<Batch> batches(Collection<UUID> ids);
+
+  Optional<Dispatch> dispatch(UUID batch);
+
+  List<Leaving> leaving(UUID batch, UUID after, int most);
 
   List<Due> deadlines(
       UUID practice, Deadline.State state, LocalDate before, EncounterStore.Place after, int most);

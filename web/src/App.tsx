@@ -102,6 +102,14 @@ export const routes: RouteObject[] = [
             children: [{ path: '/scrub', lazy: async () => ({ Component: (await import('./charges/ScrubPage')).ScrubPage }) }],
           },
           {
+            element: <OnlyWith permission="claim.read" />,
+            children: [
+              { path: '/claims', lazy: async () => ({ Component: (await import('./claims/ClaimsPage')).ClaimsPage }) },
+              { path: '/claims/:id', lazy: async () => ({ Component: (await import('./claims/ClaimPage')).ClaimPage }) },
+              { path: '/claims/batches/:id', lazy: async () => ({ Component: (await import('./claims/BatchPage')).BatchPage }) },
+            ],
+          },
+          {
             element: <OnlyWith permission="posting.read" />,
             children: [
               { path: '/ledger/entries', lazy: async () => ({ Component: (await import('./ledger/EntriesPage')).EntriesPage }) },

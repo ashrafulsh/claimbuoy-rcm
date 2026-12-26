@@ -19,7 +19,17 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/sim/admin/{partner}")
 class StageController {
 
-  record Moved(String direction, String name, long size, Instant at, boolean confirmed) {}
+  record Moved(
+      String direction, String name, long size, long claims, Instant at, boolean confirmed) {}
+
+  record Claim(
+      String payerRef,
+      String memberId,
+      String pcn,
+      String frequency,
+      long chargeCents,
+      boolean answered,
+      Instant at) {}
 
   record Authorization(
       String trace,
@@ -37,6 +47,7 @@ class StageController {
       boolean rejectsEnvelopes,
       long waitingAnswers,
       List<Moved> files,
+      List<Claim> claims,
       List<Authorization> authorizations) {}
 
   record SampleWish(Stage.Sample sample) {}
@@ -68,7 +79,24 @@ class StageController {
             .map(
                 file ->
                     new Moved(
-                        file.direction(), file.name(), file.size(), file.at(), file.confirmed()))
+                        file.direction(),
+                        file.name(),
+                        file.size(),
+                        file.claims(),
+                        file.at(),
+                        file.confirmed()))
+            .toList(),
+        stage.claims(partner).stream()
+            .map(
+                one ->
+                    new Claim(
+                        one.payerRef(),
+                        one.memberId(),
+                        one.pcn(),
+                        one.frequency(),
+                        one.chargeCents(),
+                        one.answered(),
+                        one.at()))
             .toList(),
         stage.authorizations(partner).stream()
             .map(

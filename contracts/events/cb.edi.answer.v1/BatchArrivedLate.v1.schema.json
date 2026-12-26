@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BatchArrivedLate",
+  "description": "The partner has the file of a batch that was given up. Its claims may be there twice.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "batchId",
+    "practiceId"
+  ],
+  "properties": {
+    "batchId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "practiceId": {
+      "type": "string",
+      "format": "uuid"
+    }
+  }
+}

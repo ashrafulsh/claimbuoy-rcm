@@ -11,7 +11,8 @@ public interface Mailbox {
 
   record Offered(UUID id, String name, long size, String sha256, Instant at) {}
 
-  record Moved(String direction, String name, long size, Instant at, boolean confirmed) {}
+  record Moved(
+      String direction, String name, long size, long claims, Instant at, boolean confirmed) {}
 
   record Overview(boolean rejectsEnvelopes, long waitingAnswers, List<Moved> files) {}
 

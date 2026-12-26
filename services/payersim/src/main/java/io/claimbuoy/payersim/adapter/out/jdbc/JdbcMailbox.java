@@ -214,6 +214,7 @@ class JdbcMailbox implements Mailbox {
             .sql(
                 """
                 select direction, name, length(body) as size, created_at,
+                       (select count(*) from sim_claim where file_id = sim_file.id) as claims,
                        confirmed_at is not null as confirmed
                   from sim_file where partner = ? order by id desc limit 20
                 """)
@@ -224,6 +225,7 @@ class JdbcMailbox implements Mailbox {
                         row.getString("direction"),
                         row.getString("name"),
                         row.getLong("size"),
+                        row.getLong("claims"),
                         row.getTimestamp("created_at").toInstant(),
                         row.getBoolean("confirmed")))
             .list();

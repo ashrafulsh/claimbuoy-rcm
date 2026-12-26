@@ -4,8 +4,10 @@ import {
   Amount,
   AppFrame,
   Button,
+  ClaimPassage,
   ConfirmAction,
   DataTable,
+  DaysLeft,
   Flex,
   FormField,
   FormPage,
@@ -321,6 +323,56 @@ function Values() {
   )
 }
 
+const PASSED = [
+  'DRAFT',
+  'SCRUB_FAILED',
+  'READY',
+  'SUBMITTED',
+  'ACCEPTED_BY_PAYER',
+  'REJECTED',
+  'ADJUDICATED_PAID',
+  'ADJUDICATED_DENIED',
+  'CLOSED',
+  'VOIDED',
+].map((state) => ({ state }))
+
+function Passages() {
+  return (
+    <>
+      <PageHeader title="The way of a claim" />
+      <Case title="In a row">
+        <DataTable
+          name="passages"
+          label="Claims"
+          answer={{ data: PASSED, error: null, isPending: false, dataUpdatedAt: Date.parse(CHANGED_AT), refetch: nothing }}
+          columns={[
+            { name: 'state', title: 'State', type: 'text', width: 200, value: ({ state }) => state },
+            { name: 'passage', title: 'Passage', type: 'passage', value: ({ state }) => ({ state, due: '2026-12-05', deadline: 'OPEN' }) },
+          ]}
+          rowId={({ state }) => state}
+          empty={{ title: 'No claims yet' }}
+          choice={{ label: ({ state }) => `Choose ${state}`, chosen: ['READY'], onChange: nothing }}
+        />
+      </Case>
+      <Case title="On its page">
+        <ClaimPassage state="SUBMITTED" due="2026-12-05" deadline="OPEN" times={{ scrubbed: '2026-11-30T15:00:00Z', sent: CHANGED_AT }} />
+      </Case>
+      <Case title="Rejected">
+        <ClaimPassage state="REJECTED" due="2026-11-20" deadline="MISSED" times={{ scrubbed: '2026-11-30T15:00:00Z', sent: CHANGED_AT }} />
+      </Case>
+      <Case title="Days left">
+        <Flex vertical align="start" gap="small">
+          {['2027-03-01', '2026-12-05', '2026-12-02', '2026-12-01', '2026-11-30'].map((due) => (
+            <DaysLeft key={due} due={due} state="OPEN" dated />
+          ))}
+          <DaysLeft due="2026-12-05" state="MET" dated />
+          <DaysLeft due="2026-12-05" state="CANCELLED" dated />
+        </Flex>
+      </Case>
+    </>
+  )
+}
+
 function Actions() {
   return (
     <>
@@ -357,6 +409,7 @@ const PAGES: Record<string, { area: string; label: string; Page: () => ReactNode
   form: { area: 'Pages', label: 'Form', Page: Forms },
   actions: { area: 'Pages', label: 'Actions', Page: Actions },
   values: { area: 'Values', label: 'Values', Page: Values },
+  passage: { area: 'Values', label: 'The way of a claim', Page: Passages },
 }
 
 const AREAS: Area[] = ['Lists', 'Pages', 'Values'].map((label) => ({

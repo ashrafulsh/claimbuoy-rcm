@@ -19,7 +19,7 @@ import { ADVICE, ANSWERS, FILE_STATES, REASONS, SET_STATES, sizeOf, WAYS } from 
 
 const LOOK_AGAIN_MILLIS = 3_000
 const MOVING = ['RECEIVED', 'PROCESSING', 'PREPARED', 'UNKNOWN']
-const CANNOT_BE_RELEASED = ['TOO_LARGE', 'TOO_MANY_PARTS', 'REFUSED_BY_PARTNER']
+const CANNOT_BE_RELEASED = ['TOO_LARGE', 'TOO_MANY_PARTS', 'REFUSED_BY_PARTNER', 'WITHDRAWN']
 
 function Held({ file, onRelease }: { file: ExchangedFile; onRelease: (reason: string) => Promise<unknown> }) {
   const { may } = useSession()

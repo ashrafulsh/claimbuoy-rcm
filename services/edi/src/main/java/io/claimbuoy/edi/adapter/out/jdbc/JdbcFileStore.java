@@ -2,6 +2,7 @@ package io.claimbuoy.edi.adapter.out.jdbc;
 
 import io.claimbuoy.edi.application.FileStore;
 import io.claimbuoy.edi.domain.FileId;
+import io.claimbuoy.edi.domain.OutboundBatch;
 import io.claimbuoy.edi.domain.RawFile;
 import io.claimbuoy.edi.domain.RawFile.Direction;
 import io.claimbuoy.edi.domain.RawFile.Reason;
@@ -570,6 +571,33 @@ class JdbcFileStore implements FileStore {
   }
 
   @Override
+  public void settle(UUID file, OutboundBatch.State batch) {
+    State state =
+        switch (batch) {
+          case SENT -> State.SENT;
+          case REFUSED, ABANDONED -> State.QUARANTINED;
+          case PREPARED -> State.PREPARED;
+          default -> State.UNKNOWN;
+        };
+    Reason reason =
+        switch (batch) {
+          case REFUSED -> Reason.REFUSED_BY_PARTNER;
+          case ABANDONED -> Reason.WITHDRAWN;
+          default -> null;
+        };
+    database
+        .sql(
+            """
+            update raw_file set state = :state, reason = :reason, processed_at = now()
+             where id = :id and direction = 'OUT'
+            """)
+        .param("id", file)
+        .param("state", state.name())
+        .param("reason", Objects.toString(reason, null))
+        .update();
+  }
+
+  @Override
   public UUID keepAnswer(
       UUID id, UUID partner, String name, byte[] content, Reading reading, Reason trouble) {
     byte[] hash = sha256(content);
@@ -629,6 +657,7 @@ class JdbcFileStore implements FileStore {
              where partner_id = :partner and direction = 'OUT' and state in ('PREPARED', 'UNKNOWN')
                and (lease_until is null or lease_until < now())
                and not exists (select from inquiry where request_file_id = raw_file.id)
+               and not exists (select from outbound_batch where raw_file_id = raw_file.id)
              order by id limit 20
             """)
         .param("partner", partner)

@@ -761,3 +761,110 @@ section + .cb-facts {
     transition: none !important;
   }
 }
+.cb-passage {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: var(--cb-space-3);
+}
+.cb-stations {
+  display: flex;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cb-station {
+  --cb-dot: 8px;
+  --cb-step: 20px;
+  position: relative;
+  width: var(--cb-step);
+  height: 14px;
+}
+.cb-station:last-child:not(li) {
+  width: 14px;
+}
+.cb-station::before {
+  position: absolute;
+  top: 6px;
+  left: 7px;
+  width: var(--cb-step);
+  height: 2px;
+  background: var(--cb-line);
+  content: '';
+}
+.cb-station:last-child::before {
+  display: none;
+}
+.cb-station-done::before {
+  background: var(--cb-muted);
+}
+.cb-station::after {
+  position: absolute;
+  top: calc(7px - var(--cb-dot) / 2);
+  left: calc(7px - var(--cb-dot) / 2);
+  box-sizing: border-box;
+  width: var(--cb-dot);
+  height: var(--cb-dot);
+  border: 2px solid var(--cb-line);
+  border-radius: 50%;
+  background: var(--cb-surface);
+  content: '';
+}
+.cb-station-done::after {
+  border-color: var(--cb-muted);
+  background: var(--cb-muted);
+}
+.cb-station-here::after {
+  --cb-dot: 14px;
+  border: 4px solid var(--cb-ink);
+}
+.cb-station-stopped::after {
+  --cb-dot: 14px;
+  border: 0;
+  border-radius: 0;
+  background: var(--cb-danger);
+  clip-path: polygon(20% 0, 50% 30%, 80% 0, 100% 20%, 70% 50%, 100% 80%, 80% 100%, 50% 70%, 20% 100%, 0 80%, 30% 50%, 0 20%);
+}
+.cb-passage-large {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--cb-space-4) var(--cb-space-5);
+  margin-bottom: var(--cb-space-5);
+}
+.cb-passage-large .cb-stations {
+  flex: 1 1 480px;
+  max-width: 800px;
+}
+.cb-passage-large .cb-station {
+  display: grid;
+  flex: 1;
+  width: auto;
+  height: auto;
+  align-content: start;
+  padding: var(--cb-space-5) var(--cb-space-2) 0 0;
+}
+.cb-passage-large .cb-station::before {
+  width: 100%;
+}
+.cb-passage-large .cb-station-name {
+  color: var(--cb-muted);
+}
+.cb-passage-large .cb-station-here .cb-station-name {
+  color: var(--cb-ink);
+  font-weight: 600;
+}
+.cb-passage-large .cb-station-stopped .cb-station-name {
+  color: var(--cb-danger);
+  font-weight: 600;
+}
+.cb-station time {
+  color: var(--cb-muted);
+  font-size: var(--cb-text-small);
+}
+.cb-days {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 var(--cb-space-3);
+}

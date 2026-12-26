@@ -32,6 +32,9 @@ What ClaimBuoy does not do, so that nobody has to find out by surprise.
 
 - **Professional claims only.** There is no 837I for hospitals and no 837D for dentists.
 - A batch holds claims of one practice, 5,000 at the most.
+- **Sending once needs a partner that answers for its files.** When it is silent for days nobody can say whether a batch arrived, and its claims wait until it answers. Nobody can overrule that by hand.
+- One partner takes the claims of a payer. There is no second way out when it is down.
+- All claims that are ready are sent 5,000 at a time.
 - A claim names one authorization number. When its lines used several, the one of the first line goes.
 - Visits that were made final before claims existed have none, and neither has a visit whose insurance was written down later. Take the visit back and write it again.
 - A coverage with a claim keeps its payer and its place in the order, and while the claim is at the payer its member number too. A new number begins with a new coverage.

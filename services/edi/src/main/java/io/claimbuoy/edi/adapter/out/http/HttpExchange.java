@@ -160,8 +160,10 @@ class HttpExchange implements Exchange {
   }
 
   @Override
-  public Receipt send(Line line, String name, String sha256, long size, InputStream content) {
-    Duration limit = patience.plusSeconds(size / SLOWEST_BYTES_A_SECOND);
+  public Receipt send(
+      Line line, String name, String sha256, long size, InputStream content, Duration longest) {
+    Duration fair = patience.plusSeconds(size / SLOWEST_BYTES_A_SECOND);
+    Duration limit = fair.compareTo(longest) < 0 ? fair : longest;
     RequestBodySpec request =
         request(line, limit, HttpMethod.PUT, "/in/" + name, sha256)
             .contentType(MediaType.APPLICATION_OCTET_STREAM)

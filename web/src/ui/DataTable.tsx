@@ -4,6 +4,7 @@ import { useRef, useState, type ComponentProps, type Key, type KeyboardEvent, ty
 import { Link, useLocation } from 'react-router'
 import { PLACE, useAddress } from './address'
 import { Amount, showMoney } from './Amount'
+import { ClaimPassage, type Passage } from './ClaimPassage'
 import { useKept } from './kept'
 import { asFailure } from './failure'
 import { FilterBar, type Filter } from './FilterBar'
@@ -30,6 +31,7 @@ export type Column<Row> = ColumnBase &
     | { type: 'id'; value: (row: Row) => string | null | undefined }
     | { type: 'amount'; value: (row: Row) => number | null | undefined }
     | { type: 'number'; unit: string; value: (row: Row) => number | null | undefined }
+    | { type: 'passage'; value: (row: Row) => Passage }
     | { type: 'state'; value: (row: Row) => string | null | undefined; states: StateMap }
   )
 
@@ -57,9 +59,17 @@ interface DataTableProps<Row> {
   filters?: Filter[]
   empty: { title: string; next?: ReactNode }
   detail?: RowDetail<Row>
+  choice?: RowChoice<Row> | undefined
 }
 
-const WIDTH: Record<Column<unknown>['type'], number> = { text: 200, amount: 120, number: 120, time: 220, state: 150, id: 170 }
+interface RowChoice<Row> {
+  label: (row: Row) => string
+  chosen: string[]
+  onChange: (chosen: string[]) => void
+}
+
+const WIDTH: Record<Column<unknown>['type'], number> = { text: 200, amount: 120, number: 120, time: 220, state: 150, id: 170, passage: 250 }
+const CHOICE_WIDTH = 44
 const CELL_PADDING = 24
 const DIGIT_WIDTH = 8
 const VIRTUAL_ABOVE = 200
@@ -89,6 +99,7 @@ function cell<Row>(column: Column<Row>, row: Row): ReactNode {
     const count = column.value(row)
     return typeof count === 'number' ? <span className="cb-figures">{`${String(count)} ${column.unit}`}</span> : NOTHING
   }
+  if (column.type === 'passage') return <ClaimPassage {...column.value(row)} />
   const value = column.value(row)
   if (value === null || value === undefined || value === '') return NOTHING
   switch (column.type) {
@@ -141,6 +152,36 @@ function ColumnChoice<Row>({ columns, hidden, onChange }: { columns: Column<Row>
   )
 }
 
+function choiceColumn<Row>({ label, chosen, onChange }: RowChoice<Row>, rows: readonly Row[], rowId: (row: Row) => string): TableColumnType<Row> {
+  const all = rows.map(rowId)
+  const picked = all.filter((id) => chosen.includes(id))
+  return {
+    key: 'choice',
+    width: CHOICE_WIDTH,
+    title: (
+      <Checkbox
+        aria-label="All on this page"
+        checked={picked.length === all.length}
+        indeterminate={picked.length > 0 && picked.length < all.length}
+        onChange={({ target }) => {
+          onChange(target.checked ? all : [])
+        }}
+      />
+    ),
+    onHeaderCell: () => ({ role: 'columnheader' }),
+    onCell: () => ({ role: 'cell' }),
+    render: (_value: unknown, row: Row) => (
+      <Checkbox
+        aria-label={label(row)}
+        checked={picked.includes(rowId(row))}
+        onChange={({ target }) => {
+          onChange(target.checked ? [...picked, rowId(row)] : picked.filter((id) => id !== rowId(row)))
+        }}
+      />
+    ),
+  }
+}
+
 function Pages({ next, prefix, onTurn }: { next: string | undefined; prefix: string | undefined; onTurn: () => void }) {
   const { read, change } = useAddress(prefix)
   const later = read(PLACE) !== null
@@ -179,7 +220,7 @@ function reachByKey(table: HTMLElement | null) {
 }
 
 function Rows<Row extends object>(props: DataTableProps<Row> & { rows: readonly Row[]; hidden: string[]; onTurn: () => void }) {
-  const { label, columns, rows, rowId, next, filters = [], empty, detail, hidden, prefix, onTurn } = props
+  const { label, columns, rows, rowId, next, filters = [], empty, detail, choice, hidden, prefix, onTurn } = props
   const { read, change } = useAddress(prefix)
   const { locale } = useSettings()
   const sort = read('sort') ?? ''
@@ -210,7 +251,7 @@ function Rows<Row extends object>(props: DataTableProps<Row> & { rows: readonly 
 
   const shown = columns.filter((column) => !(column.optional && hidden.includes(column.name)))
   const flexible = shown.find((column) => column.type === 'text' && column.width === undefined)
-  const width = shown.reduce((total, column) => total + widthOf(column, rows, locale), 0)
+  const width = shown.reduce((total, column) => total + widthOf(column, rows, locale), choice ? CHOICE_WIDTH : 0)
   const virtual = rows.length > VIRTUAL_ABOVE
   const tableColumns = shown.map((column): TableColumnType<Row> => {
     const direction = sort === column.name ? 'ascend' : sort === `-${column.name}` ? 'descend' : null
@@ -225,6 +266,8 @@ function Rows<Row extends object>(props: DataTableProps<Row> & { rows: readonly 
       render: (_value: unknown, row: Row) => cell(column, row),
     }
   })
+
+  if (choice) tableColumns.unshift(choiceColumn(choice, rows, rowId))
 
   const open = (row: Row) => {
     if (props.answer.isPending) return
