@@ -20,8 +20,10 @@ import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 public final class SignedTokens {
@@ -77,6 +79,15 @@ public final class SignedTokens {
           };
       server.createContext("/internal/v1/eligibility-checks/", asked);
       server.createContext("/internal/v1/prior-auths/", asked);
+      server.createContext(
+          "/internal/v1/submissions/content",
+          exchange -> {
+            JsonNode wanted = JSON.readTree(exchange.getRequestBody());
+            Map<String, Object> known =
+                questions.get(
+                    batch(wanted.path("batchId").asString(), wanted.path("after").asString("")));
+            answer(exchange, known == null ? 404 : 200, known == null ? Map.of() : known);
+          });
       server.start();
     } catch (IOException refused) {
       throw new UncheckedIOException(refused);
@@ -89,6 +100,14 @@ public final class SignedTokens {
 
   public void authorization(UUID request, Map<String, Object> question) {
     questions.put("/internal/v1/prior-auths/" + request + "/question", question);
+  }
+
+  public void submissions(UUID batch, UUID after, Map<String, Object> contents) {
+    questions.put(batch(batch.toString(), Objects.toString(after, "")), contents);
+  }
+
+  private static String batch(String batch, String after) {
+    return "/internal/v1/submissions/content/" + batch + "/" + after;
   }
 
   Map<String, String> settings() {

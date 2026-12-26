@@ -1,5 +1,6 @@
 package io.claimbuoy.billing.adapter.out.jdbc;
 
+import io.claimbuoy.billing.application.ClaimContent;
 import io.claimbuoy.billing.application.ClaimStore;
 import io.claimbuoy.billing.application.EncounterStore.Place;
 import io.claimbuoy.billing.domain.Encounter;
@@ -22,6 +23,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -430,6 +432,15 @@ class JdbcClaimStore implements ClaimStore {
   }
 
   @Override
+  public Optional<Instant> oldestQueued() {
+    return database
+        .sql(
+            "select created_at from claim_batch where state = 'QUEUED' order by created_at limit 1")
+        .query((row, at) -> row.getTimestamp("created_at").toInstant())
+        .optional();
+  }
+
+  @Override
   public boolean hasQueued(UUID batch) {
     return database
         .sql(
@@ -526,6 +537,31 @@ class JdbcClaimStore implements ClaimStore {
               from wanted join claim on claim.id = wanted.claim_id
             """)
         .param("omissions", json.writeValueAsString(omissions))
+        .param("now", Timestamp.from(now))
+        .update();
+  }
+
+  @Override
+  public void arrivedLate(UUID batch, String reason, Instant now) {
+    database
+        .sql(
+            """
+            with doubted as (
+              update claim set task = 'ARRIVED_LATE', task_reason = :reason, version = version + 1
+                from claim_submission sent
+               where sent.batch_id = :batch and sent.state = 'ABANDONED' and claim.id = sent.claim_id
+                 and claim.state <> 'VOIDED' and claim.task is distinct from 'ARRIVED_LATE'
+              returning claim.id, claim.tenant_id, claim.practice_id, claim.state,
+                        sent.id as submission)
+            insert into claim_event
+              (tenant_id, practice_id, claim_id, submission_id, kind, from_state, to_state, at,
+               detail)
+            select tenant_id, practice_id, id, submission, 'ARRIVED_LATE', state, state, :now,
+                   jsonb_build_object('reason', cast(:reason as text))
+              from doubted
+            """)
+        .param("batch", batch)
+        .param("reason", reason)
         .param("now", Timestamp.from(now))
         .update();
   }
@@ -730,6 +766,55 @@ class JdbcClaimStore implements ClaimStore {
                   sent == null ? null : sent.toInstant(),
                   row.getTimestamp("created_at").toInstant(),
                   json.readValue(row.getString("counts"), COUNTS));
+            })
+        .list();
+  }
+
+  @Override
+  public Optional<Dispatch> dispatch(UUID batch) {
+    return database
+        .sql(
+            """
+            select batch.practice_id, sender.name
+              from claim_batch batch join tenant_registry sender on sender.id = batch.tenant_id
+             where batch.id = :batch
+            """)
+        .param("batch", batch)
+        .query(
+            (row, number) ->
+                new Dispatch(row.getObject("practice_id", UUID.class), row.getString("name")))
+        .optional();
+  }
+
+  @Override
+  public List<Leaving> leaving(UUID batch, UUID after, int most) {
+    return database
+        .sql(
+            """
+            select id, claim_id, seq, pcn, frequency, payer_claim_number, content_enc
+              from claim_submission
+             where batch_id = :batch and state = 'QUEUED'
+               and (cast(:after as uuid) is null or id > cast(:after as uuid))
+             order by id limit :most
+            """)
+        .param("batch", batch)
+        .param("after", Objects.toString(after, null))
+        .param("most", most)
+        .query(
+            (row, number) -> {
+              UUID id = row.getObject("id", UUID.class);
+              return new Leaving(
+                  id,
+                  row.getObject("claim_id", UUID.class),
+                  row.getInt("seq"),
+                  row.getString("pcn"),
+                  row.getString("frequency"),
+                  row.getString("payer_claim_number"),
+                  personal.open(
+                      PersonalData.CLAIM_CONTENT,
+                      id,
+                      row.getBytes("content_enc"),
+                      ClaimContent.class));
             })
         .list();
   }

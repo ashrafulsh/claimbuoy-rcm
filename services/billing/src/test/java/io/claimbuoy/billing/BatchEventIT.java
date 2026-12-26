@@ -5,7 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.claimbuoy.billing.Api.Answer;
 import io.claimbuoy.billing.application.RuleSets;
+import io.claimbuoy.billing.application.Submissions;
 import io.claimbuoy.platform.messaging.EventReader;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -30,6 +32,8 @@ class BatchEventIT {
   @Autowired private JdbcClient database;
   @Autowired private PlatformTransactionManager transactions;
   @Autowired private RuleSets rules;
+  @Autowired private Submissions submissions;
+  @Autowired private MeterRegistry metrics;
   @Autowired private List<EventReader> readers;
 
   private ClaimOffice office;
@@ -60,11 +64,35 @@ class BatchEventIT {
   }
 
   @Test
+  void theAgeOfTheQueueIsMeasured() {
+    UUID batch = office.queued(office.claim(line("ZZ101", 1)));
+    office.clinic.change(
+        "update claim_batch set created_at = now() - interval '20 minutes' where id = '"
+            + batch
+            + "'");
+
+    assertThat(queueAge()).isGreaterThanOrEqualTo(1200);
+
+    office.tell("BatchSent", batch, Map.of());
+    assertThat(queueAge()).isLessThan(1200);
+  }
+
+  private double queueAge() {
+    office.clinic.office.inside(
+        () -> {
+          submissions.measure();
+          return null;
+        });
+    return metrics.get("cb.claim.queue.oldest.seconds").gauge().value();
+  }
+
+  @Test
   void aHeldBatchKeepsItsClaims() {
     UUID claim = office.claim(line("ZZ101", 1));
     UUID batch = office.queued(claim);
 
     office.tell("BatchHeld", batch, Map.of("state", "UNKNOWN"));
+    assertThat(office.send(claim).problem()).isEqualTo("nothing-ready");
     office.tell("BatchHeld", batch, Map.of("state", "REFUSED", "code", "UNAUTHORIZED"));
     office.tell("BatchHeld", batch, Map.of("state", "REFUSED", "code", "UNAUTHORIZED"));
 
@@ -90,6 +118,28 @@ class BatchEventIT {
     assertThat(office.state(claim)).isEqualTo("QUEUED");
     assertThat(office.submissions(claim)).containsExactly("1 1 ABANDONED", "2 1 QUEUED");
     assertThat(office.batch(next)).isEqualTo("QUEUED 1 1 0 0");
+  }
+
+  @Test
+  void aFileThatArrivedAfterAllIsATaskForAPerson() {
+    UUID claim = office.claim(line("ZZ101", 1));
+    UUID batch = office.queued(claim);
+    office.tell("BatchAbandoned", batch, Map.of());
+    office.tell("BatchSent", office.queued(claim), Map.of());
+
+    office.tell("BatchArrivedLate", batch, Map.of());
+    office.tell("BatchArrivedLate", batch, Map.of());
+
+    JsonNode shown = office.view(claim);
+    assertThat(shown.path("head").path("state").asString()).isEqualTo("SUBMITTED");
+    assertThat(shown.path("head").path("task").asString()).isEqualTo("ARRIVED_LATE");
+    assertThat(shown.path("taskReason").asString()).contains("may be there twice");
+    assertThat(
+            office.rows(
+                "select kind from claim_event where kind = 'ARRIVED_LATE' and claim_id = '%s'"
+                    .formatted(claim)))
+        .hasSize(1);
+    assertThat(close(claim).status()).isEqualTo(204);
   }
 
   @Test

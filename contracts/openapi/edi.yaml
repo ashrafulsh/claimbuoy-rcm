@@ -13,6 +13,8 @@ servers:
 security:
   - signIn: []
 tags:
+  - name: OutboundBatches
+    description: Files with claims on their way to the clearinghouse
   - name: Inquiries
     description: Questions that a payer answers at once
   - name: DeadLetters
@@ -251,6 +253,81 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ExchangedFile" }
         default: { $ref: "#/components/responses/Refused" }
+  /api/edi/v1/outbound-batches:
+    get:
+      tags: [OutboundBatches]
+      operationId: listOutboundBatches
+      summary: Batches of claims on their way to the clearinghouse, newest first
+      x-permission: claim.read
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+        - name: practiceId
+          in: query
+          description: Only batches of this practice
+          schema: { type: string, format: uuid }
+        - name: state
+          in: query
+          description: Only batches in this state
+          schema: { $ref: "#/components/schemas/OutboundBatchState" }
+      responses:
+        "200":
+          description: One page of batches
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OutboundBatchPage" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/edi/v1/outbound-batches/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [OutboundBatches]
+      operationId: getOutboundBatch
+      summary: One batch, with the id that it has among the claims. Unknown until its sending begins.
+      x-permission: claim.read
+      responses:
+        "200":
+          description: The batch
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OutboundBatch" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/edi/v1/outbound-batches/{id}/send-again:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [OutboundBatches]
+      operationId: sendBatchAgain
+      summary: Send the same file again
+      description: Only for a batch that waits for a person, and not when the clearinghouse has another file under its number.
+      x-permission: claim.write
+      x-repeatable: true
+      responses:
+        "200":
+          description: It is sent again
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OutboundBatch" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/edi/v1/outbound-batches/{id}/mark-not-sent:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [OutboundBatches]
+      operationId: markBatchNotSent
+      summary: Give the claims of a batch back so that they can leave in a new one
+      description: >-
+        When the file ever left, the clearinghouse is asked at this moment. Without its answer that it does not have
+        the file the call is refused with partner-answer-needed.
+      x-permission: claim.write
+      x-repeatable: true
+      responses:
+        "200":
+          description: The batch never went out and never will
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OutboundBatch" }
+        default: { $ref: "#/components/responses/Refused" }
   /internal/v1/eligibility:
     post:
       tags: [Inquiries]
@@ -443,10 +520,41 @@ components:
     FileState:
       type: string
       enum: [RECEIVED, PROCESSING, PROCESSED, PROCESSED_WITH_ISSUES, QUARANTINED, DUPLICATE_FILE, PREPARED, SENT, UNKNOWN]
+    OutboundBatchState:
+      type: string
+      description: UNKNOWN asks the clearinghouse whether it has the file. HELD and REFUSED wait for a person.
+      enum: [BUILDING, PREPARED, SENDING, UNKNOWN, HELD, REFUSED, SENT, ABANDONED]
+    OutboundBatch:
+      type: object
+      required: [id, practiceId, payerId, state, stateAt, claims, maySendAgain, mayBeMarkedNotSent]
+      properties:
+        id: { type: string, format: uuid }
+        practiceId: { type: string, format: uuid }
+        payerId: { type: string, format: uuid }
+        state: { $ref: "#/components/schemas/OutboundBatchState" }
+        stateAt: { type: string, format: date-time }
+        code: { type: string, description: Why it does not go on }
+        claims: { type: integer, format: int32, description: Claims in the file }
+        fileId: { type: string, format: uuid }
+        controlNumber: { type: integer, format: int32 }
+        lastSendingAt: { type: string, format: date-time }
+        lastAnswer: { type: string }
+        lastAnswerAt: { type: string, format: date-time }
+        sentAt: { type: string, format: date-time }
+        maySendAgain: { type: boolean }
+        mayBeMarkedNotSent: { type: boolean, description: The clearinghouse is still asked when it is tried }
+    OutboundBatchPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/OutboundBatch" }
+        next: { type: string }
     FileReason:
       type: string
       description: The check that put the file into quarantine
-      enum: [CONTROL_NUMBER_REUSED, UNREADABLE, WRONG_PARTNER, TOO_LARGE, TOO_MANY_PARTS, PROCESSING_FAILED, REFUSED_BY_PARTNER]
+      enum: [CONTROL_NUMBER_REUSED, UNREADABLE, WRONG_PARTNER, TOO_LARGE, TOO_MANY_PARTS, PROCESSING_FAILED, REFUSED_BY_PARTNER, WITHDRAWN]
     ExchangedFile:
       type: object
       required: [id, partnerId, partnerName, direction, name, sha256, bytes, state, waived, issueCount, receivedAt]

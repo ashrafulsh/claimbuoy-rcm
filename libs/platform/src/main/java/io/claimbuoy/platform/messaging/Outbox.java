@@ -111,7 +111,7 @@ public final class Outbox {
       return topic.types();
     }
     Catalogue.Queue queue = catalogue.queue(destination);
-    requireWriter(queue.writer().equals(service), destination);
+    requireWriter(List.of(queue.writer(), queue.reader()).contains(service), destination);
     return queue.types();
   }
 

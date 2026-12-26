@@ -28,7 +28,7 @@ topics:
     readers: [billing, insight]
     kept: 30d
     megabytes: 2
-    events: [BatchSent, BatchHeld, BatchClaimsOmitted, BatchAbandoned, BatchRejected, ClaimAcknowledged, ClaimStatusReported, EligibilityAnswered, AuthorizationAnswered]
+    events: [BatchSent, BatchHeld, BatchClaimsOmitted, BatchAbandoned, BatchArrivedLate, BatchRejected, ClaimAcknowledged, ClaimStatusReported, EligibilityAnswered, AuthorizationAnswered]
   - name: cb.edi.remittance.v1
     owner: edi
     readers: [ledger, insight]

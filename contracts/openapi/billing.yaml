@@ -15,6 +15,8 @@ servers:
 security:
   - signIn: []
 tags:
+  - name: Submissions
+    description: What leaves as a claim, for the service that writes the files
   - name: Me
     description: The signed-in person
   - name: Practices
@@ -2301,6 +2303,35 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/PriorAuthQuestion" }
         default: { $ref: "#/components/responses/Refused" }
+  /internal/v1/submissions/content:
+    post:
+      tags: [Submissions]
+      operationId: readSubmissionContents
+      summary: What the claims of a batch say, 200 at a time
+      description: >-
+        Only claims that still wait to be sent. Ask again with next as after until next is missing.
+      x-callers: [edi]
+      x-repeatable: true
+      security:
+        - serviceSignIn: []
+      parameters:
+        - name: X-CB-Tenant
+          in: header
+          required: true
+          description: Tenant of the caller's own work
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SubmissionContentsAsked" }
+      responses:
+        "200":
+          description: The contents in the order of their ids
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SubmissionContents" }
+        default: { $ref: "#/components/responses/Refused" }
   /internal/v1/session-events:
     post:
       tags: [SessionEvents]
@@ -3227,6 +3258,97 @@ components:
         result: { type: string, enum: [NOT_NEEDED, COVERED, MISSING, EXPIRED, NOT_ENOUGH_UNITS] }
         priorAuthId: { type: string, format: uuid }
         unitsLeft: { type: integer, format: int32 }
+    SubmissionContentsAsked:
+      type: object
+      required: [batchId]
+      properties:
+        batchId: { type: string, format: uuid }
+        after: { type: string, format: uuid, description: The value of next in the answer before }
+    SubmissionContents:
+      type: object
+      required: [practiceId, submitterName, items]
+      properties:
+        practiceId: { type: string, format: uuid }
+        submitterName: { type: string }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/SubmissionContent" }
+        next: { type: string, format: uuid }
+    SubmissionContent:
+      type: object
+      required: [submissionId, claimId, seq, pcn, frequency, biller, coverage, subscriber, placeOfService, diagnoses, rendering, totalCents, lines]
+      properties:
+        submissionId: { type: string, format: uuid }
+        claimId: { type: string, format: uuid }
+        seq: { type: integer, format: int32 }
+        pcn: { type: string }
+        frequency: { type: string, enum: ["1", "7", "8"] }
+        payerClaimNumber: { type: string }
+        biller: { $ref: "#/components/schemas/SentBiller" }
+        coverage: { $ref: "#/components/schemas/SentCoverage" }
+        subscriber: { $ref: "#/components/schemas/SentPerson" }
+        patient: { $ref: "#/components/schemas/SentPerson" }
+        placeOfService: { type: string }
+        authorization: { type: string }
+        diagnoses:
+          type: array
+          items: { type: string }
+        rendering: { $ref: "#/components/schemas/SentProvider" }
+        totalCents: { type: integer, format: int64 }
+        lines:
+          type: array
+          items: { $ref: "#/components/schemas/SentLine" }
+    SentBiller:
+      type: object
+      required: [name, npi, taxId]
+      properties:
+        name: { type: string }
+        npi: { type: string }
+        taxId: { type: string }
+        address: { $ref: "#/components/schemas/Address" }
+    SentCoverage:
+      type: object
+      required: [order, relationship, memberId, filingIndicator, payerCode, payerName]
+      properties:
+        order: { type: integer, format: int32 }
+        relationship: { $ref: "#/components/schemas/Relationship" }
+        memberId: { type: string }
+        filingIndicator: { type: string }
+        payerCode: { type: string }
+        payerName: { type: string }
+    SentPerson:
+      type: object
+      description: The patient is only named when somebody else holds the insurance
+      required: [firstName, lastName, birthDate, sex]
+      properties:
+        firstName: { type: string }
+        lastName: { type: string }
+        birthDate: { type: string, format: date }
+        sex: { $ref: "#/components/schemas/SexCode" }
+        address: { $ref: "#/components/schemas/Address" }
+    SentProvider:
+      type: object
+      required: [lastName, npi]
+      properties:
+        lastName: { type: string }
+        firstName: { type: string }
+        npi: { type: string }
+        taxonomy: { type: string }
+    SentLine:
+      type: object
+      required: [id, serviceDate, code, modifiers, units, chargeCents, pointers]
+      properties:
+        id: { type: string, format: uuid }
+        serviceDate: { type: string, format: date }
+        code: { type: string }
+        modifiers:
+          type: array
+          items: { type: string }
+        units: { type: integer, format: int32 }
+        chargeCents: { type: integer, format: int64 }
+        pointers:
+          type: array
+          items: { type: integer, format: int32 }
     PriorAuthQuestion:
       type: object
       required: [authorizationId, practiceId, trace, route, urgent, payerId, payerName, payerCode, providerName, npi, performer, memberId, subscriber, lines]
@@ -3512,7 +3634,7 @@ components:
       enum: [ALL, TO_FIX, READY, ON_THE_WAY, REJECTED, NO_ANSWER, FILING_NEAR, NEEDS_PERSON]
     ClaimTask:
       type: string
-      enum: [CORRECTION_FAILED, VOID_FAILED, NEW_CLAIM_FAILED]
+      enum: [CORRECTION_FAILED, VOID_FAILED, NEW_CLAIM_FAILED, ARRIVED_LATE]
     SubmissionState:
       type: string
       enum: [QUEUED, SUBMITTED, OMITTED, ABANDONED, ACCEPTED, REJECTED]
