@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { seriousFindings } from './axe.ts'
 
-const PARTS = ['worklist', 'difficult-rows', 'table-states', 'wide-table', 'states', 'form', 'values', 'actions']
+const PARTS = ['worklist', 'difficult-rows', 'table-states', 'wide-table', 'ledger', 'states', 'form', 'values', 'actions']
 const WIDTHS = [1440, 1280, 768, 390]
 const PICTURED = [1440, 390]
 
