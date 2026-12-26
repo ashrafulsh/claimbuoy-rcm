@@ -1,0 +1,93 @@
+import type { ClaimBatchState, DeadlineKind, ClaimEvent, ClaimState, ClaimSubmissionFrequency, ClaimTask, SubmissionState } from '../../target/generated/billing'
+import type { StateMap } from '../ui'
+
+export const CLAIM_STATES: Record<ClaimState, StateMap[string]> = {
+  DRAFT: { word: 'not checked yet', tone: 'quiet' },
+  SCRUB_FAILED: { word: 'stopped by a rule', tone: 'danger' },
+  READY: { word: 'ready to send', tone: 'attention' },
+  QUEUED: { word: 'leaves now', tone: 'waiting' },
+  SUBMITTED: { word: 'submitted', tone: 'waiting' },
+  ACCEPTED_BY_CLEARINGHOUSE: { word: 'at the clearinghouse', tone: 'waiting' },
+  ACCEPTED_BY_PAYER: { word: 'at the payer', tone: 'waiting' },
+  REJECTED: { word: 'rejected', tone: 'danger' },
+  ADJUDICATED_PAID: { word: 'paid', tone: 'good' },
+  ADJUDICATED_PARTIAL: { word: 'paid in part', tone: 'attention' },
+  ADJUDICATED_DENIED: { word: 'denied', tone: 'danger' },
+  CLOSED: { word: 'closed', tone: 'good' },
+  VOIDED: { word: 'taken back', tone: 'quiet' },
+}
+
+export const TASKS: Record<ClaimTask, string> = {
+  CORRECTION_FAILED: 'The correction did not reach the payer',
+  VOID_FAILED: 'The payer was not told to take it back',
+  NEW_CLAIM_FAILED: 'The new claim did not reach the payer',
+  ARRIVED_LATE: 'This claim may be there twice',
+}
+
+export const SUBMISSION_STATES: Record<SubmissionState, StateMap[string]> = {
+  QUEUED: { word: 'leaves now', tone: 'waiting' },
+  SUBMITTED: { word: 'sent', tone: 'good' },
+  OMITTED: { word: 'left out of the file', tone: 'danger' },
+  ABANDONED: { word: 'never sent', tone: 'quiet' },
+  ACCEPTED: { word: 'accepted', tone: 'good' },
+  REJECTED: { word: 'rejected', tone: 'danger' },
+}
+
+export const FREQUENCIES: Record<ClaimSubmissionFrequency, string> = {
+  '1': 'First claim',
+  '7': 'Correction',
+  '8': 'Take back',
+}
+
+export const LIMITS: Record<DeadlineKind, string> = {
+  FILING_ORIGINAL: 'First claim',
+  FILING_CORRECTED: 'Correction',
+}
+
+export const BATCH_STATES: Record<ClaimBatchState, StateMap[string]> = {
+  QUEUED: { word: 'on its way', tone: 'waiting' },
+  UNKNOWN: { word: 'asking the clearinghouse', tone: 'attention' },
+  HELD: { word: 'held', tone: 'danger' },
+  REFUSED: { word: 'refused', tone: 'danger' },
+  SENT: { word: 'sent', tone: 'good' },
+  ABANDONED: { word: 'not sent', tone: 'quiet' },
+}
+
+export const BATCH_MEANING: Record<ClaimBatchState, string> = {
+  QUEUED: 'The claims are written into a file and handed to the clearinghouse. This page follows by itself.',
+  UNKNOWN: 'The file left, and the clearinghouse did not confirm it. It is asked whether it has the file before anything is sent again.',
+  HELD: 'The file does not get through, and nobody tries again by themselves. Its claims stay here until you decide.',
+  REFUSED: 'The clearinghouse did not take the file. Its claims stay here until you decide.',
+  SENT: 'The clearinghouse has the file.',
+  ABANDONED: 'This batch did not go out and never will. Its claims can be sent again.',
+}
+
+const HTTP = /^HTTP_(\d{3})$/
+const SIGNED_WRONGLY = ['401', '403']
+
+export function whyHeld(code: string) {
+  if (code === 'NO_PARTNER') return 'No active partner takes the claims of this payer. Set one up, then send again.'
+  if (code === 'CONTROL_NUMBER_REUSED') return 'The clearinghouse has another file under this number. Mark the batch as not sent. Its claims then leave under a new number.'
+  if (code === 'ALL_LEFT_OUT') return 'No claim of this batch could be written into the file. Each one says why.'
+  const [, status] = HTTP.exec(code) ?? []
+  if (!status) return `The clearinghouse said ${code}.`
+  return SIGNED_WRONGLY.includes(status)
+    ? `The clearinghouse does not accept our signature (${status}). Correct the key on the page of the partner, then send again.`
+    : `The clearinghouse answered with ${status}.`
+}
+
+const HAPPENED: Record<string, string> = {
+  BUILT: 'Made from the visit',
+  LEFT_OUT: 'Left out of the file',
+  NOT_SENT: 'Not sent, given back',
+  VISIT_TAKEN_BACK: 'The visit was taken back',
+  TASK_CLOSED: 'Seen by a person',
+  ARRIVED_LATE: 'The file that counted as not sent arrived',
+}
+
+export function happened({ kind, to }: ClaimEvent) {
+  const known = HAPPENED[kind]
+  if (known) return known
+  const word = to ? CLAIM_STATES[to].word : kind
+  return word.charAt(0).toUpperCase() + word.slice(1)
+}

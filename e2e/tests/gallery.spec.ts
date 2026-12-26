@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { seriousFindings } from './axe.ts'
 
-const PARTS = ['worklist', 'difficult-rows', 'table-states', 'wide-table', 'ledger', 'states', 'form', 'values', 'actions']
+const PARTS = ['worklist', 'difficult-rows', 'table-states', 'wide-table', 'ledger', 'states', 'form', 'values', 'passage', 'actions']
 const WIDTHS = [1440, 1280, 768, 390]
 const PICTURED = [1440, 390]
 
@@ -21,6 +21,7 @@ test.beforeEach(({ page, baseURL }) => {
 })
 
 async function open(page: Page, part: string, width = 1440) {
+  if (part === 'passage') await page.clock.setFixedTime('2026-12-01T18:00:00Z')
   await page.setViewportSize({ width, height: 900 })
   await page.goto(`/dev/ui/${part}`)
   await page.getByRole('heading', { level: 1 }).waitFor()

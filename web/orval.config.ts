@@ -17,7 +17,7 @@ export default defineConfig({
     output: client('billing', true),
   },
   edi: {
-    input: { target: '../contracts/openapi/edi.yaml', filters: { mode: 'include', tags: ['Files', 'Partners'] } },
+    input: { target: '../contracts/openapi/edi.yaml', filters: { mode: 'include', tags: ['Files', 'Partners', 'OutboundBatches'] } },
     output: client('edi', false),
   },
   ledger: {

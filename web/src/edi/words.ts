@@ -23,6 +23,7 @@ export const REASONS: Record<FileReason, string> = {
   TOO_MANY_PARTS: 'Too many parts',
   PROCESSING_FAILED: 'Reading failed',
   REFUSED_BY_PARTNER: 'Refused by the partner',
+  WITHDRAWN: 'Taken back',
 }
 
 export const ADVICE: Record<FileReason, string> = {
@@ -33,6 +34,7 @@ export const ADVICE: Record<FileReason, string> = {
   TOO_MANY_PARTS: 'One file may hold 20 envelopes and 20,000 transactions. Nothing of this one was read. Ask the partner to split it.',
   PROCESSING_FAILED: 'The reading stopped more than once. Release the file to try again, and tell the platform operator if it comes back.',
   REFUSED_BY_PARTNER: 'The partner did not take this file, or kept another one under its number. It is not sent again by itself.',
+  WITHDRAWN: 'The batch was marked as not sent. Its claims leave in a new file.',
 }
 
 export const SET_STATES: StateMap = {

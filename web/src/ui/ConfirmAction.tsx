@@ -9,10 +9,11 @@ interface ConfirmActionProps {
   effect: string
   askReason?: boolean
   longest?: number
+  danger?: boolean
   onConfirm: (reason: string) => Promise<unknown>
 }
 
-export function ConfirmAction({ action, object, effect, askReason = false, longest = 500, onConfirm }: ConfirmActionProps) {
+export function ConfirmAction({ action, object, effect, askReason = false, longest = 500, danger = true, onConfirm }: ConfirmActionProps) {
   const [open, setOpen] = useState(false)
   const [reason, setReason] = useState('')
   const [running, setRunning] = useState(false)
@@ -44,7 +45,7 @@ export function ConfirmAction({ action, object, effect, askReason = false, longe
   return (
     <>
       <Button
-        danger
+        danger={danger}
         onClick={() => {
           setOpen(true)
         }}
@@ -57,7 +58,7 @@ export function ConfirmAction({ action, object, effect, askReason = false, longe
         onCancel={close}
         onOk={() => void confirm()}
         okText={action}
-        okButtonProps={{ danger: true, loading: running, disabled: askReason && !reason.trim() }}
+        okButtonProps={{ danger, loading: running, disabled: askReason && !reason.trim() }}
         cancelText="Go back"
         cancelButtonProps={{ disabled: running }}
         mask={{ closable: false }}
