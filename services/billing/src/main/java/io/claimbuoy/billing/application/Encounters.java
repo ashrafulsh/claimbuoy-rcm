@@ -136,6 +136,7 @@ public class Encounters {
     if (!store.save(id, known.version(), content(known.practiceId(), provider, charges))) {
       throw EntityTags.stale();
     }
+    scrubs.recheck(id);
     Encounter saved = found(id);
     note(saved)
         .changed(

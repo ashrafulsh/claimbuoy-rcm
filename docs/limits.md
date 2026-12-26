@@ -25,6 +25,8 @@ What ClaimBuoy does not do, so that nobody has to find out by surprise.
 - A rule compares and counts. It cannot add up amounts or look at other claims, apart from the ready check for the same service on another visit of the day.
 - The test of a draft takes the newest 5,000 final visits as they are now, with the authorizations and code lists of today.
 - A newer release does not change the rules of a company that has some already.
+- An error that was accepted stays accepted when only the birth date of the patient is corrected, because the age is not part of what is compared.
+- A visit is checked again when it is saved. A change at the patient, the coverage or the payer is seen at the next check; the page says when the last one was.
 
 ## Partners
 

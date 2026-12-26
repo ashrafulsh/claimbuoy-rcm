@@ -14,6 +14,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -187,6 +189,107 @@ class RuleSetIT {
             office.ask(
                 "select string_agg(state, ',' order by number) from scrub_rule_set", String.class))
         .isEqualTo("PUBLISHED,PUBLISHED");
+  }
+
+  @Test
+  void aChangeDuringPublishingIsEitherTestedOrRefused() {
+    for (int round = 0; round < 5; round++) {
+      UUID set = office.draft();
+      JsonNode kept = office.set(set).body().path("rules").path(0);
+      office.tested(set);
+      String tag = office.set(set).tag();
+      String address = SETS + "/" + set;
+      AtomicInteger turn = new AtomicInteger();
+
+      List<Integer> answers =
+          Api.together(
+              2,
+              () ->
+                  turn.getAndIncrement() == 0
+                      ? office
+                          .manager
+                          .send("POST", address + "/publish", Map.of(), "If-Match", tag)
+                          .status()
+                      : office
+                          .manager
+                          .send(
+                              "DELETE",
+                              address + "/rules/" + kept.path("id").asString(),
+                              "",
+                              "If-Match",
+                              tag)
+                          .status());
+
+      assertThat(answers).containsExactlyInAnyOrder(200, 412);
+      if (office.set(set).body().path("head").path("state").asString().equals("DRAFT")) {
+        office.tested(set);
+        assertThat(office.publish(set, Map.of()).status()).isEqualTo(200);
+      } else {
+        assertThat(office.set(set).body().path("rules").valueStream().map(JsonNode::toString))
+            .contains(kept.toString());
+      }
+    }
+  }
+
+  @Test
+  void checksDuringPublishingUseOneWholeSet() {
+    List<UUID> visits =
+        IntStream.range(0, 8).mapToObj(at -> office.opened(line("ZZ101", at + 1))).toList();
+    UUID set = office.draft();
+    office.addRule(set, rule("OWN-001", EVERY));
+    office.tested(set);
+    AtomicInteger turn = new AtomicInteger();
+
+    Api.together(
+        9,
+        () -> {
+          int at = turn.getAndIncrement();
+          return at == 4
+              ? office.publish(set, Map.of("oftenAccepted", true)).status()
+              : office.checked(visits.get(at % 8)).path("setNumber").asInt();
+        });
+
+    assertThat(
+            office.ask(
+                "select count(*) from scrub_run run where (set_number = 2) <> exists (select from"
+                    + " scrub_finding found where found.scrub_run_id = run.id"
+                    + " and found.code = 'OWN-001')",
+                Long.class))
+        .isZero();
+    assertThat(office.checked(visits.getFirst()).path("setNumber").asInt()).isEqualTo(2);
+  }
+
+  @Test
+  void theTrailShowsAChangeBehindALongList() {
+    UUID set = office.draft();
+    Map<String, Object> wanted = rule("OWN-001", EVERY);
+    wanted.put("payers", IntStream.range(0, 90).mapToObj(at -> "ZZPAY" + (100 + at)).toList());
+    office.addRule(set, wanted);
+    JsonNode own =
+        office
+            .set(set)
+            .body()
+            .path("rules")
+            .valueStream()
+            .filter(one -> one.path("rule").path("code").asString().equals("OWN-001"))
+            .findFirst()
+            .orElseThrow();
+    wanted.put("fix", "Do something else");
+    Answer changed =
+        office.manager.send(
+            "PUT",
+            SETS + "/" + set + "/rules/" + own.path("id").asString(),
+            wanted,
+            "If-Match",
+            office.set(set).tag());
+    assertThat(changed.status()).as("%s", changed.body()).isEqualTo(200);
+
+    assertThat(
+            office.ask(
+                "select count(*) from audit_log where action = 'RULE_SET_CHANGED'"
+                    + " and detail #>> '{rule,old}' <> detail #>> '{rule,new}'",
+                Long.class))
+        .isEqualTo(1);
   }
 
   @Test

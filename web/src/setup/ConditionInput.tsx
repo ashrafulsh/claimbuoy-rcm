@@ -14,13 +14,21 @@ const YES_NO = [
 ]
 const LIST_OF = { claim: 'CLAIM', lines: 'LINES', diagnoses: 'DIAGNOSES' }
 
+const MONEY = /^-?\d+(\.\d{1,2})?$/
+
+const typedOf = (field: RuleField, value: unknown) => (field.type === 'MONEY' && typeof value === 'number' ? (value / 100).toFixed(2) : String(value))
+
+function wantedOf(field: RuleField, typed: string): string | number {
+  if (field.type === 'MONEY' && MONEY.test(typed)) return Math.round(Number(typed) * 100)
+  return isNumber(field) && /^-?\d+$/.test(typed) ? Number(typed) : typed
+}
+
 const isNumber = (field: RuleField) => field.type === 'NUMBER' || field.type === 'NUMBERS'
 
 function Value({ label, check, field, onChange }: { label: string; check: Check; field: RuleField; onChange: (value: unknown) => void }) {
   const { operator, value } = check
   if (hasList(operator)) {
-    const values = Array.isArray(value) ? value.map(String) : []
-    const wanted = (one: string) => (isNumber(field) || field.type === 'MONEY') && /^-?\d+$/.test(one) ? Number(one) : one
+    const values = Array.isArray(value) ? value.map((one) => typedOf(field, one)) : []
     return (
       <Select
         aria-label={label}
@@ -28,9 +36,9 @@ function Value({ label, check, field, onChange }: { label: string; check: Check;
         tokenSeparators={[',', ' ']}
         value={values}
         options={field.choices.map((one) => ({ value: one, label: one }))}
-        notFoundContent="Type a value and press Enter"
+        notFoundContent={field.type === 'MONEY' ? 'Type an amount in dollars and press Enter' : 'Type a value and press Enter'}
         onChange={(all: string[]) => {
-          onChange(all.map(wanted))
+          onChange(all.map((one) => wantedOf(field, one)))
         }}
       />
     )

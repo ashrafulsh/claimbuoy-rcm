@@ -86,12 +86,20 @@ public class Scrubs {
             new Outcome(
                 facts,
                 set,
-                subject.hash(),
+                subject.hash(facts.state()),
                 subject.contentHash(),
                 findings,
                 (int) Math.min(TimeUnit.NANOSECONDS.toMicros(nanos), Integer.MAX_VALUE),
                 now));
     return store.run(run).orElseThrow();
+  }
+
+  @NotAudited(because = "whoever saves the visit records that")
+  @Transactional
+  public void recheck(UUID encounter) {
+    if (store.latest(encounter).isPresent()) {
+      check(encounter);
+    }
   }
 
   @Audited(AuditAction.SCRUB_VIEWED)

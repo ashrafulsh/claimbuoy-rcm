@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,6 +46,81 @@ class FindingIT {
     assertThat(codes(run)).isEmpty();
     assertThat(run.path("firstPass").asBoolean()).isTrue();
     assertThat(run.path("setNumber").asInt()).isEqualTo(1);
+  }
+
+  @Test
+  void aCheckBeforeTheVisitIsFinalTakesNoFirstPassAway() {
+    UUID right = office.opened(line("ZZ101", 1));
+    assertThat(office.checked(right).path("firstPass").asBoolean()).isFalse();
+    office.finish(right);
+    assertThat(office.latest(right).path("firstPass").asBoolean()).isTrue();
+  }
+
+  @Test
+  void aCheckBeforeTheVisitIsFinalGivesNoFirstPassLater() {
+    UUID wrong = office.opened(line("ZZ301", 1));
+    office.checked(wrong);
+    office.finish(wrong);
+    office.clinic.approved(1);
+
+    JsonNode run = office.checked(wrong);
+
+    assertThat(codes(run)).isEmpty();
+    assertThat(run.path("firstPass").asBoolean()).isFalse();
+  }
+
+  @Test
+  void aCheckedVisitIsCheckedAgainWhenItIsSaved() {
+    UUID visit = office.opened(line("ZZ101", 1));
+    assertThat(codes(office.checked(visit))).isEmpty();
+
+    office.save(visit, line("ZZ301", 1));
+    assertThat(codes(office.latest(visit))).containsExactly("AUTH-001");
+
+    office.save(visit, line("ZZ101", 1));
+    assertThat(codes(office.latest(visit))).isEmpty();
+  }
+
+  @Test
+  void aVisitThatNobodyCheckedIsNotCheckedBySaving() {
+    UUID visit = office.opened(line("ZZ101", 1));
+
+    office.save(visit, line("ZZ301", 1));
+
+    assertThat(office.ask("select count(*) from scrub_run", Long.class)).isZero();
+  }
+
+  @Test
+  void anOverrideDuringANewCheckIsNeverLost() {
+    UUID visit = office.opened(line("ZZ301", 1));
+    JsonNode finding = office.checked(visit).path("findings").path(0);
+
+    AtomicInteger turn = new AtomicInteger();
+    Api.together(
+        6,
+        () ->
+            turn.getAndIncrement() == 0
+                ? office.override(office.manager, finding, "Fine").status()
+                : finalized(visit));
+
+    assertThat(office.latest(visit).path("findings").path(0).path("overridden").asBoolean())
+        .isEqualTo(accepted(finding));
+  }
+
+  private int finalized(UUID visit) {
+    String address = ScrubOffice.VISITS + "/" + visit;
+    return office
+        .coder
+        .send("POST", address + "/finalize", "", "If-Match", office.coder.get(address).tag())
+        .status();
+  }
+
+  private boolean accepted(JsonNode finding) {
+    return office.ask(
+        "select state = 'OVERRIDDEN' from scrub_finding where id = '"
+            + finding.path("id").asString()
+            + "'",
+        Boolean.class);
   }
 
   @Test

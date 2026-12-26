@@ -5,6 +5,7 @@ import static io.claimbuoy.billing.domain.scrub.Subjects.line;
 import static io.claimbuoy.billing.domain.scrub.Subjects.subject;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.claimbuoy.billing.domain.Encounter.State;
 import io.claimbuoy.billing.domain.scrub.Condition.Operator;
 import io.claimbuoy.billing.domain.scrub.ScrubSubject.Times;
 import java.util.ArrayList;
@@ -46,9 +47,9 @@ class RulePropertyTest {
     ScrubSubject other = subject(covered("ZZPAY01"), new Times(5, null, 9), line(1, "ZZ102"));
 
     assertThat(later.contentHash()).isEqualTo(today.contentHash());
-    assertThat(later.hash()).isNotEqualTo(today.hash());
+    assertThat(later.hash(State.OPEN)).isNotEqualTo(today.hash(State.OPEN));
     assertThat(other.contentHash()).isNotEqualTo(today.contentHash());
-    assertThat(today.hash()).hasSize(64);
+    assertThat(today.hash(State.FINALIZED)).hasSize(64).isNotEqualTo(today.hash(State.OPEN));
   }
 
   private static List<ScrubFinding> findings(Condition where, ScrubSubject subject) {

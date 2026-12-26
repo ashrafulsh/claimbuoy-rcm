@@ -255,11 +255,11 @@ public class RuleSets {
   }
 
   private static String text(ScrubRule.Wanted rule) {
-    return rule == null
-        ? null
-        : "%s %s %s %s %s"
-            .formatted(
-                rule.code(), rule.severity(), rule.payers(), rule.practices(), rule.condition());
+    if (rule == null) {
+      return null;
+    }
+    String all = rule.toString();
+    return "%08x %s".formatted(all.hashCode(), all);
   }
 
   @Audited(AuditAction.RULE_SET_TESTED)
@@ -396,7 +396,6 @@ public class RuleSets {
   @Transactional
   public Detail publish(
       UUID set, String ifMatch, LocalDate from, String note, boolean isOftenAccepted) {
-    store.lock();
     Detail known = draft(set, ifMatch);
     LocalDate today = today();
     LocalDate first = from == null ? today : from;
@@ -451,6 +450,7 @@ public class RuleSets {
   }
 
   private Detail draft(UUID id, String ifMatch) {
+    store.lock();
     Detail known = get(id);
     EntityTags.require(ifMatch, known.head().version());
     if (known.head().state() != State.DRAFT) {

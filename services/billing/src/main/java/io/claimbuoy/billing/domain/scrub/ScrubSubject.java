@@ -2,6 +2,7 @@ package io.claimbuoy.billing.domain.scrub;
 
 import io.claimbuoy.billing.domain.AuthNeed;
 import io.claimbuoy.billing.domain.Coverage;
+import io.claimbuoy.billing.domain.Encounter;
 import io.claimbuoy.billing.domain.Payer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -64,16 +65,16 @@ public record ScrubSubject(
     lines = List.copyOf(lines);
   }
 
-  public String hash() {
-    return hash(field -> true);
+  public String hash(Encounter.State state) {
+    return hash(state.name(), field -> true);
   }
 
   public String contentHash() {
-    return hash(field -> !field.isPassing());
+    return hash("", field -> !field.isPassing());
   }
 
-  private String hash(Predicate<Field> wanted) {
-    StringBuilder text = new StringBuilder();
+  private String hash(String begin, Predicate<Field> wanted) {
+    StringBuilder text = new StringBuilder(begin);
     Seen whole = new Seen(this, null, null);
     write(text, Field.In.CLAIM, whole, wanted);
     diagnoses.forEach(one -> write(text, Field.In.DIAGNOSES, whole.with(one), wanted));

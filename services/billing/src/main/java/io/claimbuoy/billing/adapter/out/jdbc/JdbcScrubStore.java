@@ -465,7 +465,7 @@ class JdbcScrubStore implements ScrubStore {
             select found.id, found.practice_id, run.encounter_id, found.code, found.severity,
                    found.state = 'OVERRIDDEN' as overridden, run.is_latest
               from scrub_finding found join scrub_run run on run.id = found.scrub_run_id
-             where found.id = :id
+             where found.id = :id for no key update of run
             """)
         .param("id", id)
         .query(

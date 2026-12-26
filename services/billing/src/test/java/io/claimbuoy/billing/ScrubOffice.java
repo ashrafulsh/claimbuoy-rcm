@@ -92,6 +92,12 @@ final class ScrubOffice {
     return visit;
   }
 
+  void save(UUID visit, Object... lines) {
+    String address = VISITS + "/" + visit;
+    Answer saved = coder.send("PUT", address, content(lines), "If-Match", coder.get(address).tag());
+    assertThat(saved.status()).as("%s", saved.body()).isEqualTo(200);
+  }
+
   void finish(UUID visit) {
     Answer done = act(VISITS + "/" + visit, "finalize", "");
     assertThat(done.status()).as("%s", done.body()).isEqualTo(200);

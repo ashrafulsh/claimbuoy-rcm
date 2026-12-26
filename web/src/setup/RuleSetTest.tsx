@@ -6,7 +6,9 @@ import {
   publishRuleSet,
   testRules,
   useGetRuleTest,
+  useListRuleSets,
   type RuleSet,
+  type RuleSetPage,
   type RuleSetPublishing,
   type RuleTest,
   type RuleTestResult,
@@ -17,8 +19,10 @@ import { useSession } from '../session/session'
 import { ActionButton, DataTable, DayInput, FormField, FormPage, Input, StateView, When, type Column } from '../ui'
 import { oftenOf, SEVERITY_STATES, shareOf } from './claimRules'
 import { Tick } from './PayerFields'
+import { dayIn } from './rules'
 
 const BETWEEN_READS = 2_000
+const LONGEST_TEST = 10 * 60_000
 
 const resultColumns = (visits: number): Column<RuleTestResult>[] => [
   { name: 'code', title: 'Rule', type: 'text', value: ({ code }) => code },
@@ -75,16 +79,28 @@ function Result({ test }: { test: RuleTest }) {
   )
 }
 
+function useWaiting() {
+  const { data } = useListRuleSets<RuleSetPage, Error>({ limit: 100 })
+  const today = dayIn(Intl.DateTimeFormat().resolvedOptions().timeZone)
+  return (data?.items ?? []).filter(({ state, effectiveFrom }) => state === 'PUBLISHED' && effectiveFrom && effectiveFrom > today)
+}
+
 interface PublishValues extends RuleSetPublishing {
   oftenAccepted?: boolean
 }
 
 function Publish({ set, test, onPublished }: { set: RuleSet; test: RuleTest | undefined; onPublished: (set: RuleSet) => void }) {
+  const waiting = useWaiting()
   const often = test ? oftenOf(test) : []
   return (
     <section>
       <h2>Publish</h2>
       <p>From the chosen day on every visit is checked by this set. It cannot be changed any more after that.</p>
+      {waiting.map(({ id, number, effectiveFrom }) => (
+        <p key={id}>
+          Set {number} waits for <When at={effectiveFrom ?? ''} />. If this set begins on that day or before, set {number} is never used.
+        </p>
+      ))}
       <FormPage<PublishValues>
         submit="Publish"
         saved="Published"
@@ -125,17 +141,18 @@ export function RuleSetTest({ set, onPublished }: { set: RuleSet; onPublished: (
   const { may } = useSession()
   const client = useQueryClient()
   const { id, version } = set.head
-  const { data: test, error, isPending, refetch } = useGetRuleTest<RuleTest, Error>(id, {
-    query: { refetchInterval: ({ state }) => (!state.error && (state.data as RuleTest | undefined)?.state === 'RUNNING' ? BETWEEN_READS : false) },
+  const { data: test, error, isPending, dataUpdatedAt, refetch } = useGetRuleTest<RuleTest, Error>(id, {
+    query: { refetchInterval: ({ state }) => ((state.data as RuleTest | undefined)?.state === 'RUNNING' ? BETWEEN_READS : false) },
   })
-  const isRunning = test?.state === 'RUNNING'
+  const isStuck = test?.state === 'RUNNING' && dataUpdatedAt - Date.parse(test.requestedAt) > LONGEST_TEST
+  const isRunning = test?.state === 'RUNNING' && !isStuck
   return (
     <>
       <section aria-label="Test">
         <h2>Test</h2>
         {isPending ? <StateView kind="loading" label="Loading the last test" /> : null}
         {!isPending && !test && !isMissing(error) ? <StateView kind="error" title="The last test could not be loaded" failure={error} onRetry={refetch} /> : null}
-        {isPending ? null : stateOf(test, version)}
+        {isPending ? null : stateOf(isStuck ? { ...test, state: 'FAILED' } : test, version)}
         <div role="status">{isRunning ? <p>The test is running. The result appears here.</p> : null}</div>
         {test?.state === 'DONE' ? <Result test={test} /> : null}
         {may('scrub.rule.write') && !isRunning ? (

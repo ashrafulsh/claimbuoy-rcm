@@ -45,6 +45,7 @@ const TEST: RuleTest = {
 const FIELDS = [
   { name: 'payer.id', list: 'CLAIM', type: 'TEXT', choices: [] },
   { name: 'claim.filingDaysLeft', list: 'CLAIM', type: 'NUMBER', choices: [] },
+  { name: 'line.charge', list: 'LINES', type: 'MONEY', choices: [] },
   { name: 'line.code', list: 'LINES', type: 'TEXT', choices: [] },
   { name: 'line.auth', list: 'LINES', type: 'TEXT', choices: ['MISSING', 'EXPIRED', 'OK'] },
 ]
@@ -215,4 +216,37 @@ test('two sets are compared', async () => {
   const drawer = await screen.findByRole('dialog')
   expect(drawer.textContent).toContain('10')
   expect(drawer.textContent).toContain('20')
+})
+
+test('amounts in a list are typed in dollars and kept in cents', async () => {
+  const charge: RuleSet = { ...DRAFT, rules: [{ id: 'r-5', rule: { ...AUTH, condition: { forEach: 'lines', where: { in: ['line.charge', [15_050]] } } } }] }
+  serve({ ...BASE, [`GET ${API}/rule-sets/s-2`]: [200, charge] })
+  openApp('/setup/rules/s-2/AUTH-001')
+  const json = await screen.findByRole('textbox', { name: /The same as JSON/ })
+  expect(await screen.findByText('150.50')).toBeTruthy()
+  await userEvent.type(screen.getByRole('combobox', { name: 'Value' }), '310,')
+  expect((JSON.parse((json as HTMLTextAreaElement).value) as { where: unknown }).where).toEqual({ in: ['line.charge', [15_050, 31_000]] })
+  expect(screen.getByText('310.00')).toBeTruthy()
+})
+
+test('a test that never came back can be started again', async () => {
+  serve({ ...BASE, [`GET ${API}/rule-sets/s-2/test-run`]: [200, { ...TEST, state: 'RUNNING', requestedAt: new Date(Date.now() - 11 * 60_000).toISOString() }] })
+  openApp('/setup/rules/s-2')
+  expect(await screen.findByText(/The last test broke off/)).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Run test' })).toBeTruthy()
+})
+
+test('a test that just began is waited for', async () => {
+  serve({ ...BASE, [`GET ${API}/rule-sets/s-2/test-run`]: [200, { ...TEST, state: 'RUNNING', requestedAt: new Date().toISOString() }] })
+  openApp('/setup/rules/s-2')
+  expect(await screen.findByText(/The test is running/)).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Run test' })).toBeNull()
+})
+
+test('publishing names a set that waits for its day', async () => {
+  const waiting = { ...FIRST.head, id: 's-9', number: 9, effectiveFrom: '2999-01-01' }
+  serve({ ...BASE, [`GET ${API}/rule-sets?limit=100`]: [200, { items: [DRAFT.head, waiting, FIRST.head] }] })
+  openApp('/setup/rules/s-2')
+  expect(await screen.findByText(/set 9 is never used/)).toBeTruthy()
+  expect(screen.queryByText(/set 1 is never used/)).toBeNull()
 })
