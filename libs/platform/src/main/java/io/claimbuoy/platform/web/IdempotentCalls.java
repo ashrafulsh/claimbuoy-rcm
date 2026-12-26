@@ -17,6 +17,7 @@ import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import org.springframework.http.HttpHeaders;
@@ -36,8 +37,7 @@ final class IdempotentCalls {
     ModelAndView run(HttpServletRequest request, HttpServletResponse response) throws Exception;
   }
 
-  private record Earlier(
-      boolean locked, byte[] requestHash, Integer status, String headers, String body) {}
+  private record Earlier(byte[] requestHash, int status, String headers, String body) {}
 
   private static final String HEADER = "Idempotency-Key";
   private static final String REPLAYED = "Idempotency-Replayed";
@@ -105,18 +105,18 @@ final class IdempotentCalls {
       Handling handling)
       throws Exception {
     TenantScope caller = TenantContext.require();
-    Earlier earlier = earlier(caller, key);
-    if (!earlier.locked()) {
+    if (!isAlone(caller, key)) {
       throw stillRunning();
     }
-    if (earlier.status() != null) {
-      if (!Arrays.equals(earlier.requestHash(), requestHash)) {
+    Optional<Earlier> earlier = earlier(caller, key);
+    if (earlier.isPresent()) {
+      if (!Arrays.equals(earlier.get().requestHash(), requestHash)) {
         throw Problems.refusal(
             HttpStatus.UNPROCESSABLE_CONTENT,
             "idempotency-key-reused",
             "This Idempotency-Key was used for another request. Use a new one.");
       }
-      replay(earlier, answer);
+      replay(earlier.get(), answer);
       return null;
     }
     ModelAndView result = handling.run(request, answer);
@@ -130,24 +130,29 @@ final class IdempotentCalls {
     return HttpStatus.valueOf(answer.getStatus()).is2xxSuccessful();
   }
 
-  private Earlier earlier(TenantScope caller, String key) {
+  private boolean isAlone(TenantScope caller, String key) {
+    return database
+        .sql("select pg_try_advisory_xact_lock(hashtextextended(:lock, 0))")
+        .param("lock", caller.tenant() + " " + caller.actor() + " " + key)
+        .query(Boolean.class)
+        .single();
+  }
+
+  private Optional<Earlier> earlier(TenantScope caller, String key) {
     return database
         .sql(
             """
-            select taken.locked, k.request_hash, k.response_code as status,
-                   k.response_headers::text as headers, k.response_body as body
-              from (select pg_try_advisory_xact_lock(hashtextextended(:lock, 0)) as locked) taken
-              left join idempotency_key k
-                on k.tenant_id = :tenant and k.user_id = :actor and k.key = :key
-               and k.expires_at > :now
+            select request_hash, response_code as status, response_headers::text as headers,
+                   response_body as body
+              from idempotency_key
+             where tenant_id = :tenant and user_id = :actor and key = :key and expires_at > :now
             """)
-        .param("lock", caller.tenant() + " " + caller.actor() + " " + key)
         .param("tenant", caller.tenant())
         .param("actor", caller.actor())
         .param("key", key)
         .param("now", Timestamp.from(clock.instant()))
         .query(Earlier.class)
-        .single();
+        .optional();
   }
 
   private int store(
