@@ -48,6 +48,27 @@ class TenantIsolationIT extends TenantIsolation {
                             from fiscal_period
                           """)
                       .update();
+                  database
+                      .sql(
+                          """
+                          with claim as (
+                            insert into claim_ref
+                              (claim_id, tenant_id, practice_id, payer_id, encounter_id,
+                               patient_id, order_no)
+                            select uuidv7(), tenant_id, practice_id, id, id, id, 1
+                              from fiscal_period
+                            returning claim_id, tenant_id, practice_id),
+                          line as (
+                            insert into claim_line_ref
+                              (claim_line_id, tenant_id, practice_id, claim_id, charge_line_id,
+                               line_no, code, charge_cents)
+                            select claim_id, tenant_id, practice_id, claim_id, claim_id, 1, 'ZZ101',
+                                   100 from claim)
+                          insert into claim_pcn_ref
+                            (tenant_id, pcn, practice_id, claim_id, seq, frequency)
+                          select tenant_id, 'ZZ1', practice_id, claim_id, 1, '1' from claim
+                          """)
+                      .update();
                 }));
     return tenant;
   }
