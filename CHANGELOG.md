@@ -61,6 +61,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - Rejected claims grouped by reason, with the days left and a link to the record that needs the correction.
 - Silence is noticed. The rule of a payer says how long a file, a claim and a decision may take. After that the claim waits for a person with the reason, or ClaimBuoy asks the payer with a 276 and shows what its 277 says. [When nobody answers](site/pages/when-nobody-answers.md)
 - **Ask the payer** on the page of a claim. The answer never moves the claim or its money. A person who closes the task of a claim now writes down why.
+- Payments of payers. Each 835 is read claim by claim and checked on three levels before anything of it goes on: the line, the claim, the whole payment. A payment that does not add up goes nowhere, and one that may be a duplicate waits beside the earlier one until a person decides. [How an 835 adds up](site/pages/how-an-835-adds-up.md)
+- The simulator pays. It answers each claim by the contracts of the demo, and the last digits of the member id make it deny, bundle, split, send twice or send a wrong total.
 
 ### Fixed
 
