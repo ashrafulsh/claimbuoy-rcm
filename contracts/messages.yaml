@@ -81,6 +81,11 @@ queues:
     reader: edi
     jobs: [ProcessFile]
     retry: {times: 3, first: 10s, longest: 2m}
+  - name: cb.edi.read-remittance
+    writer: edi
+    reader: edi
+    jobs: [ReadRemittance, ReleaseRemittance]
+    retry: {times: 5, first: 30s, longest: 5m}
   - name: cb.ledger.render-statement
     writer: ledger
     reader: ledger

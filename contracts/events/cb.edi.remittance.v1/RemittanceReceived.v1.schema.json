@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RemittanceReceived",
+  "description": "A payment advice adds up and its claims follow. Money of the provider level is positive when it lowers the payment.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "remittanceId",
+    "practiceId",
+    "payerId",
+    "trace",
+    "paymentDate",
+    "method",
+    "totalCents",
+    "claimCount",
+    "providerAdjustments"
+  ],
+  "properties": {
+    "remittanceId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "practiceId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "payerId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "trace": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 50
+    },
+    "paymentDate": {
+      "type": "string",
+      "format": "date"
+    },
+    "method": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 3
+    },
+    "totalCents": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "claimCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "providerAdjustments": {
+      "type": "array",
+      "maxItems": 2000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "reason",
+          "fiscalPeriodEnd",
+          "amountCents"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2
+          },
+          "reference": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50
+          },
+          "fiscalPeriodEnd": {
+            "type": "string",
+            "format": "date"
+          },
+          "amountCents": {
+            "type": "integer"
+          }
+        }
+      }
+    }
+  }
+}

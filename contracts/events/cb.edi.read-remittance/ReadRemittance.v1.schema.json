@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ReadRemittance",
+  "description": "Read the remittances of a stored file.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "rawFileId"
+  ],
+  "properties": {
+    "rawFileId": {
+      "type": "string",
+      "format": "uuid"
+    }
+  }
+}

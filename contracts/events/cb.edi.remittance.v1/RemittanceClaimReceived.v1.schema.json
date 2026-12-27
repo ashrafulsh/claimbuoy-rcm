@@ -1,0 +1,218 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RemittanceClaimReceived",
+  "description": "One claim of a payment advice in the order of the file. A held claim is complete too, a person decides about it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "remittanceId",
+    "practiceId",
+    "position",
+    "pcn",
+    "status",
+    "chargeCents",
+    "paidCents",
+    "patientCents",
+    "held",
+    "issues",
+    "adjustments",
+    "lines"
+  ],
+  "properties": {
+    "remittanceId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "practiceId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "position": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "pcn": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 38
+    },
+    "payerClaimNumber": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 50
+    },
+    "status": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2
+    },
+    "chargeCents": {
+      "type": "integer"
+    },
+    "paidCents": {
+      "type": "integer"
+    },
+    "patientCents": {
+      "type": "integer"
+    },
+    "serviceFrom": {
+      "type": "string",
+      "format": "date"
+    },
+    "held": {
+      "type": "boolean"
+    },
+    "issues": {
+      "type": "array",
+      "maxItems": 402,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "expectedCents": {
+            "type": "integer"
+          },
+          "foundCents": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "adjustments": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "group",
+          "reason",
+          "amountCents"
+        ],
+        "properties": {
+          "group": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 5
+          },
+          "amountCents": {
+            "type": "integer"
+          },
+          "quantity": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "lines": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "lineNumber",
+          "code",
+          "modifiers",
+          "chargeCents",
+          "paidCents",
+          "adjustments"
+        ],
+        "properties": {
+          "lineNumber": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "lineRef": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 48
+          },
+          "modifiers": {
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2
+            }
+          },
+          "serviceDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "chargeCents": {
+            "type": "integer"
+          },
+          "paidCents": {
+            "type": "integer"
+          },
+          "units": {
+            "type": "number"
+          },
+          "remarks": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 30
+            }
+          },
+          "adjustments": {
+            "type": "array",
+            "maxItems": 1000,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "group",
+                "reason",
+                "amountCents"
+              ],
+              "properties": {
+                "group": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 5
+                },
+                "amountCents": {
+                  "type": "integer"
+                },
+                "quantity": {
+                  "type": "number"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ReleaseRemittance",
+  "description": "Hand the claims of a checked remittance on.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "remittanceId"
+  ],
+  "properties": {
+    "remittanceId": {
+      "type": "string",
+      "format": "uuid"
+    }
+  }
+}

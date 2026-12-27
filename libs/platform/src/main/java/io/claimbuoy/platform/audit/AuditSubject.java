@@ -24,6 +24,7 @@ public enum AuditSubject {
   PERIOD("periods"),
   PARTNER("partners"),
   FILE("files"),
+  REMITTANCE("remittances"),
   PERSON("users"),
   SYSTEM_CHECK("system-checks"),
   DEAD_LETTER("dead-letters"),

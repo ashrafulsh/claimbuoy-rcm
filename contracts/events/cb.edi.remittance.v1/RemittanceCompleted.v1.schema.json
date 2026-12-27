@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RemittanceCompleted",
+  "description": "All claims of a payment advice were told.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "remittanceId",
+    "practiceId",
+    "claimCount"
+  ],
+  "properties": {
+    "remittanceId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "practiceId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "claimCount": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}
