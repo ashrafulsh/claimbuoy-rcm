@@ -2,10 +2,16 @@ package io.claimbuoy.edge;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.IOException;
 import java.net.http.HttpClient;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
@@ -82,6 +88,20 @@ class RoutingIT extends EdgeTest {
     client.post().uri(path).exchange().expectStatus().isOk();
   }
 
+  static Stream<String> pages() throws IOException {
+    return Pattern.compile("\\{ path: '(/[^']*)'")
+        .matcher(Files.readString(Path.of("../../web/src/App.tsx")))
+        .results()
+        .map(found -> found.group(1).replaceAll(":\\w+[?]?", "7"))
+        .filter(path -> !path.startsWith("/dev/"));
+  }
+
+  @ParameterizedTest
+  @MethodSource("pages")
+  void everyPageOfTheApplicationIsFound(String path) {
+    client.get().uri(path).accept(MediaType.TEXT_HTML).exchange().expectStatus().isOk();
+  }
+
   @ParameterizedTest
   @ValueSource(strings = {"/", "/system-check"})
   void pageAddressOpensTheApplicationAndIsCheckedForUpdates(String path) {
@@ -99,7 +119,7 @@ class RoutingIT extends EdgeTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"/elsewhere", "/index.html", "/dev/ui", "/claims/019430c2"})
+  @ValueSource(strings = {"/elsewhere", "/index.html", "/dev/ui", "/claims/019430c2/elsewhere"})
   void anUnknownPageShowsTheApplicationWithTheStatusNotFound(String path) {
     client
         .get()
