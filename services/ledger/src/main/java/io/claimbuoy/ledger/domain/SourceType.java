@@ -1,5 +1,7 @@
 package io.claimbuoy.ledger.domain;
 
 public enum SourceType {
-  ENCOUNTER
+  ENCOUNTER,
+  CLAIM_POSTING,
+  PROVIDER_ADJUSTMENT
 }

@@ -42,8 +42,8 @@ class JdbcClaimRefStore implements ClaimRefStore {
         """
         insert into claim_line_ref
           (claim_line_id, tenant_id, practice_id, claim_id, charge_line_id, line_no, code,
-           charge_cents, expected_cents)
-        values (?, ?, ?, ?, ?, ?, ?, ?, ?) on conflict (claim_line_id) do nothing
+           modifiers, charge_cents, expected_cents)
+        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) on conflict (claim_line_id) do nothing
         """,
         claims.stream()
             .flatMap(
@@ -59,6 +59,7 @@ class JdbcClaimRefStore implements ClaimRefStore {
                                   line.chargeLine(),
                                   line.no(),
                                   line.code(),
+                                  line.modifiers().toArray(String[]::new),
                                   line.chargeCents(),
                                   line.expectedCents()
                                 }))
