@@ -19,7 +19,7 @@ public final class LedgerServices extends LocalServices {
   public void initialize(ConfigurableApplicationContext context) {
     super.initialize(context);
     TestPropertyValues.of(SignedTokens.LOCAL.grantsSettings())
-        .and("claimbuoy.ledger-check=-", "claimbuoy.posting-watch=-")
+        .and("claimbuoy.ledger-check=-", "claimbuoy.posting-watch=-", "claimbuoy.posting-retry=-")
         .applyTo(context);
   }
 }

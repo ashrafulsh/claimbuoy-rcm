@@ -19,6 +19,8 @@ tags:
     description: Entries with two sides that nobody can change, and the balances they add up to
   - name: Periods
     description: The months of a practice, open or closed
+  - name: PostingExceptions
+    description: Claims of a payer that could not be posted without a person
   - name: VoidChecks
     description: What stands in the way when a visit is taken back
 paths:
@@ -139,6 +141,82 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Period" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/ledger/v1/posting-exceptions:
+    get:
+      tags: [PostingExceptions]
+      operationId: listPostingExceptions
+      summary: What waits for a person, the oldest first, with a sum for each reason. Every look is recorded.
+      x-permission: posting.read
+      parameters:
+        - { $ref: "#/components/parameters/PracticeId" }
+        - { name: reason, in: query, description: Only this reason, schema: { $ref: "#/components/schemas/PostingReason" } }
+        - { name: remittanceId, in: query, description: Only what came with this payment, schema: { type: string, format: uuid } }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: One page. The groups always count everything that is open for the practice.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PostingExceptionPage" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/ledger/v1/posting-exceptions/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [PostingExceptions]
+      operationId: getPostingException
+      summary: The claim as the payer sent it beside our claim, and what can be done. Every look is recorded.
+      x-permission: posting.read
+      responses:
+        "200":
+          description: The exception
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PostingExceptionDetail" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/ledger/v1/posting-exceptions/{id}/claims:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [PostingExceptions]
+      operationId: listClaimCandidates
+      summary: Claims to the same payer this could be about. Every look is recorded.
+      x-permission: posting.read
+      parameters:
+        - { name: number, in: query, description: "The start of our claim number. Without it, claims with the same open charge.", schema: { type: string, minLength: 1, maxLength: 20 } }
+      responses:
+        "200":
+          description: Up to 20 claims, the latest service first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClaimCandidates" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/ledger/v1/posting-exceptions/{id}/solve:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [PostingExceptions]
+      operationId: solvePostingException
+      summary: Bring the parked money to its place
+      description: >-
+        One of the actions of the exception. Choosing and trying again run the same checks as the posting itself, so the exception
+        may stay open with another reason. To post by hand, the paid parts add up to the payment of the file, and nothing more is
+        given up than the file does. A second call finds it solved and answers 409.
+      x-permission: posting.write
+      x-repeatable: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SolveRequest" }
+      responses:
+        "200":
+          description: The exception as it is now. It is solved, or open with the reason that is left.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PostingExceptionDetail" }
         default: { $ref: "#/components/responses/Refused" }
   /internal/v1/void-checks:
     post:
@@ -376,6 +454,165 @@ components:
       required: [reason]
       properties:
         reason: { type: string, minLength: 1, maxLength: 200, pattern: '^[^\x00-\x1f\x7f]+$' }
+    PostingReason:
+      type: string
+      description: Why a person is needed
+      enum: [REVERSAL, CLAIM_NOT_FOUND, LINE_NOT_FOUND, HELD_BY_CHECK, CHARGE_DIFFERS, UNMAPPED_CODE, PRIOR_PAYER, ALREADY_DECIDED, WOULD_OVERPAY, PROVIDER_LEVEL]
+    PostingSolution:
+      type: string
+      description: How it was solved
+      enum: [CLAIM_CHOSEN, LINES_CHOSEN, RETRIED, OVERPAYMENT_ACCEPTED, POSTED_BY_HAND, DISMISSED]
+    SolveAction:
+      type: string
+      enum: [CHOOSE_CLAIM, CHOOSE_LINES, RETRY, ACCEPT_OVERPAYMENT, POST_BY_HAND, DISMISS]
+    ExceptionGroup:
+      type: object
+      required: [reason, count, cents, oldest]
+      properties:
+        reason: { $ref: "#/components/schemas/PostingReason" }
+        count: { type: integer, format: int64, minimum: 1 }
+        cents: { type: integer, format: int64 }
+        oldest: { type: string, format: date-time }
+    PostingExceptionPage:
+      type: object
+      required: [groups, items]
+      properties:
+        groups:
+          type: array
+          items: { $ref: "#/components/schemas/ExceptionGroup" }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/PostingException" }
+        next: { type: string }
+    PostingException:
+      type: object
+      required: [id, practiceId, remittanceId, reason, codes, cents, state, createdAt, trace, paymentDate]
+      properties:
+        id: { type: string, format: uuid }
+        practiceId: { type: string, format: uuid }
+        remittanceId: { type: string, format: uuid }
+        reason: { $ref: "#/components/schemas/PostingReason" }
+        codes:
+          type: array
+          description: The codes of the payer that are the reason
+          items: { type: string }
+        cents: { type: integer, format: int64, description: "What was paid for the claim. For an entry of the provider level, by how much it lowers the payment." }
+        state: { type: string, enum: [OPEN, SOLVED] }
+        createdAt: { type: string, format: date-time }
+        trace: { type: string, description: Number of the payment }
+        paymentDate: { type: string, format: date }
+        payerName: { type: string }
+        number: { type: string, description: "Our claim number as the file has it, or the number of the payer for its entry" }
+        retriedUntil: { type: string, format: date-time, description: "Until then it is tried again every minute, because the claim may still be on its way" }
+        solution: { $ref: "#/components/schemas/PostingSolution" }
+        solvedAt: { type: string, format: date-time }
+    PostingExceptionDetail:
+      type: object
+      required: [exception, actions]
+      properties:
+        exception: { $ref: "#/components/schemas/PostingException" }
+        actions:
+          type: array
+          description: What can be done now
+          items: { $ref: "#/components/schemas/SolveAction" }
+        file: { $ref: "#/components/schemas/FileClaim" }
+        claim: { $ref: "#/components/schemas/OwnClaim" }
+    FileAdjustment:
+      type: object
+      required: [group, reason, amountCents]
+      properties:
+        group: { type: string }
+        reason: { type: string }
+        amountCents: { type: integer, format: int64 }
+    FileLine:
+      type: object
+      required: [lineNumber, code, modifiers, chargeCents, paidCents, adjustments]
+      properties:
+        lineNumber: { type: integer }
+        code: { type: string }
+        modifiers: { type: array, items: { type: string } }
+        chargeCents: { type: integer, format: int64 }
+        paidCents: { type: integer, format: int64 }
+        adjustments: { type: array, items: { $ref: "#/components/schemas/FileAdjustment" } }
+    FileClaim:
+      type: object
+      description: The claim as the payer sent it
+      required: [pcn, status, chargeCents, paidCents, adjustments, lines]
+      properties:
+        pcn: { type: string }
+        payerClaimNumber: { type: string }
+        status: { type: string }
+        chargeCents: { type: integer, format: int64 }
+        paidCents: { type: integer, format: int64 }
+        adjustments: { type: array, items: { $ref: "#/components/schemas/FileAdjustment" } }
+        lines: { type: array, items: { $ref: "#/components/schemas/FileLine" } }
+    LineParts:
+      type: object
+      description: What the file says about this line, sorted by the roles of its codes
+      required: [paidCents, contractCents, governmentCents, patientCents]
+      properties:
+        paidCents: { type: integer, format: int64 }
+        contractCents: { type: integer, format: int64 }
+        governmentCents: { type: integer, format: int64 }
+        patientCents: { type: integer, format: int64 }
+    OwnLine:
+      type: object
+      required: [id, lineNo, code, modifiers, chargeCents, openCents, decided]
+      properties:
+        id: { type: string, format: uuid }
+        lineNo: { type: integer }
+        code: { type: string }
+        modifiers: { type: array, items: { type: string } }
+        chargeCents: { type: integer, format: int64 }
+        openCents: { type: integer, format: int64, description: What the payer still owes for it }
+        decided: { type: boolean, description: An earlier payment has decided this line }
+        serviceDate: { type: string, format: date }
+        file: { $ref: "#/components/schemas/LineParts" }
+    OwnClaim:
+      type: object
+      description: Our claim
+      required: [id, encounterId, lines]
+      properties:
+        id: { type: string, format: uuid }
+        encounterId: { type: string, format: uuid }
+        lines: { type: array, items: { $ref: "#/components/schemas/OwnLine" } }
+    ClaimCandidate:
+      type: object
+      required: [id, patientNumber, chargeCents, openCents]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string, description: Our number of the last submission }
+        patientNumber: { type: string }
+        serviceDate: { type: string, format: date }
+        chargeCents: { type: integer, format: int64 }
+        openCents: { type: integer, format: int64 }
+    ClaimCandidates:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/ClaimCandidate" } }
+    SolveLine:
+      type: object
+      required: [claimLineId]
+      properties:
+        claimLineId: { type: string, format: uuid, description: The line of our claim }
+        fileLine: { type: integer, format: int32, minimum: 1, description: "For CHOOSE_LINES: the place of the line in the file, from 1" }
+        paidCents: { type: integer, format: int64, minimum: -9999999999, maximum: 9999999999 }
+        contractCents: { type: integer, format: int64, minimum: -9999999999, maximum: 9999999999 }
+        governmentCents: { type: integer, format: int64, minimum: -9999999999, maximum: 9999999999 }
+        patientCents: { type: integer, format: int64, minimum: -9999999999, maximum: 9999999999 }
+    SolveRequest:
+      type: object
+      required: [action]
+      properties:
+        action: { $ref: "#/components/schemas/SolveAction" }
+        claimId: { type: string, format: uuid, description: For CHOOSE_CLAIM }
+        lines:
+          type: array
+          maxItems: 999
+          description: For CHOOSE_LINES and POST_BY_HAND
+          items: { $ref: "#/components/schemas/SolveLine" }
+        note: { type: string, minLength: 1, maxLength: 500, pattern: '^[^\x00-\x1f\x7f]+$', description: "At least 10 characters for POST_BY_HAND and DISMISS" }
     VoidQuestion:
       type: object
       required: [encounterId]

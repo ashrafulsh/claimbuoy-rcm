@@ -21,6 +21,7 @@ public enum AuditSubject {
   CLAIM_BATCH("claim-batches"),
   RULE_SET("rule-sets"),
   JOURNAL_ENTRY("entries"),
+  POSTING_EXCEPTION("posting-exceptions"),
   PERIOD("periods"),
   PARTNER("partners"),
   FILE("files"),
