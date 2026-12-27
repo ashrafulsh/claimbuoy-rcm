@@ -32,6 +32,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class Polls {
 
   private static final Duration HELD_TOO_LONG = Duration.ofHours(1);
+  private static final Duration REMITTANCE_HELD_TOO_LONG = Duration.ofDays(1);
   private static final Duration ABANDONED = Duration.ofHours(1);
   private static final Duration SEEN_BY_THEN = Duration.ofDays(7);
   private static final Duration INTERRUPTED = Duration.ofMinutes(3);
@@ -42,6 +43,7 @@ public class Polls {
 
   private final PartnerStore partners;
   private final FileStore files;
+  private final RemitStore remittances;
   private final Exchange exchange;
   private final Intake intake;
   private final Sending sending;
@@ -53,6 +55,7 @@ public class Polls {
   public Polls(
       PartnerStore partners,
       FileStore files,
+      RemitStore remittances,
       Exchange exchange,
       Intake intake,
       Sending sending,
@@ -62,6 +65,7 @@ public class Polls {
       Clock clock) {
     this.partners = partners;
     this.files = files;
+    this.remittances = remittances;
     this.exchange = exchange;
     this.intake = intake;
     this.sending = sending;
@@ -91,7 +95,8 @@ public class Polls {
           metrics.measured(
               TenantContext.require().tenant(),
               partners.oldestContact().orElse(now),
-              files.quarantinedBetween(now.minus(SEEN_BY_THEN), now.minus(HELD_TOO_LONG)));
+              files.quarantinedBetween(now.minus(SEEN_BY_THEN), now.minus(HELD_TOO_LONG)),
+              remittances.waitingSince(now.minus(REMITTANCE_HELD_TOO_LONG)));
         });
   }
 

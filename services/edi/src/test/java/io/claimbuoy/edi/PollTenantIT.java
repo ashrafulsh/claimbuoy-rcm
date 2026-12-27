@@ -19,12 +19,13 @@ import org.springframework.test.context.ContextConfiguration;
 
 @SpringBootTest
 @ContextConfiguration(initializers = EdiServices.class)
-@Import(Desk.class)
+@Import({Desk.class, RemitLine.class})
 class PollTenantIT {
 
   private static final Duration LIMIT = Duration.ofSeconds(30);
 
   @Autowired private Desk desk;
+  @Autowired private RemitLine remittances;
   @Autowired private TenantWalk tenants;
   @Autowired private Polls polls;
   @Autowired private JdbcClient database;
@@ -83,6 +84,27 @@ class PollTenantIT {
     round();
 
     assertThat(metrics.get("cb.edi.poll.age.seconds").gauge().value()).isGreaterThan(7000);
+  }
+
+  @Test
+  void aRemittanceThatIsHeldForADayIsMeasured() {
+    RemitLine.Clinic clinic = remittances.open();
+    double before = held();
+    remittances.read(clinic, RemitFile.of(7, "81", RemitFile.SIMPLE));
+
+    round();
+    assertThat(held()).isEqualTo(before);
+    desk.read(
+        clinic.office(),
+        () ->
+            database.sql("update remittance set state_at = now() - interval '25 hours'").update());
+    round();
+
+    assertThat(held()).isEqualTo(before + 1);
+  }
+
+  private double held() {
+    return metrics.get("cb.remit.held.open").gauge().value();
   }
 
   private void round() {

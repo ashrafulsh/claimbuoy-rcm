@@ -40,7 +40,10 @@ class RoundTripsIT {
     "files?limit=100, 2",
     "partners?limit=100, 2",
     "outbound-batches?limit=100, 2",
-    "files/FILE, 5"
+    "files/FILE, 5",
+    "remittances?limit=100, 2",
+    "remittances/PAYMENT, 5",
+    "remittances/PAYMENT/claims?limit=100, 8"
   })
   void readingManyRowsAsksAsOftenAsReadingOne(String path, int most) throws Exception {
     int one = reading(path, 1);
@@ -122,7 +125,30 @@ class RoundTripsIT {
                         sets as (
                           insert into transaction_set
                             (tenant_id, interchange_id, group_control, set_control, type, state)
-                          select :tenant, id, 1, '0001', '999', 'ACCEPTED' from envelopes)
+                          select :tenant, id, 1, '0001', '999', 'ACCEPTED' from envelopes
+                          returning id),
+                        payments as (
+                          insert into remittance
+                            (id, tenant_id, raw_file_id, transaction_set_id, place, partner_id,
+                             payer_name, payer_code, payee_name, payee_npi, trace_no, payment_date,
+                             method, total_cents, received_at, state_at)
+                          select case n when 1 then first.id else uuidv7() end, :tenant, first.id,
+                                 (select id from sets limit 1), n, :partner, 'Demo', '', 'Demo', '',
+                                 'ZZ' || n, '2026-12-25', 'ACH', 0, now(), now()
+                            from first, generate_series(1, :rows) n
+                          returning id, place),
+                        paid as (
+                          insert into remit_claim
+                            (id, tenant_id, remittance_id, position, pcn, status_code, charge_cents,
+                             paid_cents, patient_resp_cents, held)
+                          select uuidv7(), :tenant, id, n, 'ZZ' || n, '1', 0, 0, 0, false
+                            from payments, generate_series(1, :rows) n where place = 1
+                          returning id),
+                        paid_lines as (
+                          insert into remit_line
+                            (remit_claim_id, line_no, tenant_id, code, modifiers, charge_cents,
+                             paid_cents, remarks)
+                          select id, 1, :tenant, 'ZZ101', '{}', 0, 0, '{}' from paid)
                         select id from first
                         """)
                     .param("tenant", office.tenant())
@@ -138,7 +164,8 @@ class RoundTripsIT {
                     "http://127.0.0.1:"
                         + port
                         + "/api/edi/v1/"
-                        + path.replace("FILE", file.toString())))
+                        + path.replace("FILE", file.toString())
+                            .replace("PAYMENT", file.toString())))
             .header("Authorization", "Bearer " + token)
             .build();
     HTTP.send(request, BodyHandlers.ofString());
