@@ -66,4 +66,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ### Fixed
 
+- The address of a page answers 200 when it is opened directly. Pages added after the first ones were shown with the status 404.
 - Two equal requests with the same `Idempotency-Key`, the second one in the instant the first one was saved: the second ran again and could be refused with 422. It now gets the first answer.
