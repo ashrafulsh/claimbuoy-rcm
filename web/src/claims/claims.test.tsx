@@ -307,7 +307,10 @@ test('a new claim is offered only after the payer turned out to take no correcti
     },
   })
   const app = openApp('/claims/c-1')
-  expect(await screen.findByRole('list', { name: 'Stopped before answered' })).toBeTruthy()
+  const passage = await screen.findByRole('list', { name: 'Stopped before answered' })
+  expect(passage).toBeTruthy()
+  expect(passage.textContent).toContain('denied')
+  expect(passage.textContent).not.toContain('not answered')
   expect(screen.queryByRole('button', { name: 'Send as a new claim' })).toBeNull()
   await userEvent.click(screen.getByRole('button', { name: 'Send corrected' }))
   let asked = await screen.findByRole('dialog')
