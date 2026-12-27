@@ -59,6 +59,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - Pages for claims, one claim and one batch: choose and submit, see on one line where a claim is and how many days are left, correct it or take it back.
 - Answers of the clearinghouse and the payer move each claim: at the clearinghouse, at the payer, or rejected with the stage and the reason. Any order of the same answers gives the same result, and answers that contradict each other wait for a person. A filing limit is met only when the payer has the claim. [Rejected or denied](site/pages/rejected-or-denied.md)
 - Rejected claims grouped by reason, with the days left and a link to the record that needs the correction.
+- Silence is noticed. The rule of a payer says how long a file, a claim and a decision may take. After that the claim waits for a person with the reason, or ClaimBuoy asks the payer with a 276 and shows what its 277 says. [When nobody answers](site/pages/when-nobody-answers.md)
+- **Ask the payer** on the page of a claim. The answer never moves the claim or its money. A person who closes the task of a claim now writes down why.
 
 ### Fixed
 

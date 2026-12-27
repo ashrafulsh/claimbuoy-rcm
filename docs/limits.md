@@ -44,6 +44,11 @@ What ClaimBuoy does not do, so that nobody has to find out by surprise.
 - **Only what is in the answer moves a claim.** A file of answers that names no claim of ours is kept and shown under **Files**, and changes nothing.
 - When a whole file is sent back, each of its claims is checked again before it can leave again.
 - A 277 that asks for more information is not understood.
+- **What a payer says about a claim is a word, not a decision.** The answer to a 276 is shown and can make a task. Only a remittance decides a claim and moves money.
+- Only an answer inside the response to a question counts. A 277 with the answer to a 276 that comes by mailbox is kept and shown under **Files**.
+- When a payer answers one question with several claims, the answer with the newest day is shown.
+- When a clearinghouse refuses a whole batch in a 277CA and names no claim, the claims stay sent. The silence after them makes the task.
+- Silence is looked for once an hour. Each reason makes one task for each try of a claim: a task that a person closed does not come back for the same silence.
 
 ## Ledger
 
