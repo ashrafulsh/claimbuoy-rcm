@@ -61,8 +61,11 @@ What ClaimBuoy does not do, so that nobody has to find out by surprise.
 
 ## Posting
 
-- **Claims that are put aside wait.** Their money is on 2100. The page on which a person solves them comes with the next feature.
-- Takebacks, interest, fees and answers of a second insurer are put aside too, until ClaimBuoy can book them.
+- Takebacks, interest, fees and answers of a second insurer are put aside, and nobody can solve them, until ClaimBuoy can book them. Their money is on 2100.
+- **Nobody can give up more by hand than the file does.** That needs a second person, and the way to ask one comes with the write-offs.
+- A claim that is put aside because its number is not known is tried again every minute for one hour. After that a person chooses the claim.
+- A search for a claim that is meant shows 20 claims at most, and only those to the insurer that paid.
+- What was solved cannot be undone on the page yet.
 - The number of a claim finds the claim only for the insurer that it was sent to.
 - A remittance without lines, only with totals of the claim, is put aside.
 - More than 100 claims of one remittance that break the program stop the job. That many point to a fault of ours.
