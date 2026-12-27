@@ -127,6 +127,9 @@ document.querySelectorAll('[data-sample]').forEach((button) =>
 document.querySelector('[data-do=again]').addEventListener('click', () =>
   act(() => ask('again'), 'The last file is ready once more'),
 )
+document.querySelector('[data-do=again-renumbered]').addEventListener('click', () =>
+  act(() => ask('again-renumbered'), 'The last file is ready under a new number'),
+)
 document.querySelector('[data-do=advance]').addEventListener('click', () =>
   act(
     () => ask('advance'),

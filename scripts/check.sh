@@ -56,6 +56,7 @@ web() {
 
 guards() {
   scripts/guards.py
+  java load/x12gen/X12Gen.java check
 }
 
 refused_words() {

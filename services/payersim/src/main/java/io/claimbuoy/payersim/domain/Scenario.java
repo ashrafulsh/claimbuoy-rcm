@@ -5,9 +5,19 @@ import java.util.regex.Pattern;
 
 public final class Scenario {
 
+  public static final int DEDUCTIBLE = 2;
   public static final int REFUSED_AT_FIRST = 4;
+  public static final int NO_AUTHORIZATION = 5;
+  public static final int FILED_LATE = 6;
+  public static final int DUPLICATE = 7;
   public static final int GIVES_LESS = 8;
+  public static final int PAYS_TOO_LITTLE = 9;
   public static final int DECIDES_LATER = 13;
+  public static final int BUNDLES = 14;
+  public static final int DOES_NOT_BALANCE = 15;
+  public static final int SENDS_TWICE = 16;
+  public static final int SPLITS = 17;
+  public static final int ALL_TO_THE_PATIENT = 18;
   public static final int NOT_COVERED = 19;
   public static final int NO_ANSWER_IN_TIME = 20;
 

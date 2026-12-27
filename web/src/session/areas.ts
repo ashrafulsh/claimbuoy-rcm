@@ -19,6 +19,10 @@ export const AREAS = [
     pages: [{ to: '/claims', label: 'Claims', permission: 'claim.read' }],
   },
   {
+    label: 'Payments',
+    pages: [{ to: '/remits', label: 'Payments of payers', permission: 'remittance.read' }],
+  },
+  {
     label: 'Ledger',
     pages: [
       { to: '/ledger/entries', label: 'Journal', permission: 'posting.read' },

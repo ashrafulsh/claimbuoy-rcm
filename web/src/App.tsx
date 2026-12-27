@@ -208,6 +208,13 @@ export const routes: RouteObject[] = [
             ],
           },
           {
+            element: <OnlyWith permission="remittance.read" />,
+            children: [
+              { path: '/remits', lazy: async () => ({ Component: (await import('./remits/RemitsPage')).RemitsPage }) },
+              { path: '/remits/:id', lazy: async () => ({ Component: (await import('./remits/RemitPage')).RemitPage }) },
+            ],
+          },
+          {
             element: <OnlyWith permission="edi.file.read" />,
             children: [
               { path: '/edi/files', lazy: async () => ({ Component: (await import('./edi/FilesPage')).FilesPage }) },

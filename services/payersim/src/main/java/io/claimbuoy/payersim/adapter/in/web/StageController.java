@@ -127,6 +127,12 @@ class StageController {
     stage.sendLastAgain(checked(partner));
   }
 
+  @PostMapping("/again-renumbered")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  void againRenumbered(@PathVariable String partner) {
+    stage.sendLastRenumbered(checked(partner));
+  }
+
   @PostMapping("/envelopes")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   void envelopes(@PathVariable String partner, @RequestBody EnvelopeWish wish) {

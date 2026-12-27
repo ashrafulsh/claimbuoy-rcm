@@ -6,7 +6,7 @@ export async function choose(page: Page, typed: string, option: string) {
   await expect(page.locator('.ant-select-dropdown:visible .ant-select-item-option', { hasText: option, hasNotText: 'used often' })).toBeVisible()
 }
 
-export async function registerPatient(page: Page, first = 'Perdita', member = `ZZM${Date.now().toString().slice(-7)}`) {
+export async function registerPatient(page: Page, first = 'Perdita', member = `ZZM${Date.now().toString().slice(-7)}`, payer = 'Quibble Health HMO') {
   const own = Date.now().toString()
   await page.goto('/patients/new')
   await page.getByLabel('First name', { exact: true }).fill(first)
@@ -18,7 +18,7 @@ export async function registerPatient(page: Page, first = 'Perdita', member = `Z
   await page.getByLabel('State', { exact: true }).fill('ZZ')
   await page.getByLabel('ZIP code', { exact: true }).fill('00000')
   const coverage = page.getByRole('group', { name: 'Coverage 1' })
-  await pick(page, 'Payer', 'Quibble Health HMO', coverage)
+  await pick(page, 'Payer', payer, coverage)
   await coverage.getByLabel('Member id').fill(member)
   await coverage.getByLabel('Valid from').fill('2026-01-01')
   await page.getByRole('button', { name: 'Register patient' }).click()
@@ -26,7 +26,7 @@ export async function registerPatient(page: Page, first = 'Perdita', member = `Z
   return new URL(page.url()).pathname
 }
 
-export async function finalVisit(page: Page, patient: string) {
+export async function finalVisit(page: Page, patient: string, charge = '150.00') {
   await page.goto(`${patient}/encounters/new`)
   await pick(page, 'Who gave the service', 'Brackwater, Ottoline')
   await page.getByRole('button', { name: 'Open visit' }).click()
@@ -38,6 +38,7 @@ export async function finalVisit(page: Page, patient: string) {
   const line = page.getByRole('group', { name: 'Line 1' })
   await line.getByLabel('Code').fill('ZZ101')
   await expect(line.getByLabel('Charge')).toHaveValue('150.00')
+  if (charge !== '150.00') await line.getByLabel('Charge').fill(charge)
   await page.getByRole('button', { name: 'Save and finalize' }).click()
   await expect(page.getByText('final', { exact: true })).toBeVisible()
   return new URL(page.url()).pathname

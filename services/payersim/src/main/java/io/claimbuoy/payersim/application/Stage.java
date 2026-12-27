@@ -93,6 +93,21 @@ public class Stage {
     }
   }
 
+  public void sendLastRenumbered(String partner) {
+    transaction.executeWithoutResult(
+        status -> {
+          Mailbox.Sent last =
+              mailbox
+                  .lastSent(partner)
+                  .orElseThrow(
+                      () ->
+                          new Refusal(
+                              409, "nothing-sent", "Nothing was sent to this mailbox yet."));
+          mailbox.offer(
+              partner, last.name(), Answers.renumbered(last.body(), mailbox.nextControlNumber()));
+        });
+  }
+
   public int advance(String partner) {
     return transaction.execute(
         status -> mailbox.deliverNow(partner) + authorizations.decideNow(partner, clock.instant()));

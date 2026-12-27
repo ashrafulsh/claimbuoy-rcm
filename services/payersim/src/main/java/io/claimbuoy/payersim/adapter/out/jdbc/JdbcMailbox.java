@@ -155,6 +155,19 @@ class JdbcMailbox implements Mailbox {
   }
 
   @Override
+  public Optional<Sent> lastSent(String partner) {
+    return database
+        .sql(
+            """
+            select name, body from sim_file
+             where partner = ? and direction = 'OUT' order by id desc limit 1
+            """)
+        .param(partner)
+        .query((row, number) -> new Sent(row.getString("name"), row.getBytes("body")))
+        .optional();
+  }
+
+  @Override
   public List<Offered> offered(String partner) {
     return database
         .sql(

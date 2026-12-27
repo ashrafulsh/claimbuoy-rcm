@@ -50,6 +50,15 @@ What ClaimBuoy does not do, so that nobody has to find out by surprise.
 - When a clearinghouse refuses a whole batch in a 277CA and names no claim, the claims stay sent. The silence after them makes the task.
 - Silence is looked for once an hour. Each reason makes one task for each try of a claim: a task that a person closed does not come back for the same silence.
 
+## Remittances
+
+- **A payment whose total does not add up cannot be released, by anybody.** Nobody can say which of its claims is wrong. The payer has to send a corrected file.
+- Two payments with the same payer, payee and number wait for a person, also when the payer really used one number twice.
+- When a payer takes a claim back and leaves out the part of the patient, the missing amount is looked for in the first answer to that claim. Without that answer the claim is held.
+- A claim with more than 200 lines or 1,000 adjustments is kept with its totals only and is held.
+- Saying whose payment it is needs two roles: one that may change partners and one that may read remittances. A company administrator alone cannot see such a payment.
+- The amount in the search is the exact payment, not a range.
+
 ## Ledger
 
 - **One currency, and no export to a general ledger product.**

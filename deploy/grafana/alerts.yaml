@@ -158,6 +158,23 @@ groups:
         labels: { severity: warning, runbook: docs/runbooks/partner-down.md }
         annotations:
           summary: 'A file waits in quarantine for more than an hour.'
+      - uid: remittance-held
+        title: A payment of a payer waits for a person
+        condition: over
+        data:
+          - refId: value
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: value, instant: true, expr: 'max(cb_remit_held_open)' }
+          - refId: over
+            datasourceUid: __expr__
+            model: { refId: over, type: threshold, expression: value, conditions: [{ evaluator: { type: gt, params: [0] } }] }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels: { severity: warning, runbook: docs/runbooks/remit-held.md }
+        annotations:
+          summary: 'A remittance is held, or may be a duplicate, for more than a day.'
       - uid: batch-unknown
         title: Nobody knows whether a batch arrived
         condition: over

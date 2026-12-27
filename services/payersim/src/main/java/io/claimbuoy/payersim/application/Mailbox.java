@@ -18,6 +18,8 @@ public interface Mailbox {
 
   record Later(String kind, Instant due, String name, byte[] body) {}
 
+  record Sent(String name, byte[] body) {}
+
   void open(String partner);
 
   int nextControlNumber();
@@ -39,6 +41,8 @@ public interface Mailbox {
   void offer(String partner, String name, byte[] body);
 
   boolean offerLastAgain(String partner);
+
+  Optional<Sent> lastSent(String partner);
 
   List<Offered> offered(String partner);
 
