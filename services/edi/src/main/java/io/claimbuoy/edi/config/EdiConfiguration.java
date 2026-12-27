@@ -24,6 +24,9 @@ import io.claimbuoy.edi.application.Partners;
 import io.claimbuoy.edi.application.Polls;
 import io.claimbuoy.edi.application.Processing;
 import io.claimbuoy.edi.application.Questions;
+import io.claimbuoy.edi.application.RemitIntake;
+import io.claimbuoy.edi.application.RemitStore;
+import io.claimbuoy.edi.application.Remittances;
 import io.claimbuoy.edi.application.Sending;
 import io.claimbuoy.edi.application.StatusEvents;
 import io.claimbuoy.edi.application.StatusInquiries;
@@ -51,6 +54,32 @@ class EdiConfiguration {
   @Bean
   SealedColumn partnerSecret() {
     return new SealedColumn("partner", "secret_enc");
+  }
+
+  @Bean
+  SealedColumn remitNames() {
+    return new SealedColumn("remit_claim", "names_enc");
+  }
+
+  @Bean
+  RemitIntake remitIntake(
+      RemitStore store,
+      FileStore files,
+      Outbox outbox,
+      FileMetrics metrics,
+      TransactionTemplate transaction,
+      Clock clock) {
+    return new RemitIntake(store, files, outbox, metrics, transaction, clock);
+  }
+
+  @Bean
+  Remittances remittances(
+      RemitStore store,
+      RemitIntake intake,
+      Audit audit,
+      TransactionTemplate transaction,
+      Clock clock) {
+    return new Remittances(store, intake, audit, transaction, clock);
   }
 
   @Bean
@@ -85,10 +114,18 @@ class EdiConfiguration {
       Answering answering,
       Acknowledging acknowledging,
       Authorizations authorizations,
+      RemitIntake remittances,
       FileMetrics metrics,
       TransactionTemplate transaction) {
     return new Processing(
-        store, partners, answering, acknowledging, authorizations, metrics, transaction);
+        store,
+        partners,
+        answering,
+        acknowledging,
+        authorizations,
+        remittances,
+        metrics,
+        transaction);
   }
 
   @Bean
@@ -159,6 +196,7 @@ class EdiConfiguration {
   Polls polls(
       PartnerStore partners,
       FileStore files,
+      RemitStore remittances,
       Exchange exchange,
       Intake intake,
       Sending sending,
@@ -167,7 +205,16 @@ class EdiConfiguration {
       TransactionTemplate transaction,
       Clock clock) {
     return new Polls(
-        partners, files, exchange, intake, sending, outbox, metrics, transaction, clock);
+        partners,
+        files,
+        remittances,
+        exchange,
+        intake,
+        sending,
+        outbox,
+        metrics,
+        transaction,
+        clock);
   }
 
   @Bean

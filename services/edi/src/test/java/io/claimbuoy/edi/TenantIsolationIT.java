@@ -79,7 +79,41 @@ class TenantIsolationIT extends TenantIsolation {
                                   insert into transaction_set
                                     (tenant_id, interchange_id, group_control, set_control, type,
                                      state)
-                                  select :tenant, id, 1, '0001', '999', 'ACCEPTED' from envelope)
+                                  select :tenant, id, 1, '0001', '999', 'ACCEPTED' from envelope
+                                  returning id),
+                                payment as (
+                                  insert into remittance
+                                    (tenant_id, raw_file_id, transaction_set_id, place, partner_id,
+                                     payer_name, payer_code, payee_name, payee_npi, trace_no,
+                                     payment_date, method, total_cents, received_at, state_at)
+                                  select :tenant, file.id, sets.id, 1, partner_id, 'Demo', '', 'Demo',
+                                         '', 'ZZ1', '2026-12-25', 'ACH', 0, now(), now()
+                                    from file, sets
+                                  returning id),
+                                paid as (
+                                  insert into remit_claim
+                                    (id, tenant_id, remittance_id, position, pcn, status_code,
+                                     charge_cents, paid_cents, patient_resp_cents, held)
+                                  select id, :tenant, id, 1, 'ZZ1', '1', 0, 0, 0, false from payment
+                                  returning id),
+                                paid_line as (
+                                  insert into remit_line
+                                    (remit_claim_id, line_no, tenant_id, code, modifiers,
+                                     charge_cents, paid_cents, remarks)
+                                  select id, 1, :tenant, 'ZZ101', '{}', 0, 0, '{}' from paid),
+                                adjusted as (
+                                  insert into remit_adjustment
+                                    (remit_claim_id, place, tenant_id, group_code, reason_code,
+                                     amount_cents)
+                                  select id, 1, :tenant, 'CO', 'ZZ1', 1 from paid),
+                                taken as (
+                                  insert into remit_provider_adjustment
+                                    (tenant_id, remittance_id, reason, fiscal_period_end,
+                                     amount_cents)
+                                  select :tenant, id, 'WO', '2026-12-31', 1 from payment),
+                                wrong as (
+                                  insert into remit_issue (tenant_id, remittance_id, level, code)
+                                  select :tenant, id, 'REMITTANCE', 'TOTAL_UNBALANCED' from payment)
                                 insert into ack_result
                                   (tenant_id, raw_file_id, kind, about_control_no, code)
                                 select :tenant, id, 'TA1', 1, 'A' from file

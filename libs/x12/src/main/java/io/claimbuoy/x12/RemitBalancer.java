@@ -48,6 +48,20 @@ public final class RemitBalancer {
     return issues;
   }
 
+  public static List<BalanceIssue> checkCharges(RemitClaim claim) {
+    List<BalanceIssue> issues = new ArrayList<>();
+    if (!claim.lines().isEmpty()) {
+      long lines = claim.lines().stream().mapToLong(RemitLine::chargeCents).sum();
+      add(
+          issues,
+          BalanceIssue.Level.CHARGE,
+          claim.patientControlNumber(),
+          lines,
+          claim.chargeCents());
+    }
+    return issues;
+  }
+
   private static long sum(List<Adjustment> adjustments) {
     return adjustments.stream().mapToLong(Adjustment::cents).sum();
   }

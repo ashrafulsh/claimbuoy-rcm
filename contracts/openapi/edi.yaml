@@ -328,6 +328,141 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/OutboundBatch" }
         default: { $ref: "#/components/responses/Refused" }
+  /api/edi/v1/remittances:
+    get:
+      tags: [Remittances]
+      operationId: listRemittances
+      summary: Payment advices of the payers, the newest first
+      x-permission: remittance.read
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+        - { name: state, in: query, schema: { $ref: "#/components/schemas/RemittanceState" } }
+        - { name: payerId, in: query, schema: { type: string, format: uuid } }
+        - { name: trace, in: query, description: The whole number of the payment, schema: { type: string, minLength: 1, maxLength: 50, pattern: "^[^\\x00-\\x1f\\x7f]+$" } }
+        - { name: totalCents, in: query, description: The exact payment, schema: { type: integer, format: int64 } }
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RemittancePage" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/edi/v1/remittances/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Remittances]
+      operationId: getRemittance
+      summary: One payment advice with its sum, at most 500 provider entries and issues
+      x-permission: remittance.read
+      responses:
+        "200":
+          description: The payment advice
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RemittanceDetail" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/edi/v1/remittances/{id}/claims:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Remittances]
+      operationId: listRemittanceClaims
+      summary: The claims in the order of the file. Each call is recorded because it names patients.
+      x-permission: remittance.read
+      parameters:
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RemittanceClaimPage" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/edi/v1/remittances/{id}/twin:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Remittances]
+      operationId: getRemittanceTwin
+      summary: The earlier payment advice with the same payer, payee and number
+      x-permission: remittance.read
+      responses:
+        "200":
+          description: The earlier one and how many claims are the same
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RemittanceTwin" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/edi/v1/remittances/{id}/release:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Remittances]
+      operationId: releaseRemittance
+      summary: Say that a suspected duplicate is a different payment
+      description: Its claims go on to the ledger. A payment that does not add up can never be released.
+      x-permission: remittance.write
+      x-repeatable: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReleaseReason" }
+      responses:
+        "200":
+          description: Its release begins
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RemittanceDetail" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/edi/v1/remittances/{id}/discard:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Remittances]
+      operationId: discardRemittance
+      summary: Put a held or doubled payment advice aside for good. Nothing of it is posted.
+      x-permission: remittance.write
+      x-repeatable: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DiscardReason" }
+      responses:
+        "200":
+          description: Put aside
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RemittanceDetail" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/edi/v1/remittances/{id}/assign:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Remittances]
+      operationId: assignRemittance
+      summary: Say whom a payment advice belongs to when its payee or payer is not known
+      description: >-
+        What is known already stays. The search for a duplicate runs again, and without one the claims go on to the
+        ledger. Only a person with access to all practices may do it.
+      x-permission: edi.partner.write
+      x-repeatable: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RemittanceOwner" }
+      responses:
+        "200":
+          description: It has a practice and a payer now
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RemittanceDetail" }
+        default: { $ref: "#/components/responses/Refused" }
   /internal/v1/eligibility:
     post:
       tags: [Inquiries]
@@ -767,6 +902,147 @@ components:
         texts:
           type: array
           items: { type: string }
+    RemittanceState:
+      type: string
+      description: >-
+        CHECKED adds up and is on its way to the ledger, RELEASED is there. HELD and DUPLICATE_SUSPECT wait for a person.
+      enum: [READING, CHECKED, HELD, DUPLICATE_SUSPECT, RELEASED, DISCARDED]
+    RemittanceIssueCode:
+      type: string
+      enum: [LINE_UNBALANCED, CLAIM_UNBALANCED, CHARGE_DIFFERS, TOO_MANY_LINES, TOO_MANY_ADJUSTMENTS, REVERSAL_PR_OMITTED, TOTAL_UNBALANCED, NEGATIVE_PAYMENT, TOO_MANY_PROVIDER_ENTRIES, PAYEE_UNKNOWN, PAYER_UNKNOWN]
+    RemittanceIssue:
+      type: object
+      required: [code]
+      properties:
+        code: { $ref: "#/components/schemas/RemittanceIssueCode" }
+        line: { type: integer, format: int32, description: The line of the claim }
+        expectedCents: { type: integer, format: int64, description: "What the other figures give. For a limit, its number." }
+        foundCents: { type: integer, format: int64, description: "What the file says. For a limit, the number found." }
+    Remittance:
+      type: object
+      required: [id, fileId, payerName, payerCode, payeeName, payeeNpi, trace, paymentDate, method, totalCents, claimsCents, providerCents, claimCount, heldCount, state, receivedAt, stateAt]
+      properties:
+        id: { type: string, format: uuid }
+        practiceId: { type: string, format: uuid }
+        payerId: { type: string, format: uuid }
+        fileId: { type: string, format: uuid }
+        payerName: { type: string, description: As the file names it }
+        payerCode: { type: string, description: "The payer's number for itself, empty when it gives none" }
+        payeeName: { type: string }
+        payeeNpi: { type: string, description: Empty when the file names the payee in another way }
+        trace: { type: string, description: The number of the payment }
+        paymentDate: { type: string, format: date }
+        method: { type: string }
+        totalCents: { type: integer, format: int64, description: The payment }
+        claimsCents: { type: integer, format: int64, description: The sum of its claims }
+        providerCents: { type: integer, format: int64, description: What the payer keeps back outside of claims. Negative when it adds money. }
+        claimCount: { type: integer, format: int32 }
+        heldCount: { type: integer, format: int32, description: Claims that do not add up }
+        state: { $ref: "#/components/schemas/RemittanceState" }
+        reason: { $ref: "#/components/schemas/RemittanceIssueCode" }
+        twinId: { type: string, format: uuid, description: The earlier one that it may repeat }
+        receivedAt: { type: string, format: date-time }
+        stateAt: { type: string, format: date-time }
+    RemittancePage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Remittance" }
+        next: { type: string }
+    RemittanceDetail:
+      type: object
+      required: [remittance, providerAdjustments, issues]
+      properties:
+        remittance: { $ref: "#/components/schemas/Remittance" }
+        providerAdjustments:
+          type: array
+          items: { $ref: "#/components/schemas/RemittanceProviderAdjustment" }
+        issues:
+          type: array
+          description: What is wrong with the whole payment. Issues of a claim are with the claim.
+          items: { $ref: "#/components/schemas/RemittanceIssue" }
+    RemittanceProviderAdjustment:
+      type: object
+      required: [id, reason, fiscalPeriodEnd, amountCents]
+      properties:
+        id: { type: string, format: uuid }
+        reason: { type: string }
+        reference: { type: string }
+        fiscalPeriodEnd: { type: string, format: date }
+        amountCents: { type: integer, format: int64, description: Positive lowers the payment }
+    RemittanceAdjustment:
+      type: object
+      required: [group, reason, amountCents]
+      properties:
+        group: { type: string }
+        reason: { type: string }
+        amountCents: { type: integer, format: int64 }
+        quantity: { type: number }
+    RemittanceLine:
+      type: object
+      required: [lineNumber, code, modifiers, chargeCents, paidCents, remarks, adjustments]
+      properties:
+        lineNumber: { type: integer, format: int32 }
+        code: { type: string }
+        modifiers:
+          type: array
+          items: { type: string }
+        serviceDate: { type: string, format: date }
+        chargeCents: { type: integer, format: int64 }
+        paidCents: { type: integer, format: int64 }
+        units: { type: number }
+        remarks:
+          type: array
+          items: { type: string }
+        adjustments:
+          type: array
+          items: { $ref: "#/components/schemas/RemittanceAdjustment" }
+    RemittanceClaim:
+      type: object
+      required: [position, pcn, status, chargeCents, paidCents, patientCents, held, issues, adjustments, lines]
+      properties:
+        position: { type: integer, format: int32 }
+        pcn: { type: string, description: Our number of the claim }
+        payerClaimNumber: { type: string }
+        patientName: { type: string, description: As the file names the person. It is never used to find a claim. }
+        status: { type: string, description: What the payer calls the claim. It never decides whether the claim is paid. }
+        chargeCents: { type: integer, format: int64 }
+        paidCents: { type: integer, format: int64 }
+        patientCents: { type: integer, format: int64 }
+        serviceFrom: { type: string, format: date }
+        held: { type: boolean, description: "It does not add up, so a person decides in the ledger" }
+        issues:
+          type: array
+          items: { $ref: "#/components/schemas/RemittanceIssue" }
+        adjustments:
+          type: array
+          items: { $ref: "#/components/schemas/RemittanceAdjustment" }
+        lines:
+          type: array
+          items: { $ref: "#/components/schemas/RemittanceLine" }
+    RemittanceClaimPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/RemittanceClaim" }
+        next: { type: string }
+    RemittanceTwin:
+      type: object
+      required: [remittance, sameClaims]
+      properties:
+        remittance: { $ref: "#/components/schemas/Remittance" }
+        sameClaims: { type: integer, format: int32, description: "Claims with the same number, status, charge and payment in both" }
+    RemittanceOwner:
+      type: object
+      required: [reason]
+      properties:
+        practiceId: { type: string, format: uuid, description: Needed when the payee is not known }
+        payerId: { type: string, format: uuid, description: Needed when the payer is not known }
+        reason: { type: string, minLength: 10, maxLength: 500, pattern: '^[^\x00-\x1f\x7f]+$' }
     ReleaseReason:
       type: object
       required: [reason]

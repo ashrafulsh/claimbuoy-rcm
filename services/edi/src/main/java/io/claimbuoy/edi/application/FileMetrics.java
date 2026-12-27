@@ -14,6 +14,7 @@ public class FileMetrics {
   private final Clock clock;
   private final Map<UUID, Instant> contacts = new ConcurrentHashMap<>();
   private final Map<UUID, Long> quarantined = new ConcurrentHashMap<>();
+  private final Map<UUID, Long> remittances = new ConcurrentHashMap<>();
   private final Map<UUID, Long> unknown = new ConcurrentHashMap<>();
 
   public FileMetrics(MeterRegistry metrics, Clock clock) {
@@ -28,6 +29,7 @@ public class FileMetrics {
                 .max()
                 .orElse(0));
     metrics.gauge("cb.edi.file.quarantined", quarantined, FileMetrics::sum);
+    metrics.gauge("cb.remit.held.open", remittances, FileMetrics::sum);
     metrics.gauge("cb.batch.unknown.open", unknown, FileMetrics::sum);
   }
 
@@ -53,8 +55,19 @@ public class FileMetrics {
     metrics.counter("cb.edi.file", "direction", direction, "state", state).increment();
   }
 
-  void measured(UUID tenant, Instant oldestContact, long heldForAnHour) {
+  void released(long claims, long held) {
+    metrics.counter("cb.remit.claims", "result", "ready").increment(claims - held);
+    metrics.counter("cb.remit.claims", "result", "held").increment(held);
+  }
+
+  public void readRemittance(Runnable reading) {
+    metrics.timer("cb.remit.read").record(reading);
+  }
+
+  void measured(
+      UUID tenant, Instant oldestContact, long heldForAnHour, long remittancesHeldForADay) {
     contacts.put(tenant, oldestContact);
     quarantined.put(tenant, heldForAnHour);
+    remittances.put(tenant, remittancesHeldForADay);
   }
 }

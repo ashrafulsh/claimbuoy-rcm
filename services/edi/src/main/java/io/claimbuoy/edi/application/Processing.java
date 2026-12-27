@@ -25,6 +25,7 @@ public class Processing {
   private final Answering answering;
   private final Acknowledging acknowledging;
   private final Authorizations authorizations;
+  private final RemitIntake remittances;
   private final FileMetrics metrics;
   private final TransactionTemplate transaction;
 
@@ -34,6 +35,7 @@ public class Processing {
       Answering answering,
       Acknowledging acknowledging,
       Authorizations authorizations,
+      RemitIntake remittances,
       FileMetrics metrics,
       TransactionTemplate transaction) {
     this.store = store;
@@ -41,6 +43,7 @@ public class Processing {
     this.answering = answering;
     this.acknowledging = acknowledging;
     this.authorizations = authorizations;
+    this.remittances = remittances;
     this.metrics = metrics;
     this.transaction = transaction;
   }
@@ -116,6 +119,7 @@ public class Processing {
           answering.answer(partner, reading);
           acknowledging.tell(file.id(), reading);
           authorizations.pushed(file, decided);
+          remittances.arrived(file.id(), reading);
           end(
               file.id(),
               token,

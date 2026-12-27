@@ -45,6 +45,7 @@ public sealed interface X12Event
   record RemitHeader(
       String payerName,
       String payerId,
+      String payerCode,
       String payeeName,
       String payeeId,
       long paidCents,

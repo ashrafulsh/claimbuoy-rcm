@@ -15,6 +15,7 @@ final class RemitAssembler implements Assembler {
   private Segment trace;
   private Segment payer;
   private Segment payee;
+  private String payerCode = "";
   private boolean headerSent;
   private int position;
   private Segment claim;
@@ -60,6 +61,8 @@ final class RemitAssembler implements Assembler {
       case "REF" -> {
         if (service != null && segment.is(1, "6R")) {
           lineId = segment.text(2);
+        } else if (payer != null && payee == null && segment.is(1, "2U")) {
+          payerCode = segment.text(2);
         }
       }
       case "LQ" -> {
@@ -110,8 +113,9 @@ final class RemitAssembler implements Assembler {
         new RemitHeader(
             payer.text(2),
             trace.text(3),
+            payerCode,
             payee.text(2),
-            payee.text(4),
+            payee.is(3, "XX") ? payee.text(4) : "",
             payment.cents(2),
             payment.text(4),
             trace.text(2),
@@ -123,7 +127,7 @@ final class RemitAssembler implements Assembler {
       if (segment.pair(at, at + 1)) {
         target.add(
             new Adjustment(
-                segment.text(1), segment.text(at), segment.cents(at + 1), segment.text(at + 2)));
+                segment.text(1), segment.text(at), segment.cents(at + 1), segment.count(at + 2)));
       } else if (!segment.text(at + 2).isEmpty()) {
         throw segment.wrong(at);
       }
@@ -155,7 +159,7 @@ final class RemitAssembler implements Assembler {
             line.parts(1, 3, 6),
             line.cents(2),
             line.cents(3),
-            line.text(5),
+            line.count(5),
             lineAdjustments,
             remarks));
     lineId = "";
