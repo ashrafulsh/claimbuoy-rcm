@@ -30,7 +30,7 @@ import tools.jackson.databind.type.LogicalType;
 
 @AutoConfiguration
 @ConditionalOnWebApplication(type = Type.SERVLET)
-@Import({Problems.class, EmptyIds.class})
+@Import({Problems.class, EmptyValues.class})
 class WebAutoConfiguration {
 
   @Bean

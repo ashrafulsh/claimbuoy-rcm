@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.InitBinder;
 
 @ControllerAdvice
-class EmptyIds {
+class EmptyValues {
 
   @InitBinder
   void refuse(WebDataBinder binder) {
@@ -17,6 +17,17 @@ class EmptyIds {
           @Override
           public void setAsText(String text) {
             setValue(UUID.fromString(text));
+          }
+        });
+    binder.registerCustomEditor(
+        Enum.class,
+        new PropertyEditorSupport() {
+          @Override
+          public void setAsText(String text) {
+            if (text.isBlank()) {
+              throw new IllegalArgumentException("an empty name");
+            }
+            setValue(text);
           }
         });
   }
