@@ -14,6 +14,9 @@ const USUAL: Partial<PayerRuleTerms> = {
   authRequiredFor: [],
   appealLevels: [],
   noticePresumedDays: 0,
+  fileAnswerHours: 24,
+  claimAnswerDays: 3,
+  decisionDays: 21,
   omitsPatientShareInReversal: false,
 }
 

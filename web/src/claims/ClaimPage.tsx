@@ -23,6 +23,7 @@ import { EntryNotFound } from '../session/access'
 import { useSession } from '../session/session'
 import { ActionButton, Amount, ButtonLink, ClaimPassage, ConfirmAction, DataTable, DaysLeft, PageHeader, Segmented, StateView, stationTimes, StatusTag, useAddress, When, type Column } from '../ui'
 import { NO_PRICE } from '../setup/prices'
+import { PayerAnswers } from './PayerAnswers'
 import { fixOf } from './rejects'
 import { CLAIM_STATES, FREQUENCIES, happened, LIMITS, REJECTED_OR_DENIED, STAGE_MEANING, STAGES, SUBMISSION_STATES, TASKS } from './words'
 
@@ -170,11 +171,15 @@ function Task({ claim, changed }: { claim: Claim; changed: () => Promise<unknown
       <h2>{TASKS[head.task]}</h2>
       {taskReason ? <p dir="auto">{taskReason}</p> : null}
       {may('claim.write') ? (
-        <ActionButton
+        <ConfirmAction
           action="I have seen this"
-          running="Closing it"
-          onAct={async () => {
-            await closeClaimTask(head.id, asRead(version))
+          object={`${head.lastName}, ${head.serviceDate}`}
+          effect="The claim leaves the list of those that wait for a person."
+          askReason
+          longest={LONGEST_REASON}
+          danger={false}
+          onConfirm={async (note) => {
+            await closeClaimTask(head.id, { note }, asRead(version))
             await changed()
           }}
         />
@@ -226,6 +231,7 @@ function Whole({ claim, changed }: { claim: Claim; changed: () => Promise<unknow
         <h2>Sent to the payer</h2>
         <DataTable name="claim-submissions" label="Submissions" answer={asList(submissions)} columns={SUBMISSIONS} rowId={({ id }) => id} empty={{ title: 'Not sent yet' }} />
       </section>
+      {submissions.length > 0 ? <PayerAnswers head={head} /> : null}
       <section>
         <h2>History</h2>
         <DataTable

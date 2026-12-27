@@ -88,3 +88,16 @@ test('a refused write gets a new key', async () => {
 
   expect(new Set(keys(sent)).size).toBe(2)
 })
+
+test.each([
+  ['/api/billing/v1/coverages/c-1/eligibility-checks', 30_000],
+  ['/api/billing/v1/claims/c-1/status-inquiries', 30_000],
+  ['/api/billing/v1/claims/c-1/void', 15_000],
+])('a question to a payer may take longer than any other write: %s', async (url, longest) => {
+  serveWrites()
+  const limits = vi.spyOn(AbortSignal, 'timeout')
+  await request(url, { method: 'POST' })
+
+  expect(limits).toHaveBeenLastCalledWith(longest)
+  limits.mockRestore()
+})

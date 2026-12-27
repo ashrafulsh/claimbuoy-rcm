@@ -3,7 +3,7 @@ import type { Problem } from '../../target/generated/billing'
 const TIME_LIMIT = 15_000
 const FILE_TIME_LIMIT = 600_000
 const PAYER_TIME_LIMIT = 30_000
-const ASKS_A_PAYER = /\/eligibility-checks$/
+const ASKS_A_PAYER = /\/(eligibility-checks|status-inquiries)$/
 
 const READING = ['GET', 'HEAD']
 const STILL_RUNNING = 'urn:claimbuoy:problem:in-progress'

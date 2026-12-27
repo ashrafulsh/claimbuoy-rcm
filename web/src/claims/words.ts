@@ -1,4 +1,4 @@
-import type { ClaimBatchState, ClaimRejectStage, DeadlineKind, ClaimEvent, ClaimState, ClaimSubmissionFrequency, ClaimTask, SubmissionState } from '../../target/generated/billing'
+import type { ClaimBatchState, ClaimStatusInquiry, ClaimStatusState, ClaimRejectStage, DeadlineKind, ClaimEvent, ClaimState, ClaimSubmissionFrequency, ClaimTask, SubmissionState } from '../../target/generated/billing'
 import { SentBack, type StateMap } from '../ui'
 
 export const CLAIM_STATES: Record<ClaimState, StateMap[string]> = {
@@ -25,6 +25,37 @@ export const TASKS: Record<ClaimTask, string> = {
   ANSWER_CONFLICT: 'The answers do not agree',
   TWO_LIVE_CLAIMS: 'The payer may pay this claim twice',
   UNKNOWN_CATEGORY: 'An answer nobody can read yet',
+  NO_FILE_ANSWER: 'Nobody said whether the file was read',
+  NO_CLAIM_ANSWER: 'No answer about this claim',
+  NOT_FOUND_AT_PAYER: 'The payer does not know this claim',
+  REMITTANCE_MISSING: 'Decided, but no remittance came',
+}
+
+export const INQUIRY_STATES: Record<ClaimStatusState, StateMap[string]> = {
+  REQUESTED: { word: 'asked', tone: 'waiting' },
+  QUEUED: { word: 'waits for an answer', tone: 'waiting' },
+  IN_PROCESS: { word: 'at work', tone: 'good' },
+  FINALIZED: { word: 'decided', tone: 'good' },
+  NOT_FOUND: { word: 'not found', tone: 'danger' },
+  UNCLEAR: { word: 'unclear answer', tone: 'attention' },
+  FAILED: { word: 'no answer', tone: 'danger' },
+}
+
+export const ASKED_BY: Record<ClaimStatusInquiry['source'], string> = {
+  PERSON: 'a person',
+  WATCH: 'ClaimBuoy',
+}
+
+const INQUIRY_TROUBLES: Record<NonNullable<ClaimStatusInquiry['trouble']>, string> = {
+  NO_ANSWER: 'The payer did not answer, although it was asked several times. Ask again later, or call the payer.',
+  NO_PARTNER: 'No active partner takes questions for this payer. Set one up, then ask again.',
+  NOT_WRITABLE: 'The record holds a sign that a question cannot carry. Correct the patient, the coverage or the provider.',
+}
+
+export function whatThePayerSays({ state, trouble, reason }: ClaimStatusInquiry) {
+  if (trouble) return INQUIRY_TROUBLES[trouble]
+  if (state === 'QUEUED') return 'The payer is slow. It is asked again by itself.'
+  return reason
 }
 
 export const STAGES: Record<ClaimRejectStage, string> = {
@@ -106,6 +137,10 @@ const HAPPENED: Record<string, string> = {
   ANSWER_ACCEPTED: 'Answer: accepted',
   ANSWER_REJECTED: 'Answer: rejected',
   ANSWER_NOTED: 'Answer that changes nothing',
+  STATUS_REPORTED: 'The payer said where the claim is',
+  NO_FILE_ANSWER: 'No answer about the file in time',
+  NO_CLAIM_ANSWER: 'No answer about the claim in time',
+  REMITTANCE_MISSING: 'No remittance in time',
 }
 
 export function happened({ kind, to }: ClaimEvent) {
