@@ -24,6 +24,9 @@ final class LevelTracker {
           "EV", Set.of("22", "23"),
           "SS", Set.of("EV"));
 
+  static final Map<String, Set<String>> OF_STATUS =
+      Map.of("21", Set.of("20"), "19", Set.of("21"), "22", Set.of("19"), "23", Set.of("22"));
+
   private record Level(String id, String kind) {}
 
   private final Map<String, Set<String>> parentOf;

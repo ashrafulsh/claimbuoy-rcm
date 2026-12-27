@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { seriousFindings } from './axe.ts'
 import { sessionOf } from './people.ts'
+import { viewClient } from './pick.ts'
 
 async function choose(page: Page, label: string, option: string) {
   await page.getByRole('combobox', { name: label }).click()
@@ -12,7 +13,7 @@ test.describe('biller', () => {
 
   test('follows a charge from the journal to the balance of its visit', async ({ page }) => {
     await page.goto('/ledger/entries')
-    await choose(page, 'Client in view', '(QFP)')
+    await viewClient(page, '(QFP)')
     await choose(page, 'Account', 'Open at insurers')
     const entries = page.getByRole('table', { name: 'Entries' })
     await entries.getByRole('row', { name: /Charge/ }).first().getByRole('link').click()
@@ -35,7 +36,7 @@ test.describe('finance manager', () => {
 
   test('sees the month that runs and cannot close it', async ({ page }) => {
     await page.goto('/ledger/periods')
-    await choose(page, 'Client in view', '(QFP)')
+    await viewClient(page, '(QFP)')
     await page.getByRole('row', { name: /open, not over/ }).click()
     await expect(page.getByText('This month can be closed when it is over.')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Close month' })).toHaveCount(0)

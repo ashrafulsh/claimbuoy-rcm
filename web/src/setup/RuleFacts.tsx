@@ -33,6 +33,10 @@ export function RuleFacts({ rule }: { rule: PayerRule }) {
       </dd>
       <dt>A letter counts as received</dt>
       <dd>{rule.noticePresumedDays === 0 ? 'on its own date' : `${inDays(rule.noticePresumedDays)} after its date`}</dd>
+      <dt>Silence is noticed</dt>
+      <dd>
+        {rule.fileAnswerHours} hours after a file, {inDays(rule.claimAnswerDays)} after a claim, and {inDays(rule.decisionDays)} without a decision
+      </dd>
       <dt>Money paid too much</dt>
       <dd>{rule.overpaymentDays ? `goes back within ${inDays(rule.overpaymentDays)}` : 'no fixed time'}</dd>
       <dt>A reversal</dt>

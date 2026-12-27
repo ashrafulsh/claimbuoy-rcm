@@ -45,9 +45,17 @@ record InquiryLine(int port, UUID payer) {
   }
 
   HttpResponse<String> ask(UUID tenant, Map<String, Object> wish) {
+    return post("/internal/v1/eligibility", tenant, wish);
+  }
+
+  HttpResponse<String> askStatus(UUID tenant, Map<String, Object> wish) {
+    return post("/internal/v1/status-inquiries", tenant, wish);
+  }
+
+  private HttpResponse<String> post(String path, UUID tenant, Map<String, Object> wish) {
     return send(
         tenant,
-        request("/internal/v1/eligibility")
+        request(path)
             .header("Content-Type", "application/json")
             .POST(BodyPublishers.ofString(JsonMapper.shared().writeValueAsString(wish))));
   }

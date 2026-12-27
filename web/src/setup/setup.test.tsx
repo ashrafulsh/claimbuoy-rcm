@@ -20,6 +20,9 @@ const RULE: PayerRule = {
   authUrgentHours: 72,
   appealLevels: [{ days: 180, basis: 'SENT' }],
   noticePresumedDays: 0,
+  fileAnswerHours: 24,
+  claimAnswerDays: 3,
+  decisionDays: 21,
   omitsPatientShareInReversal: false,
 }
 const OLDER: PayerRule = { ...RULE, id: 'r-1', firstDay: '2025-01-01', lastDay: '2026-05-31', filingUnit: 'YEAR', filingValue: 1, overpaymentDays: 60 }

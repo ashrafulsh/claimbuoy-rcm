@@ -13,7 +13,8 @@ class LivePatienceTest {
 
   private static final Pattern IN_A_SERVICE = Pattern.compile("live-patience: (PT\\d+S)");
   private static final Pattern AT_THE_EDGE =
-      Pattern.compile("eligibility-checks\\n\\s+metadata:\\n\\s+response-timeout: (\\d+)");
+      Pattern.compile(
+          "eligibility-checks,/api/billing/v1/claims/\\{id}/status-inquiries\\n\\s+metadata:\\n\\s+response-timeout: (\\d+)");
   private static final Pattern IN_THE_BROWSER = Pattern.compile("PAYER_TIME_LIMIT = ([\\d_]+)");
 
   @Test

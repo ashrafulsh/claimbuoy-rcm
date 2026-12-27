@@ -135,6 +135,33 @@ class PayerRuleIT {
   }
 
   @Test
+  void thePatienceWithAPayerIsKeptAndHasUsualValues() {
+    Map<String, Object> patient = rule("2026-01-01", "2026-06-30", 90);
+    patient.putAll(Map.of("fileAnswerHours", 48, "claimAnswerDays", 5, "decisionDays", 45));
+
+    assertThat(patience(add(patient))).isEqualTo("48 5 45");
+    assertThat(patience(add(rule("2026-07-01", null, 45)))).isEqualTo("24 3 21");
+  }
+
+  @Test
+  void aPatienceWithoutAnEndIsNamed() {
+    Map<String, Object> wrong = rule("2026-01-01", null, 90);
+    wrong.putAll(Map.of("fileAnswerHours", 0, "claimAnswerDays", 366, "decisionDays", 0));
+
+    assertThat(add(wrong).body().path("errors").findValuesAsString("pointer"))
+        .containsExactly("#/fileAnswerHours", "#/claimAnswerDays", "#/decisionDays");
+  }
+
+  private static String patience(Answer rule) {
+    assertThat(rule.status()).as("%s", rule.body()).isEqualTo(201);
+    return "%d %d %d"
+        .formatted(
+            rule.body().path("fileAnswerHours").asInt(),
+            rule.body().path("claimAnswerDays").asInt(),
+            rule.body().path("decisionDays").asInt());
+  }
+
+  @Test
   void readersLearnAllRulesWithEveryChange() {
     add(rule("2026-01-01", "2026-06-30", 90));
     add(rule("2026-07-01", null, 45));

@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { seriousFindings } from './axe.ts'
 import { choose, claimOf, finalVisit, registerPatient } from './claims.ts'
 import { sessionOf } from './people.ts'
-import { pick } from './pick.ts'
+import { pick, viewClient } from './pick.ts'
 
 const MOST_TABS = 40
 
@@ -72,8 +72,7 @@ test('enters and finalises by keyboard only', async ({ page }) => {
   expect(await seriousFindings(page)).toEqual([])
 
   await page.getByRole('link', { name: 'Visits', exact: true }).click()
-  await page.getByRole('combobox', { name: 'Client in view' }).click()
-  await page.locator('.ant-select-dropdown:visible .ant-select-item-option', { hasText: '(QFP)' }).click()
+  await viewClient(page, '(QFP)')
   await page.getByText('Final today').click()
   await expect(page.getByLabel('Visits', { exact: true }).getByRole('row', { name: /Testerson, Wobble/ }).first()).toContainText('$285.00')
   expect(await seriousFindings(page)).toEqual([])
@@ -131,8 +130,7 @@ test('finding explains and links to the field', async ({ page, browser }) => {
   expect(await seriousFindings(manager)).toEqual([])
 
   await manager.goto('/scrub')
-  await manager.getByRole('combobox', { name: 'Client in view' }).click()
-  await manager.locator('.ant-select-dropdown:visible .ant-select-item-option', { hasText: '(QFP)' }).click()
+  await viewClient(manager, '(QFP)')
   await manager.getByRole('table', { name: 'Rules with findings' }).getByRole('link', { name: 'AUTH-001' }).click()
   await expect(manager.getByRole('table', { name: 'Findings', exact: true })).toContainText('Line 1: ZZ301 needs an authorization.')
   expect(await seriousFindings(manager)).toEqual([])
@@ -152,8 +150,7 @@ test('submits and sees Submitted', async ({ page, browser }) => {
   await biller.goto(visit)
   const name = /Testerson \w+/.exec(await biller.getByRole('heading', { level: 1, name: /Testerson/ }).innerText())?.[0] ?? 'nobody'
   await biller.goto('/claims')
-  await biller.getByRole('combobox', { name: 'Client in view' }).click()
-  await biller.locator('.ant-select-dropdown:visible .ant-select-item-option', { hasText: '(QFP)' }).click()
+  await viewClient(biller, '(QFP)')
   const find = claimOf(biller, name)
   const row = biller.getByRole('group', { name: 'Claims', exact: true }).getByRole('row').filter({ hasText: name })
   await expect(() => find('/claims')).toPass({ timeout: 40_000 })

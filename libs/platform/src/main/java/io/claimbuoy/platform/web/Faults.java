@@ -23,7 +23,7 @@ public final class Faults {
     if (value != null && value.indexOf('\0') >= 0) {
       throw Problems.textInvalid();
     }
-    int length = value == null ? 0 : value.strip().length();
+    int length = value == null ? 0 : characters(value.strip());
     return unless(
         length >= shortest && length <= longest && value.equals(value.strip()),
         pointer,
@@ -35,9 +35,13 @@ public final class Faults {
       throw Problems.textInvalid();
     }
     return unless(
-        !value.isEmpty() && value.length() <= longest,
+        !value.isEmpty() && characters(value) <= longest,
         pointer,
         "Write 1 to %d characters.".formatted(longest));
+  }
+
+  private static int characters(String value) {
+    return value.codePointCount(0, value.length());
   }
 
   public Faults matches(String value, Pattern form, String pointer, String detail) {

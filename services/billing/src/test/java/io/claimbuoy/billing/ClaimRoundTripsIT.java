@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.claimbuoy.billing.Api.Answer;
 import io.claimbuoy.billing.application.RuleSets;
+import io.claimbuoy.billing.application.SilenceWatch;
 import io.claimbuoy.platform.messaging.Event;
 import io.claimbuoy.platform.messaging.EventReader;
 import io.claimbuoy.testkit.RoundTrips;
@@ -38,6 +39,7 @@ class ClaimRoundTripsIT {
   @Autowired private PlatformTransactionManager transactions;
   @Autowired private RoundTrips trips;
   @Autowired private RuleSets rules;
+  @Autowired private SilenceWatch watch;
   @Autowired private List<EventReader> readers;
 
   private static final Map<String, Object> REJECTED =
@@ -130,6 +132,61 @@ class ClaimRoundTripsIT {
             one ->
                 office.answer(
                     office.newest(one), Map.of(), ClaimOffice.status("ZZA3", "ZZS01", "IL")))
+        .toArray(Event[]::new);
+  }
+
+  @Test
+  void theWatchAndTheAnswersCostTheSameForFiftyClaims() {
+    office.listStatuses();
+    atThePayer(office.copies(1));
+    int one = trips.during(this::look);
+    Event[] single = told();
+    int answered = trips.during(() -> office.tell(single));
+    atThePayer(office.copies(50));
+
+    int many = trips.during(this::look);
+    String seen = String.join("\n", trips.seen());
+    Event[] all = told();
+    int answers = trips.during(() -> office.tell(all));
+
+    assertThat(all).hasSize(50);
+    assertThat(many).as(seen).isEqualTo(one).isLessThanOrEqualTo(4);
+    assertThat(answers)
+        .as("%s", String.join("\n", trips.seen()))
+        .isEqualTo(answered)
+        .isLessThanOrEqualTo(3);
+  }
+
+  private void atThePayer(UUID... claims) {
+    office.tell("BatchSent", office.queued(claims), Map.of());
+    office.tell(
+        Stream.of(claims)
+            .map(
+                one ->
+                    office.answer(
+                        office.newest(one),
+                        Map.of("payerClaimNumber", "ZZPCN1"),
+                        ClaimOffice.status("ZZA2", "ZZS02", "")))
+            .toArray(Event[]::new));
+    office.clinic.change(
+        "update claim set state_at = state_at - interval '22 days' where state = 'ACCEPTED_BY_PAYER'");
+  }
+
+  private void look() {
+    office.clinic.office.inside(
+        () -> {
+          watch.look();
+          return null;
+        });
+  }
+
+  private Event[] told() {
+    return office.rows("select id from status_inquiry where state = 'QUEUED'").stream()
+        .map(
+            one ->
+                office.reported(
+                    UUID.fromString(one),
+                    ClaimOffice.said(Map.of(), ClaimOffice.status("ZZP1", "ZZS02", ""))))
         .toArray(Event[]::new);
   }
 

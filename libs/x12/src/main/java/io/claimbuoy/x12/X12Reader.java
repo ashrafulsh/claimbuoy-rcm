@@ -335,7 +335,12 @@ public final class X12Reader {
             case "270" -> new EligibilityQuestionAssembler(handler);
             case "271" -> new EligibilityAnswerAssembler(handler);
             case "278" -> new AuthorizationAssembler(handler);
-            default -> new ClaimAnswerAssembler(handler);
+            case "276" -> new StatusQuestionAssembler(handler);
+            case "277" ->
+                new ClaimAnswerAssembler(
+                    (answer, claim, paid) ->
+                        handler.on(new X12Event.StatusAnswer(answer, claim, paid)));
+            default -> new ClaimAnswerAssembler((answer, claim, paid) -> handler.on(answer));
           };
       if (!setControls.add(setControl)) {
         handler.on(issue(Issue.Type.CONTROL_NUMBER_REPEATED, "ST", ""));

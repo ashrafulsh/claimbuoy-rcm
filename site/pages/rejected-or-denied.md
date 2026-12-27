@@ -30,3 +30,5 @@ Every answer stays in the history of the claim, also when it changed nothing.
 ## Send it again
 
 **Claims, Rejected** lists the reasons with the most common one first. The column **Fix** leads to the record that the reason is about. Then **Check again** on the claim, and **Submit**. The payer never saw the first try, so the new one is a first claim and not a correction.
+
+A claim about which nobody says anything is a third case: [When nobody answers](when-nobody-answers.md).

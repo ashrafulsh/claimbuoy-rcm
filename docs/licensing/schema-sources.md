@@ -24,6 +24,8 @@ The question and the answer about eligibility (`270`, `271`) have no second opin
 
 No public document that we found prints a length for an element of `UM` or `HCR`, so they have the type `UNMEASURED` too. One schema file, `278`, serves the question and the answer about an authorization: both have the same set and the same version, and `BHT02` tells them apart.
 
+The question and the answer about the status of a claim (`276`, `277`) use the same segments as the acknowledgement of a claim, so their lengths were read in the same places.
+
 `SchemaSourceTest` compares this table with the schema files in both directions. A segment, a position or a length without a row fails the build.
 
 | Pack | Segment | Positions and lengths | Source | Pages |
@@ -107,3 +109,21 @@ No public document that we found prints a length for an element of `UM` or `HCR`
 | 278 | MSG | none printed | HETS | 36 |
 | 278 | NM1 | 01 2-3, 02 1-1, 03 1-60, 04 1-35, 05 1-25, 06 1-10, 07 1-10, 08 1-2, 09 2-80 | CMS-837P | 2, 3, 4 |
 | 278 | DMG | 01 2-3, 02 1-35, 03 1-1 | CMS-837P | 10, 15, 48 |
+| 276 | BHT | 01 4-4, 02 2-2, 03 1-50, 04 8-8, 05 4-8, 06 2-2 | CMS-ACK | 22 |
+| 276 | HL | 01 1-12, 02 1-12, 03 1-2, 04 1-1 | CMS-ACK | 22, 23, 25 |
+| 276 | DMG | 01 2-3, 02 1-35, 03 1-1 | CMS-837P | 10, 15, 48 |
+| 276 | NM1 | 01 2-3, 02 1-1, 03 1-60, 04 1-35, 05 1-25, 06 1-10, 07 1-10, 08 1-2, 09 2-80 | CMS-ACK | 23, 25, 28 |
+| 276 | TRN | 01 1-2, 02 1-50 | CMS-ACK | 23, 24, 25 |
+| 276 | REF | 01 2-3, 02 1-50 | CMS-ACK | 30, 34, 35 |
+| 276 | AMT | 01 1-3, 02 1-18 | CMS-ACK | 27, 28, 31 |
+| 276 | DTP | 01 3-3, 02 2-3, 03 1-35 | CMS-ACK | 24, 35, 38 |
+| 276 | SVC | 01-1 2-2, 01-2 1-48, 01-3 2-2, 01-4 2-2, 01-5 2-2, 01-6 2-2, 01-7 1-80, 01-8 1-48, 02 1-18, 03 1-18, 04 1-48, 05 1-15, 07 1-15 | CMS-ACK | 35, 36 |
+| 277 | BHT | 01 4-4, 02 2-2, 03 1-50, 04 8-8, 05 4-8, 06 2-2 | CMS-ACK | 22 |
+| 277 | HL | 01 1-12, 02 1-12, 03 1-2, 04 1-1 | CMS-ACK | 22, 23, 25 |
+| 277 | NM1 | 01 2-3, 02 1-1, 03 1-60, 04 1-35, 05 1-25, 06 1-10, 07 1-10, 08 1-2, 09 2-80 | CMS-ACK | 23, 25, 28 |
+| 277 | PER | 01 2-2, 02 1-60, 03 2-2, 04 1-256, 05 2-2, 06 1-256, 07 2-2, 08 1-256, 09 1-20 | CMS-835 | 3, 4, 11 |
+| 277 | TRN | 01 1-2, 02 1-50 | CMS-ACK | 23, 24, 25 |
+| 277 | STC | 01-1 1-30, 01-2 1-30, 01-3 2-3, 01-4 1-3, 02 8-8, 03 1-2, 04 1-18, 05 1-18, 06 8-8, 07 3-3, 08 8-8, 09 1-16, 10-1 1-30, 10-2 1-30, 10-3 2-3, 10-4 1-3, 11-1 1-30, 11-2 1-30, 11-3 2-3, 11-4 1-3, 12 1-264 | CMS-ACK | 26, 27, 29 |
+| 277 | REF | 01 2-3, 02 1-50 | CMS-ACK | 30, 34, 35 |
+| 277 | DTP | 01 3-3, 02 2-3, 03 1-35 | CMS-ACK | 24, 35, 38 |
+| 277 | SVC | 01-1 2-2, 01-2 1-48, 01-3 2-2, 01-4 2-2, 01-5 2-2, 01-6 2-2, 01-7 1-80, 01-8 1-48, 02 1-18, 03 1-18, 04 1-48, 05 1-15, 07 1-15 | CMS-ACK | 35, 36 |

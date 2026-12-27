@@ -19,6 +19,8 @@ record SchemaPack(String id, String version, String transaction, String gs08, Sc
   static final SchemaPack ELIGIBILITY_QUESTION = load("270", "270", "005010X279A1");
   static final SchemaPack ELIGIBILITY_ANSWER = load("271", "271", "005010X279A1");
   static final SchemaPack AUTHORIZATION = load("278", "278", "005010X217");
+  static final SchemaPack STATUS_QUESTION = load("276", "276", "005010X212");
+  static final SchemaPack STATUS_ANSWER = load("277", "277", "005010X212");
   private static final SchemaPack EARLIER_SYNTAX_ANSWER =
       new SchemaPack("999", "005010", "999", "005010X231", SYNTAX_ANSWER.schema());
   private static final List<SchemaPack> ALL =
@@ -30,7 +32,9 @@ record SchemaPack(String id, String version, String transaction, String gs08, Sc
           CLAIM_ANSWER,
           ELIGIBILITY_QUESTION,
           ELIGIBILITY_ANSWER,
-          AUTHORIZATION);
+          AUTHORIZATION,
+          STATUS_QUESTION,
+          STATUS_ANSWER);
 
   static Optional<SchemaPack> find(String transaction, String gs08) {
     return ALL.stream()
@@ -41,6 +45,9 @@ record SchemaPack(String id, String version, String transaction, String gs08, Sc
   Map<String, Set<String>> parentOf() {
     if (this == AUTHORIZATION) {
       return LevelTracker.OF_AUTHORIZATIONS;
+    }
+    if (this == STATUS_QUESTION || this == STATUS_ANSWER) {
+      return LevelTracker.OF_STATUS;
     }
     return this == ELIGIBILITY_QUESTION || this == ELIGIBILITY_ANSWER
         ? LevelTracker.OF_ELIGIBILITY

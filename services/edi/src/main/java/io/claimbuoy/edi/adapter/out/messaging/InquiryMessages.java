@@ -2,8 +2,11 @@ package io.claimbuoy.edi.adapter.out.messaging;
 
 import io.claimbuoy.edi.application.AuthorizationEvents;
 import io.claimbuoy.edi.application.InquiryEvents;
+import io.claimbuoy.edi.application.StatusEvents;
 import io.claimbuoy.edi.domain.AuthorizationFindings;
 import io.claimbuoy.edi.domain.Findings;
+import io.claimbuoy.edi.domain.Reading.ClaimStatus;
+import io.claimbuoy.edi.domain.StatusFindings;
 import io.claimbuoy.platform.messaging.Message;
 import io.claimbuoy.platform.messaging.Outbox;
 import java.math.BigDecimal;
@@ -13,7 +16,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 @Component
-class InquiryMessages implements InquiryEvents, AuthorizationEvents {
+class InquiryMessages implements InquiryEvents, AuthorizationEvents, StatusEvents {
 
   private record EligibilityAnswered(
       UUID checkId,
@@ -41,6 +44,16 @@ class InquiryMessages implements InquiryEvents, AuthorizationEvents {
       List<Line> lines,
       LocalDate firstDay,
       LocalDate lastDay) {}
+
+  private record ClaimStatusReported(
+      UUID inquiryId,
+      UUID claimId,
+      StatusFindings.State state,
+      Findings.Trouble trouble,
+      String payerClaimNumber,
+      LocalDate date,
+      Long paidCents,
+      List<ClaimStatus> statuses) {}
 
   private static final String TOPIC = "cb.edi.answer.v1";
 
@@ -72,6 +85,26 @@ class InquiryMessages implements InquiryEvents, AuthorizationEvents {
                     !findings.words().texts().isEmpty(),
                     findings.refusals(),
                     findings.benefits()))));
+  }
+
+  @Override
+  public void reported(UUID inquiry, UUID claim, UUID practice, StatusFindings said) {
+    outbox.publish(
+        List.of(
+            new Message(
+                TOPIC,
+                "ClaimStatusReported",
+                claim,
+                practice,
+                new ClaimStatusReported(
+                    inquiry,
+                    claim,
+                    said.state(),
+                    said.trouble(),
+                    said.payerClaimNumber(),
+                    said.date(),
+                    said.paidCents(),
+                    said.statuses()))));
   }
 
   @Override

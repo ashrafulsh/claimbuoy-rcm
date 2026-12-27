@@ -86,6 +86,17 @@ export function RuleForm({ onSave, ...rest }: RuleFormProps) {
       <FormField name="noticePresumedDays" label="A letter counts as received after" check={number}>
         <InputNumber min={0} max={60} precision={0} suffix="days" />
       </FormField>
+      <div className="cb-pair">
+        <FormField name="fileAnswerHours" label="The clearinghouse says it read a file within" check={number}>
+          <InputNumber min={1} max={720} precision={0} suffix="hours" />
+        </FormField>
+        <FormField name="claimAnswerDays" label="A first answer about a claim comes within" check={number}>
+          <InputNumber min={1} max={365} precision={0} suffix="days" />
+        </FormField>
+      </div>
+      <FormField name="decisionDays" label="A claim is decided within, then the payer is asked" check={number}>
+        <InputNumber min={1} max={365} precision={0} suffix="days" />
+      </FormField>
       <FormField name="overpaymentDays" label="Money paid too much goes back within, empty without a fixed time">
         <InputNumber min={1} max={3650} precision={0} suffix="days" />
       </FormField>

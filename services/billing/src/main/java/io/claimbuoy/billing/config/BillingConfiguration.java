@@ -12,6 +12,7 @@ import io.claimbuoy.billing.application.ClaimAnswerStore;
 import io.claimbuoy.billing.application.ClaimAnswers;
 import io.claimbuoy.billing.application.ClaimEvents;
 import io.claimbuoy.billing.application.ClaimFlow;
+import io.claimbuoy.billing.application.ClaimStatuses;
 import io.claimbuoy.billing.application.ClaimStore;
 import io.claimbuoy.billing.application.Claims;
 import io.claimbuoy.billing.application.CodeCache;
@@ -62,6 +63,10 @@ import io.claimbuoy.billing.application.RulesCache;
 import io.claimbuoy.billing.application.ScrubStore;
 import io.claimbuoy.billing.application.Scrubs;
 import io.claimbuoy.billing.application.SignIns;
+import io.claimbuoy.billing.application.SilenceStore;
+import io.claimbuoy.billing.application.SilenceWatch;
+import io.claimbuoy.billing.application.StatusDesk;
+import io.claimbuoy.billing.application.StatusInquiryStore;
 import io.claimbuoy.billing.application.Submissions;
 import io.claimbuoy.billing.application.SystemCheckStore;
 import io.claimbuoy.billing.application.SystemChecks;
@@ -342,6 +347,25 @@ class BillingConfiguration {
       MeterRegistry metrics,
       Clock clock) {
     return new ClaimAnswers(store, codes, events, metrics, clock);
+  }
+
+  @Bean
+  ClaimStatuses claimStatuses(
+      StatusInquiryStore store,
+      ClaimStore claims,
+      CodeSetStore codes,
+      StatusDesk desk,
+      Audit audit,
+      Clock clock,
+      PlatformTransactionManager transactions) {
+    return new ClaimStatuses(
+        store, claims, codes, desk, audit, clock, new TransactionTemplate(transactions));
+  }
+
+  @Bean
+  SilenceWatch silenceWatch(
+      SilenceStore store, StatusDesk desk, MeterRegistry metrics, Clock clock) {
+    return new SilenceWatch(store, desk, metrics, clock);
   }
 
   @Bean

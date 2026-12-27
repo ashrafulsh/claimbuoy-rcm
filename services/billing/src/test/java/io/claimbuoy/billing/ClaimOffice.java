@@ -29,7 +29,7 @@ final class ClaimOffice {
   final Api biller;
   final Api admin;
   private final JdbcClient database;
-  private final EventReader answers;
+  private final List<EventReader> answers;
 
   ClaimOffice(
       JdbcClient database,
@@ -43,7 +43,9 @@ final class ClaimOffice {
     this.biller = new Api(port, clinic.office.with("BILLER").token());
     this.admin = new Api(port, clinic.office.with("TENANT_ADMIN").token());
     this.answers =
-        readers.stream().filter(one -> one.name().equals("batch")).findFirst().orElseThrow();
+        readers.stream()
+            .filter(one -> List.of("batch", "claim-status").contains(one.name()))
+            .toList();
     write("address", PatientIT.address());
     write("tax-id", Map.of("taxId", "900000001"));
   }
@@ -134,6 +136,7 @@ final class ClaimOffice {
             ('CLAIM_STATUS_CATEGORY', 'ZZA2', 'Demo accepted', 'ACCEPTED'),
             ('CLAIM_STATUS_CATEGORY', 'ZZA3', 'Demo rejected', 'REJECTED'),
             ('CLAIM_STATUS_CATEGORY', 'ZZP1', 'Demo pending', 'PENDING'),
+            ('CLAIM_STATUS_CATEGORY', 'ZZF1', 'Demo finalized', 'FINALIZED'),
             ('CLAIM_STATUS', 'ZZS01', 'Demo member not found', ''),
             ('CLAIM_STATUS', 'ZZS02', 'Demo waits for review', ''))
             as given (kind, code, description, role) using (kind)
@@ -182,6 +185,37 @@ final class ClaimOffice {
     tell(event(type, batch, said));
   }
 
+  UUID sent() {
+    UUID claim = claim(ScrubOffice.line("ZZ101", 1));
+    tell("BatchSent", queued(claim), Map.of());
+    return claim;
+  }
+
+  UUID atPayer() {
+    UUID claim = sent();
+    acceptedByPayer(newest(claim), "ZZPCN1");
+    return claim;
+  }
+
+  Answer ask(UUID claim) {
+    return biller.send("POST", CLAIMS + "/" + claim + "/status-inquiries", "");
+  }
+
+  Event reported(UUID inquiry, Map<String, Object> findings) {
+    UUID claim =
+        scrub.ask("select claim_id from status_inquiry where id = '" + inquiry + "'", UUID.class);
+    Map<String, Object> said = new HashMap<>(Map.of("inquiryId", inquiry, "claimId", claim));
+    said.putAll(findings);
+    return event("ClaimStatusReported", claim, said);
+  }
+
+  static Map<String, Object> said(Map<String, Object> more, Status... statuses) {
+    Map<String, Object> findings =
+        new HashMap<>(Map.of("state", "ANSWERED", "statuses", List.of(statuses)));
+    findings.putAll(more);
+    return findings;
+  }
+
   private Event event(String type, UUID about, Map<String, Object> said) {
     return new Event(
         UUID.randomUUID(),
@@ -205,7 +239,7 @@ final class ClaimOffice {
                     .isEmpty());
     clinic.office.inside(
         () -> {
-          answers.apply(List.of(events));
+          answers.forEach(one -> one.apply(List.of(events)));
           return null;
         });
   }

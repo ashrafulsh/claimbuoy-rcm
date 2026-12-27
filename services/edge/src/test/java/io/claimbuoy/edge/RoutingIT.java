@@ -77,6 +77,12 @@ class RoutingIT extends EdgeTest {
   }
 
   @ParameterizedTest
+  @ValueSource(strings = {Billing.SLOW_COVERAGE, Billing.SLOW_STATUS})
+  void aQuestionToAPayerMayTakeItsTime(String path) {
+    client.post().uri(path).exchange().expectStatus().isOk();
+  }
+
+  @ParameterizedTest
   @ValueSource(strings = {"/", "/system-check"})
   void pageAddressOpensTheApplicationAndIsCheckedForUpdates(String path) {
     client

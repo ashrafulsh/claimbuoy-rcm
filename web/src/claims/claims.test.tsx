@@ -1,7 +1,7 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { Claim, ClaimBatch, ClaimRow } from '../../target/generated/billing'
+import type { Claim, ClaimBatch, ClaimRow, ClaimStatusInquiry } from '../../target/generated/billing'
 import type { OutboundBatch } from '../../target/generated/edi'
 import { BILLER, openApp, QFP, refusal, serve } from '../testing'
 import { stationTimes } from '../ui'
@@ -229,7 +229,7 @@ test('a claim that waits for a person says why and is closed against its version
     ...BASE,
     [list('NEEDS_PERSON')]: [200, { items: [waiting.head] }],
     [`GET ${API}/claims/c-1`]: [200, waiting],
-    [`DELETE ${API}/claims/c-1/task`]: [204],
+    [`POST ${API}/claims/c-1/task/close`]: [204],
   })
   openApp('/claims?view=NEEDS_PERSON')
   expect(await screen.findByText('This claim may be there twice')).toBeTruthy()
@@ -237,10 +237,62 @@ test('a claim that waits for a person says why and is closed against its version
   expect(await screen.findByText('File 12 arrived after all')).toBeTruthy()
 
   await userEvent.click(screen.getByRole('button', { name: 'I have seen this' }))
+  const asked = await screen.findByRole('dialog')
+  await userEvent.type(within(asked).getByRole('textbox'), 'Called the payer')
+  await userEvent.click(within(asked).getByRole('button', { name: 'I have seen this' }))
 
   await waitFor(() => {
-    expect(calls.find(({ method }) => method === 'DELETE')?.headers.get('if-match')).toBe('"4"')
+    expect(calls.find(({ method }) => method === 'POST')?.headers.get('if-match')).toBe('"4"')
   })
+  expect(calls.find(({ method }) => method === 'POST')?.body).toEqual({ note: 'Called the payer' })
+})
+
+test('the payer is asked about a claim and its answer is followed', async () => {
+  const sent = claimIn('ACCEPTED_BY_CLEARINGHOUSE', { submissions: [{ id: 's-1', batchId: 'b-1', at: '2026-12-01T18:00:00Z', frequency: '1', state: 'ACCEPTED', controlNumber: 'N1' } as Claim['submissions'][number]] })
+  const asked: ClaimStatusInquiry = { id: 'q-1', submissionId: 's-1', state: 'QUEUED', source: 'PERSON', requestedAt: '2026-12-20T15:00:00Z' }
+  const answers: ClaimStatusInquiry[] = [{ ...asked, id: 'q-0', state: 'FAILED', source: 'WATCH', trouble: 'NO_ANSWER', answeredAt: '2026-12-19T15:00:00Z' }]
+  let reads = 0
+  const calls = serve({
+    ...BASE,
+    [`GET ${API}/claims/c-1`]: [200, sent],
+    [`GET ${API}/claims/c-1/answers`]: () => {
+      reads++
+      return [200, { items: reads > 2 ? answers.map((one) => (one.id === 'q-1' ? { ...one, state: 'IN_PROCESS', reason: 'Demo pending', paidCents: 0 } : one)) : answers }]
+    },
+    [`POST ${API}/claims/c-1/status-inquiries`]: () => {
+      answers.unshift(asked)
+      return [202, asked]
+    },
+  })
+  openApp('/claims/c-1')
+  expect(await screen.findByText(/did not answer, although it was asked several times/)).toBeTruthy()
+
+  await userEvent.click(screen.getByRole('button', { name: 'Ask the payer' }))
+
+  expect(await screen.findByText('waits for an answer')).toBeTruthy()
+  expect((await screen.findByRole<HTMLButtonElement>('button', { name: /Ask the payer/ })).disabled).toBe(true)
+  const before = calls.filter(({ url }) => url === `${API}/claims/c-1`).length
+  expect(await screen.findByText('Demo pending', undefined, { timeout: 5_000 })).toBeTruthy()
+  await waitFor(() => {
+    expect(calls.filter(({ url }) => url === `${API}/claims/c-1`).length).toBeGreaterThan(before)
+  })
+}, 10_000)
+
+test('a claim that is decided keeps its answers and is not asked about', async () => {
+  const submissions = [{ id: 's-1', batchId: 'b-1', at: '2026-12-01T18:00:00Z', frequency: '1', state: 'ACCEPTED', controlNumber: 'N1' } as Claim['submissions'][number]]
+  serve({ ...BASE, [`GET ${API}/claims/c-1`]: [200, claimIn('ADJUDICATED_PAID', { submissions })], [`GET ${API}/claims/c-1/answers`]: [200, { items: [] }] })
+  openApp('/claims/c-1')
+
+  expect(await screen.findByText('The payer was not asked yet')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Ask the payer' })).toBeNull()
+})
+
+test('a claim that was never sent has no answers', async () => {
+  serve(BASE)
+  openApp('/claims/c-1')
+
+  expect(await screen.findByText('Sent to the payer')).toBeTruthy()
+  expect(screen.queryByText('What the payer says')).toBeNull()
 })
 
 test('a new claim is offered only after the payer turned out to take no corrections', async () => {

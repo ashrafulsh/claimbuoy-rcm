@@ -40,6 +40,10 @@ final class Interchange {
     return new Interchange("HI", "278", "005010X217", "000000006");
   }
 
+  static Interchange statusAnswer() {
+    return new Interchange("HN", "277", "005010X212", "000000007");
+  }
+
   Interchange production() {
     usage = "P";
     return this;

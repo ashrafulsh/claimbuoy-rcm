@@ -46,6 +46,11 @@ public record PayerRule(UUID id, Days effective, Terms terms) {
     }
   }
 
+  public record Patience(int fileAnswerHours, int claimAnswerDays, int decisionDays) {
+
+    public static final Patience USUAL = new Patience(24, 3, 21);
+  }
+
   public record Terms(
       FilingUnit filingUnit,
       int filingValue,
@@ -56,7 +61,8 @@ public record PayerRule(UUID id, Days effective, Terms terms) {
       List<AppealLevel> appealLevels,
       int noticePresumedDays,
       Integer overpaymentDays,
-      boolean omitsPatientShareInReversal) {
+      boolean omitsPatientShareInReversal,
+      Patience patience) {
 
     public Terms {
       appealLevels = List.copyOf(appealLevels);

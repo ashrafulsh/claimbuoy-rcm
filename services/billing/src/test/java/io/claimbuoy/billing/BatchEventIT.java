@@ -243,6 +243,8 @@ class BatchEventIT {
     assertThat(close(claim).status()).isEqualTo(204);
 
     assertThat(office.view(claim).path("head").has("task")).isFalse();
+    assertThat(office.view(claim).path("events").findValuesAsString("reason"))
+        .endsWith("Called the payer");
     assertThat(close(claim).problem()).isEqualTo("no-task");
     again(claim, "correct");
     assertThat(office.submissions(claim))
@@ -263,7 +265,11 @@ class BatchEventIT {
   private Answer close(UUID claim) {
     String address = ClaimOffice.CLAIMS + "/" + claim;
     return office.biller.send(
-        "DELETE", address + "/task", "", "If-Match", office.biller.get(address).tag());
+        "POST",
+        address + "/task/close",
+        Map.of("note", "Called the payer"),
+        "If-Match",
+        office.biller.get(address).tag());
   }
 
   private UUID again(UUID claim, String what) {

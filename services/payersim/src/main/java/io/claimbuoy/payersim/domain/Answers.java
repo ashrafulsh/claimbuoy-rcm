@@ -99,7 +99,7 @@ public final class Answers {
     return interchange(sent.receiver(), sent.sender(), controlNumber, now, 1, segments);
   }
 
-  private static String dollars(long cents) {
+  static String dollars(long cents) {
     return BigDecimal.valueOf(cents, 2).toPlainString();
   }
 

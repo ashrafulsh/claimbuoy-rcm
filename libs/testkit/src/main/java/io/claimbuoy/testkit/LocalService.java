@@ -90,6 +90,7 @@ public enum LocalService {
                 MountableFile.forHostPath(
                     PinnedImages.REPOSITORY.resolve("deploy/postgres/init.sh")),
                 "/docker-entrypoint-initdb.d/init.sh");
+    container.setCommand("postgres", "-c", "fsync=off", "-c", "max_connections=300");
     Passwords.DATABASE.forEach(
         (name, password) ->
             container.withCopyToContainer(Transferable.of(password), "/run/secrets/" + name));

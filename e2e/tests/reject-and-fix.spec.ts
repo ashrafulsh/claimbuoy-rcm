@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { seriousFindings } from './axe.ts'
 import { claimOf, finalVisit, registerPatient } from './claims.ts'
 import { sessionOf } from './people.ts'
+import { viewClient } from './pick.ts'
 
 test.use({ storageState: sessionOf('coder.bo') })
 
@@ -15,8 +16,7 @@ test('Pim Samplewick is fixed and accepted', async ({ page, browser }) => {
   const office = await browser.newContext({ storageState: sessionOf('biller.cy') })
   const biller = await office.newPage()
   await biller.goto('/claims')
-  await biller.getByRole('combobox', { name: 'Client in view' }).click()
-  await biller.locator('.ant-select-dropdown:visible .ant-select-item-option', { hasText: '(QFP)' }).click()
+  await viewClient(biller, '(QFP)')
   const find = claimOf(biller, name)
   const open = async (list: string) => {
     const row = await find(list)
@@ -57,6 +57,14 @@ test('Pim Samplewick is fixed and accepted', async ({ page, browser }) => {
   await expect(tries.getByText('rejected', { exact: true })).toHaveCount(1)
   await expect(biller.getByText(/^ZZC\d{10}$/)).toBeVisible()
   await expect(biller.getByRole('heading', { name: /^Rejected/ })).toHaveCount(0)
+  expect(await seriousFindings(biller)).toEqual([])
+
+  await biller.getByRole('button', { name: 'Ask the payer' }).click()
+  const answers = biller.getByRole('table', { name: 'Answers of the payer' })
+  await expect(answers.getByText('at work', { exact: true })).toBeVisible({ timeout: 30_000 })
+  await expect(answers).toContainText('Demo waits for review')
+  await expect(biller.getByText('at the payer', { exact: true }).first()).toBeVisible()
+  await expect(biller.getByRole('table', { name: 'History' })).toContainText('The payer said where the claim is')
   expect(await seriousFindings(biller)).toEqual([])
   await office.close()
 })

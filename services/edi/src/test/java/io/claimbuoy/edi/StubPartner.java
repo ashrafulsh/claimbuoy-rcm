@@ -57,6 +57,7 @@ final class StubPartner {
     volatile CountDownLatch heldPut;
     volatile CountDownLatch heldReply;
     volatile String said = "EB*1**ZA~\nMSG*ZZ CALL WOBBLE";
+    volatile String reported = "STC*ZZP1:ZZ20*20261225**150";
     volatile String decided = "HCR*A1*ZZA77";
     volatile Function<String, byte[]> fhir = asked -> new byte[0];
     volatile int fhirStatus = 200;
@@ -174,6 +175,10 @@ final class StubPartner {
     String asked = new String(body, US_ASCII);
     if (asked.contains("ST*278*")) {
       send(exchange, Desk.authorization(number(asked) + 500, asked, mailbox.decided));
+      return;
+    }
+    if (asked.contains("ST*276*")) {
+      send(exchange, Desk.status(number(asked) + 500, asked, mailbox.reported));
       return;
     }
     String levels = asked.substring(asked.indexOf("HL*1"), asked.indexOf("DMG*"));

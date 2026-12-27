@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jayway.jsonpath.JsonPath;
 import io.claimbuoy.payersim.domain.EligibilityReplyTest;
+import io.claimbuoy.payersim.domain.StatusReplyTest;
 import io.claimbuoy.testkit.PartnerContract;
 import java.net.http.HttpResponse;
 import java.time.Instant;
@@ -75,6 +76,30 @@ class PayersimContractIT {
     assertThat(
             mail.send("POST", "/realtime", Mail.claims(3, "0001"), Instant.now(), "").statusCode())
         .isEqualTo(422);
+  }
+
+  @Test
+  void aClaimThatCameIsFoundAndOthersAreNot() {
+    mail.put("a.837", Mail.oneClaim(7));
+    String number = JsonPath.read(mail.admin("open", "{}").body(), "$.claims[0].payerRef");
+
+    assertThat(status(9, "ZZM0000001").body())
+        .contains("*HN*", "TRN*2*ZZT1~", "STC*ZZP1:ZZS02*", "REF*1K*" + number + "~");
+    assertThat(status(10, "ZZM0000002").body()).contains("STC*ZZA3:ZZS01:IL*");
+    assertThat(status(11, "ZZM0000020").statusCode()).isEqualTo(504);
+    List<String> seen = JsonPath.read(mail.admin("open", "").body(), "$.files[*].name");
+    assertThat(seen)
+        .containsExactlyInAnyOrder(
+            "a.837", "276-000000009.txt", "276-000000010.txt", "276-000000011.txt");
+  }
+
+  private HttpResponse<String> status(int number, String member) {
+    return mail.send(
+        "POST",
+        "/realtime",
+        StatusReplyTest.question(number, member).getBytes(US_ASCII),
+        Instant.now(),
+        "");
   }
 
   private static void follows(String schema, int status, HttpResponse<String> answer) {

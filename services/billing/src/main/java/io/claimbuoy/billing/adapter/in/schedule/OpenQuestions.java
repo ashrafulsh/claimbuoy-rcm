@@ -1,5 +1,6 @@
 package io.claimbuoy.billing.adapter.in.schedule;
 
+import io.claimbuoy.billing.application.ClaimStatuses;
 import io.claimbuoy.billing.application.EligibilityChecks;
 import io.claimbuoy.billing.application.PlannedVisits;
 import io.claimbuoy.billing.application.PriorAuths;
@@ -14,21 +15,25 @@ class OpenQuestions {
   private final Runnable followUp;
   private final Runnable night;
   private final Runnable authorizations;
+  private final Runnable statuses;
 
   OpenQuestions(
       TenantWalk tenants,
       EligibilityChecks checks,
       PlannedVisits visits,
-      PriorAuths authorizations) {
+      PriorAuths authorizations,
+      ClaimStatuses statuses) {
     this.tenants = tenants;
     this.followUp = tenants.each("eligibility-follow-up", checks::followUp);
     this.authorizations = tenants.each("authorization-follow-up", authorizations::followUp);
+    this.statuses = tenants.each("claim-status-follow-up", statuses::followUp);
     this.night = tenants.each("eligibility-night", visits::beginNight);
   }
 
   @Scheduled(initialDelayString = "${claimbuoy.follow-up.first:PT1M}", fixedDelayString = "PT1M")
   void followUp() {
     walk(followUp);
+    walk(statuses);
   }
 
   @Scheduled(initialDelayString = "${claimbuoy.follow-up.first:PT2M}", fixedDelayString = "PT5M")

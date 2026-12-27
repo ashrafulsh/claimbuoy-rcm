@@ -2,16 +2,18 @@ package io.claimbuoy.edi.adapter.out.billing;
 
 import io.claimbuoy.edi.application.AuthorizationQuestions;
 import io.claimbuoy.edi.application.Questions;
+import io.claimbuoy.edi.application.StatusQuestions;
 import io.claimbuoy.x12.AuthorizationRequest;
 import io.claimbuoy.x12.Claim;
 import io.claimbuoy.x12.EligibilityQuestion;
+import io.claimbuoy.x12.StatusQuestion;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 @Component
-class BillingQuestions implements Questions, AuthorizationQuestions {
+class BillingQuestions implements Questions, AuthorizationQuestions, StatusQuestions {
 
   private record Person(String firstName, String lastName, LocalDate birthDate, String sex) {
 
@@ -55,6 +57,23 @@ class BillingQuestions implements Questions, AuthorizationQuestions {
       Person patient,
       List<Line> lines) {}
 
+  private record Status(
+      UUID practiceId,
+      String trace,
+      UUID payerId,
+      String payerName,
+      String payerCode,
+      String providerName,
+      String npi,
+      String patientControlNumber,
+      String payerClaimNumber,
+      String memberId,
+      Person subscriber,
+      Person patient,
+      long chargeCents,
+      LocalDate firstDay,
+      LocalDate lastDay) {}
+
   private final BillingClient billing;
 
   BillingQuestions(BillingClient billing) {
@@ -79,6 +98,29 @@ class BillingQuestions implements Questions, AuthorizationQuestions {
             asked.patient() == null ? null : asked.patient().asked(),
             asked.serviceType(),
             asked.onDate()));
+  }
+
+  @Override
+  public StatusQuestions.Asked status(UUID inquiry) {
+    Status asked =
+        billing.get("/internal/v1/status-inquiries/{id}/question", inquiry, Status.class);
+    return new StatusQuestions.Asked(
+        asked.practiceId(),
+        asked.payerId(),
+        new StatusQuestion(
+            asked.payerName(),
+            asked.payerCode(),
+            asked.providerName(),
+            asked.npi(),
+            asked.trace(),
+            asked.patientControlNumber(),
+            asked.payerClaimNumber(),
+            asked.memberId(),
+            asked.subscriber().asked(),
+            asked.patient() == null ? null : asked.patient().asked(),
+            asked.chargeCents(),
+            asked.firstDay(),
+            asked.lastDay()));
   }
 
   @Override

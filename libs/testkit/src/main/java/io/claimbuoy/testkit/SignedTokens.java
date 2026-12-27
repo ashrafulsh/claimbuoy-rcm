@@ -79,6 +79,7 @@ public final class SignedTokens {
           };
       server.createContext("/internal/v1/eligibility-checks/", asked);
       server.createContext("/internal/v1/prior-auths/", asked);
+      server.createContext("/internal/v1/status-inquiries/", asked);
       server.createContext(
           "/internal/v1/submissions/content",
           exchange -> {
@@ -100,6 +101,10 @@ public final class SignedTokens {
 
   public void authorization(UUID request, Map<String, Object> question) {
     questions.put("/internal/v1/prior-auths/" + request + "/question", question);
+  }
+
+  public void claimStatus(UUID inquiry, Map<String, Object> question) {
+    questions.put("/internal/v1/status-inquiries/" + inquiry + "/question", question);
   }
 
   public void submissions(UUID batch, UUID after, Map<String, Object> contents) {
