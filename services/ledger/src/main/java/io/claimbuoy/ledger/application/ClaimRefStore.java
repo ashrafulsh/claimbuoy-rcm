@@ -19,7 +19,13 @@ public interface ClaimRefStore {
   }
 
   record Line(
-      UUID id, UUID chargeLine, int no, String code, long chargeCents, Long expectedCents) {}
+      UUID id,
+      UUID chargeLine,
+      int no,
+      String code,
+      List<String> modifiers,
+      long chargeCents,
+      Long expectedCents) {}
 
   record KnownNumber(String pcn, UUID practice, UUID claim, int seq, String frequency) {}
 

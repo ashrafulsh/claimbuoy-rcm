@@ -63,6 +63,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - **Ask the payer** on the page of a claim. The answer never moves the claim or its money. A person who closes the task of a claim now writes down why.
 - Payments of payers. Each 835 is read claim by claim and checked on three levels before anything of it goes on: the line, the claim, the whole payment. A payment that does not add up goes nowhere, and one that may be a duplicate waits beside the earlier one until a person decides. [How an 835 adds up](site/pages/how-an-835-adds-up.md)
 - The simulator pays. It answers each claim by the contracts of the demo, and the last digits of the member id make it deny, bundle, split, send twice or send a wrong total.
+- Payments are booked by themselves, claim by claim: paid, written down by contract, owed by the patient. A denied amount stays open at the insurer. A claim that does not fit is put aside with its reason, its money is booked on 2100, and the rest of the file goes on. A job that is stopped goes on where it was. [What posts where](site/pages/what-posts-where.md), [ADR-010](docs/adr/010-a-denial-books-nothing.md)
+- A claim shows whether it is paid, paid in part or denied, and closes when the insurer owes nothing more.
 
 ### Fixed
 

@@ -11,6 +11,9 @@ import io.claimbuoy.ledger.application.MoneyEvents;
 import io.claimbuoy.ledger.application.PatientAccountStore;
 import io.claimbuoy.ledger.application.PeriodStore;
 import io.claimbuoy.ledger.application.Periods;
+import io.claimbuoy.ledger.application.PostingEvents;
+import io.claimbuoy.ledger.application.PostingStore;
+import io.claimbuoy.ledger.application.Postings;
 import io.claimbuoy.ledger.application.PracticeDays;
 import io.claimbuoy.platform.audit.Audit;
 import io.claimbuoy.platform.reference.PayerReferenceConfiguration;
@@ -34,6 +37,11 @@ class LedgerConfiguration {
   Charges charges(
       Journal journal, JournalStore store, PracticeDays practices, PatientAccountStore accounts) {
     return new Charges(journal, store, practices, accounts);
+  }
+
+  @Bean
+  Postings postings(PostingStore store, Journal journal, PostingEvents events) {
+    return new Postings(store, journal, events);
   }
 
   @Bean

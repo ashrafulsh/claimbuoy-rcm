@@ -441,6 +441,9 @@ section + .cb-facts {
 .cb-pair > * {
   min-width: 180px;
 }
+.cb-pair:has(> .ant-btn) {
+  row-gap: var(--cb-space-3);
+}
 .cb-entries {
   display: grid;
   gap: var(--cb-space-4);

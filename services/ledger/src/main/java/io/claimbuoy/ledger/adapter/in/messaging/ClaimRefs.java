@@ -6,6 +6,7 @@ import io.claimbuoy.ledger.application.ClaimRefStore.KnownNumber;
 import io.claimbuoy.platform.messaging.Event;
 import io.claimbuoy.platform.messaging.EventReader;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
@@ -18,6 +19,7 @@ class ClaimRefs implements EventReader {
       UUID chargeLineId,
       int lineNo,
       String code,
+      List<String> modifiers,
       long chargeCents,
       Long expectedCents) {}
 
@@ -85,6 +87,7 @@ class ClaimRefs implements EventReader {
                         line.chargeLineId(),
                         line.lineNo(),
                         line.code(),
+                        Objects.requireNonNullElse(line.modifiers(), List.of()),
                         line.chargeCents(),
                         line.expectedCents()))
             .toList());

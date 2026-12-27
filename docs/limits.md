@@ -59,6 +59,14 @@ What ClaimBuoy does not do, so that nobody has to find out by surprise.
 - Saying whose payment it is needs two roles: one that may change partners and one that may read remittances. A company administrator alone cannot see such a payment.
 - The amount in the search is the exact payment, not a range.
 
+## Posting
+
+- **Claims that are put aside wait.** Their money is on 2100. The page on which a person solves them comes with the next feature.
+- Takebacks, interest, fees and answers of a second insurer are put aside too, until ClaimBuoy can book them.
+- The number of a claim finds the claim only for the insurer that it was sent to.
+- A remittance without lines, only with totals of the claim, is put aside.
+- More than 100 claims of one remittance that break the program stop the job. That many point to a fault of ours.
+
 ## Ledger
 
 - **One currency, and no export to a general ledger product.**

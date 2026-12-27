@@ -12,6 +12,8 @@ import io.claimbuoy.billing.application.ClaimAnswerStore;
 import io.claimbuoy.billing.application.ClaimAnswers;
 import io.claimbuoy.billing.application.ClaimEvents;
 import io.claimbuoy.billing.application.ClaimFlow;
+import io.claimbuoy.billing.application.ClaimPaymentStore;
+import io.claimbuoy.billing.application.ClaimPayments;
 import io.claimbuoy.billing.application.ClaimStatuses;
 import io.claimbuoy.billing.application.ClaimStore;
 import io.claimbuoy.billing.application.Claims;
@@ -347,6 +349,12 @@ class BillingConfiguration {
       MeterRegistry metrics,
       Clock clock) {
     return new ClaimAnswers(store, codes, events, metrics, clock);
+  }
+
+  @Bean
+  ClaimPayments claimPayments(
+      ClaimPaymentStore store, ClaimStore claims, ClaimEvents events, Clock clock) {
+    return new ClaimPayments(store, claims, events, clock);
   }
 
   @Bean

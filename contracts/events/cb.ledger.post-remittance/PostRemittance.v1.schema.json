@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PostRemittance",
+  "description": "Post the staged claims of a remittance.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "remittanceId"
+  ],
+  "properties": {
+    "remittanceId": {
+      "type": "string",
+      "format": "uuid"
+    }
+  }
+}

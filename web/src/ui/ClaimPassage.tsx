@@ -6,6 +6,7 @@ const STATIONS = ['scrubbed', 'sent', 'accepted', 'answered', 'posted'] as const
 interface Standing {
   reached: number
   stopped?: true
+  word?: string
 }
 
 const STANDINGS: Record<string, Standing> = {
@@ -19,7 +20,7 @@ const STANDINGS: Record<string, Standing> = {
   REJECTED: { reached: 2, stopped: true },
   ADJUDICATED_PAID: { reached: 4 },
   ADJUDICATED_PARTIAL: { reached: 4 },
-  ADJUDICATED_DENIED: { reached: 3, stopped: true },
+  ADJUDICATED_DENIED: { reached: 3, stopped: true, word: 'denied' },
   CLOSED: { reached: 5 },
 }
 
@@ -69,8 +70,7 @@ export function ClaimPassage({ state, due, deadline, times }: Passage & { times?
           return (
             <li key={name} aria-current={seen === 'here' ? 'step' : undefined} className={`cb-station cb-station-${seen}`}>
               <span className="cb-station-name">
-                {seen === 'stopped' ? 'not ' : ''}
-                {name}
+                {seen === 'stopped' ? (standing.word ?? `not ${name}`) : name}
               </span>
               {at && place < standing.reached ? <When at={at} plain /> : null}
             </li>

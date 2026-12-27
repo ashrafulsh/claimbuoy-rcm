@@ -1,0 +1,173 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ClaimPosted",
+  "description": "A decision of a payer about a claim is in the journal. A denial moves no money and is told as well.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "postingId",
+    "claimId",
+    "practiceId",
+    "payerId",
+    "remittanceId",
+    "status",
+    "paymentDate",
+    "openCents",
+    "adjustments",
+    "lines"
+  ],
+  "properties": {
+    "postingId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "claimId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "practiceId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "payerId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "remittanceId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "status": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2
+    },
+    "payerClaimNumber": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 50
+    },
+    "paymentDate": {
+      "type": "string",
+      "format": "date"
+    },
+    "openCents": {
+      "type": "integer",
+      "description": "What this payer still owes for all lines of the claim"
+    },
+    "adjustments": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "group",
+          "reason",
+          "amountCents"
+        ],
+        "properties": {
+          "group": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 5
+          },
+          "amountCents": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "lines": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "claimLineId",
+          "chargeLineId",
+          "paidCents",
+          "allowedCents",
+          "contractCents",
+          "governmentCents",
+          "patientCents",
+          "deniedCents",
+          "deniedCodes",
+          "adjustments"
+        ],
+        "properties": {
+          "claimLineId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "chargeLineId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "paidCents": {
+            "type": "integer"
+          },
+          "allowedCents": {
+            "type": "integer",
+            "description": "What was paid and what the patient owes"
+          },
+          "contractCents": {
+            "type": "integer"
+          },
+          "governmentCents": {
+            "type": "integer"
+          },
+          "patientCents": {
+            "type": "integer"
+          },
+          "deniedCents": {
+            "type": "integer"
+          },
+          "deniedCodes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 8
+            }
+          },
+          "adjustments": {
+            "type": "array",
+            "maxItems": 1000,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "group",
+                "reason",
+                "amountCents"
+              ],
+              "properties": {
+                "group": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 5
+                },
+                "amountCents": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

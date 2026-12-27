@@ -1,0 +1,14 @@
+package io.claimbuoy.ledger.domain.posting;
+
+public enum Reason {
+  REVERSAL,
+  CLAIM_NOT_FOUND,
+  LINE_NOT_FOUND,
+  HELD_BY_CHECK,
+  CHARGE_DIFFERS,
+  UNMAPPED_CODE,
+  PRIOR_PAYER,
+  ALREADY_DECIDED,
+  WOULD_OVERPAY,
+  PROVIDER_LEVEL
+}

@@ -15,6 +15,8 @@ Every line of the visit has a line of its own on the first account, with the ins
 
 If the visit is taken back, a second entry turns the first one around, and the balance is zero again. A visit that has money on it cannot be taken back until the money is taken off.
 
+What the answer of an insurer books is on [a page of its own](what-posts-where.md).
+
 ## The accounts
 
 | Number | Account | Usual side | What stands there |

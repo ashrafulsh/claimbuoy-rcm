@@ -4,6 +4,12 @@ server:
 spring:
   application:
     name: ledger
+  batch:
+    job:
+      enabled: false
+    jdbc:
+      initialize-schema: never
+      isolation-level-for-create: read_committed
   config:
     import: classpath:platform.yaml
 claimbuoy:

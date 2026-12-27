@@ -27,6 +27,7 @@ class ClaimMessages implements ClaimEvents {
       UUID chargeLineId,
       int lineNo,
       String code,
+      List<String> modifiers,
       long chargeCents,
       Long expectedCents) {}
 
@@ -98,6 +99,7 @@ class ClaimMessages implements ClaimEvents {
                                     visit.lines().get(at).id(),
                                     at + 1,
                                     visit.charges().lines().get(at).code(),
+                                    visit.charges().lines().get(at).modifiers(),
                                     visit.charges().lines().get(at).chargeCents(),
                                     claim.prices().get(at).expectedCents()))
                         .toList()))));

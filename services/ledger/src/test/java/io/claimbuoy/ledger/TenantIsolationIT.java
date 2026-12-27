@@ -69,6 +69,34 @@ class TenantIsolationIT extends TenantIsolation {
                           select tenant_id, 'ZZ1', practice_id, claim_id, 1, '1' from claim
                           """)
                       .update();
+                  database
+                      .sql(
+                          """
+                          with payment as (
+                            insert into remit_posting
+                              (remittance_id, tenant_id, practice_id, payer_id, trace_no,
+                               payment_date, total_cents, claim_count)
+                            select uuidv7(), tenant_id, practice_id, id, 'ZZ1', current_date, 0, 1
+                              from fiscal_period
+                            returning remittance_id, tenant_id, practice_id),
+                          claim as (
+                            insert into remit_claim_posting
+                              (id, tenant_id, practice_id, remittance_id, position, payload)
+                            select remittance_id, tenant_id, practice_id, remittance_id, 1, '{}'
+                              from payment),
+                          entry as (
+                            insert into provider_adjustment
+                              (id, tenant_id, practice_id, remittance_id, payer_id, reason,
+                               amount_cents)
+                            select remittance_id, tenant_id, practice_id, remittance_id,
+                                   remittance_id, 'WO', 1 from payment)
+                          insert into posting_exception
+                            (tenant_id, practice_id, remittance_id, remit_claim_posting_id, reason,
+                             amount_cents)
+                          select tenant_id, practice_id, remittance_id, remittance_id,
+                                 'CLAIM_NOT_FOUND', 0 from payment
+                          """)
+                      .update();
                 }));
     return tenant;
   }

@@ -107,6 +107,23 @@ groups:
         labels: { severity: critical, runbook: docs/runbooks/ledger-difference.md }
         annotations:
           summary: 'A balance is not the sum of its journal lines.'
+      - uid: posting-stuck
+        title: A payment of a payer is not in the ledger
+        condition: over
+        data:
+          - refId: value
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: value, instant: true, expr: 'max(cb_posting_stuck)' }
+          - refId: over
+            datasourceUid: __expr__
+            model: { refId: over, type: threshold, expression: value, conditions: [{ evaluator: { type: gt, params: [0] } }] }
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels: { severity: critical, runbook: docs/runbooks/posting-stuck.md }
+        annotations:
+          summary: 'A remittance waits to be posted for more than 15 minutes, or its sum is not the payment.'
       - uid: sealed-value-unreadable
         title: A sealed value cannot be read
         condition: over
