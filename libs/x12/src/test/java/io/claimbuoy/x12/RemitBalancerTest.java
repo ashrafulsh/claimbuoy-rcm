@@ -6,11 +6,15 @@ import static io.claimbuoy.x12.BalanceIssue.Level.TRANSACTION;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.claimbuoy.x12.X12Event.RemitClaim;
+import io.claimbuoy.x12.X12Event.RemitHeader;
+import io.claimbuoy.x12.X12Event.TransactionEnd;
+import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class RemitBalancerTest {
   private static final String[] TWO_LINES = {
@@ -138,5 +142,32 @@ class RemitBalancerTest {
         .extracting(X12Event.Adjustment::cents)
         .containsExactly(100L, 200L, 300L, 400L, 500L, 600L);
     assertThat(Remits.balance(text)).isEmpty();
+  }
+
+  @Test
+  void theHeaderHasThePayersOwnCodeOnlyWhenItIsGiven() {
+    String text = Remits.file("80", Remits.SIMPLE);
+    String named = text.replace("PER*BL*ZZ DESK*TE*5550100~", "REF*2U*ZZPAY01~");
+
+    assertThat(named).isNotEqualTo(text);
+    assertThat(Samples.only(Samples.read(text), RemitHeader.class).getFirst().payerCode())
+        .isEmpty();
+    assertThat(Samples.only(Samples.read(named), RemitHeader.class).getFirst().payerCode())
+        .isEqualTo("ZZPAY01");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"1E99999999", "1E5", "1-", "."})
+  void aCountThatIsNoPlainNumberRefusesTheSet(String count) {
+    String text = Remits.file("80", Remits.SIMPLE);
+
+    for (String wrong :
+        List.of(
+            text.replace("*150*80**1~", "*150*80**" + count + "~"),
+            text.replace("CAS*CO*ZZ001*50~", "CAS*CO*ZZ001*50*" + count + "~"))) {
+      assertThat(wrong).isNotEqualTo(text);
+      assertThat(Samples.only(Samples.read(wrong), TransactionEnd.class).getFirst().accepted())
+          .isFalse();
+    }
   }
 }

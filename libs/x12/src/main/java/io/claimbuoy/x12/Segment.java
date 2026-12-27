@@ -15,6 +15,7 @@ final class Segment {
   private static final DateTimeFormatter DATE =
       DateTimeFormatter.ofPattern("uuuuMMdd").withResolverStyle(ResolverStyle.STRICT);
 
+  private static final Pattern COUNT = Pattern.compile("-?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)");
   private static final Pattern SHARE = Pattern.compile("0?\\.[0-9]{1,8}|0|1(?:\\.0{1,8})?");
 
   static final class ValueException extends RuntimeException {
@@ -145,6 +146,14 @@ final class Segment {
     } catch (ArithmeticException e) {
       throw wrong(element);
     }
+  }
+
+  String count(int element) {
+    String text = text(element);
+    if (!text.isEmpty() && !COUNT.matcher(text).matches()) {
+      throw wrong(element);
+    }
+    return text;
   }
 
   List<String> all(int element) {

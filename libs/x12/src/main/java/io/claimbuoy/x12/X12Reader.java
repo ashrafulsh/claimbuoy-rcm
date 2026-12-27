@@ -36,21 +36,70 @@ public final class X12Reader {
   private static final Set<String> ENVELOPE = Set.of("ISA", "GS", "ST", "SE", "GE", "IEA", "TA1");
 
   public void read(InputStream in, X12Handler handler) throws IOException {
-    GuardedInput guard = new GuardedInput(in);
-    Session session = new Session(handler);
-    try (EDIStreamReader reader =
-        EDIInputFactory.newFactory().createEDIStreamReader(guard, "ISO-8859-1")) {
-      while (!session.stopped && advance(reader, session)) {
-        session.on(reader);
+    try (Events events = events(in)) {
+      for (X12Event event = events.next(); event != null; event = events.next()) {
+        handler.on(event);
       }
-    } catch (EDIStreamException e) {
-      session.broken = true;
     }
-    guard.rethrow();
-    if (guard.violation() != null) {
-      handler.on(guard.violation());
+  }
+
+  public Events events(InputStream in) {
+    return new Events(in);
+  }
+
+  public static final class Events implements AutoCloseable {
+    private final Deque<X12Event> ready = new ArrayDeque<>();
+    private final Session session = new Session(ready::add);
+    private final GuardedInput guard;
+    private EDIStreamReader reader;
+    private boolean ended;
+
+    private Events(InputStream in) {
+      guard = new GuardedInput(in);
+      try {
+        reader = EDIInputFactory.newFactory().createEDIStreamReader(guard, "ISO-8859-1");
+      } catch (EDIStreamException e) {
+        session.broken = true;
+      }
     }
-    session.finish(guard.violation() == null);
+
+    public X12Event next() throws IOException {
+      while (ready.isEmpty() && !ended) {
+        if (moves()) {
+          session.on(reader);
+        } else {
+          end();
+        }
+      }
+      return ready.poll();
+    }
+
+    private boolean moves() {
+      try {
+        return reader != null && !session.stopped && advance(reader, session);
+      } catch (EDIStreamException e) {
+        session.broken = true;
+        return false;
+      }
+    }
+
+    private void end() throws IOException {
+      ended = true;
+      close();
+      guard.rethrow();
+      if (guard.violation() != null) {
+        ready.add(guard.violation());
+      }
+      session.finish(guard.violation() == null);
+    }
+
+    @Override
+    public void close() throws IOException {
+      if (reader != null) {
+        reader.close();
+        reader = null;
+      }
+    }
   }
 
   private static boolean advance(EDIStreamReader reader, Session session)
