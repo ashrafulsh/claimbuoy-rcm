@@ -1,11 +1,14 @@
 package io.claimbuoy.payersim.domain;
 
+import static java.nio.charset.StandardCharsets.US_ASCII;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 public final class Answers {
 
@@ -13,6 +16,9 @@ public final class Answers {
   private static final String FRONT_DOOR = "005010X214";
   private static final DateTimeFormatter DAY = format("uuuuMMdd");
   private static final DateTimeFormatter SHORT = format("uuMMdd*HHmm");
+  private static final int NUMBER_FROM = 90;
+  private static final int NUMBER_TO = 99;
+  private static final Pattern TRAILER = Pattern.compile("(IEA\\*[0-9]+\\*)[0-9]{9}");
   static final DateTimeFormatter LONG = format("uuuuMMdd*HHmm");
 
   public record Checked(
@@ -97,6 +103,15 @@ public final class Answers {
     segments.addAll(set);
     segments.add("GE*1*1");
     return interchange(sent.receiver(), sent.sender(), controlNumber, now, 1, segments);
+  }
+
+  public static byte[] renumbered(byte[] file, int controlNumber) {
+    String number = "%09d".formatted(controlNumber);
+    String text = new String(file, US_ASCII);
+    return (text.substring(0, NUMBER_FROM)
+            + number
+            + TRAILER.matcher(text.substring(NUMBER_TO)).replaceAll("$1" + number))
+        .getBytes(US_ASCII);
   }
 
   static String dollars(long cents) {

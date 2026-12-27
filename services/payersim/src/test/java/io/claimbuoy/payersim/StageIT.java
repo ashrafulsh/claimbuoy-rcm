@@ -9,6 +9,7 @@ import java.net.http.HttpResponse;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -126,6 +127,56 @@ class StageIT {
         .getBytes(US_ASCII);
   }
 
+  private static byte[] billed(int controlNumber, String digits) {
+    return new String(ending(controlNumber, digits), US_ASCII)
+        .replace("CLM*", "NM1*PR*2*DEMO PAYER*****PI*ZZPAY09~\nCLM*")
+        .replace(
+            "SE*5*0001~",
+            """
+            LX*1~
+            SV1*HC:ZZ101*100*UN*1***1~
+            LX*2~
+            SV1*HC:ZZ102*50*UN*1***1~
+            SE*10*0001~""")
+        .getBytes(US_ASCII);
+  }
+
+  private List<String> payments(String digits) {
+    mail.put("a.837", billed(7, digits));
+    mail.admin("advance", "{}");
+    return files().stream().filter(text -> text.contains("GS*HP*")).toList();
+  }
+
+  @Test
+  void aClaimIsPaidPerContract() {
+    assertThat(payments("01"))
+        .singleElement(InstanceOfAssertFactories.STRING)
+        .contains("BPR*I*72.00*", "*0123456789ABCDEFG*1*150.00*72.00*18.00*12*ZZC");
+  }
+
+  @Test
+  void aPaymentThatDoesNotBalanceIsTenDollarsTooMuch() {
+    assertThat(payments("15"))
+        .singleElement(InstanceOfAssertFactories.STRING)
+        .contains("BPR*I*82.00*", "*1*150.00*72.00*18.00*12*ZZC");
+  }
+
+  @Test
+  void aPaymentCanComeTwice() {
+    List<String> twice = payments("16");
+
+    assertThat(twice).hasSize(2).containsOnly(twice.getFirst());
+  }
+
+  @Test
+  void aClaimCanBeSplitOverTwoPayments() {
+    List<String> parts = payments("17");
+
+    assertThat(parts).hasSize(2);
+    assertThat(parts.getFirst()).contains("BPR*I*48.00*", "ZZ101").doesNotContain("ZZ102");
+    assertThat(parts.getLast()).contains("BPR*I*24.00*", "ZZ102").doesNotContain("ZZ101");
+  }
+
   private List<String> files() {
     return offered().stream().map(file -> mail.get("/out/" + file.get("id")).body()).toList();
   }
@@ -151,6 +202,23 @@ class StageIT {
         .hasSize(2)
         .extracting(file -> file.get("sha256"))
         .containsOnly(offered().getFirst().get("sha256"));
+  }
+
+  @Test
+  void theLastFileIsOfferedUnderANewControlNumber() {
+    assertThat(mail.admin("again-renumbered", "{}").statusCode()).isEqualTo(409);
+    mail.admin("samples", "{\"sample\": \"SYNTAX_ANSWER\"}");
+
+    assertThat(mail.admin("again-renumbered", "{}").statusCode()).isEqualTo(204);
+
+    List<String> files =
+        offered().stream().map(file -> mail.get("/out/" + file.get("id")).body()).toList();
+    assertThat(files).hasSize(2);
+    String old = files.get(0).substring(90, 99);
+    String renumbered = files.get(1).substring(90, 99);
+    assertThat(renumbered).isNotEqualTo(old);
+    assertThat(files.get(1)).endsWith("*" + renumbered + "~\n");
+    assertThat(files.get(1).replace("*" + renumbered, "*" + old)).isEqualTo(files.get(0));
   }
 
   @Test

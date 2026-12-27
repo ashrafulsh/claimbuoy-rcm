@@ -37,6 +37,7 @@ public class PartnerDesk {
   private final Duration answerAfter;
   private final Silence silence;
   private final AuthorizationDesk authorizations;
+  private final Adjudication adjudication;
 
   public PartnerDesk(
       Mailbox mailbox,
@@ -45,7 +46,8 @@ public class PartnerDesk {
       Clock clock,
       Duration answerAfter,
       Silence silence,
-      AuthorizationDesk authorizations) {
+      AuthorizationDesk authorizations,
+      Adjudication adjudication) {
     this.mailbox = mailbox;
     this.claims = claims;
     this.transaction = transaction;
@@ -53,6 +55,7 @@ public class PartnerDesk {
     this.answerAfter = answerAfter;
     this.silence = silence;
     this.authorizations = authorizations;
+    this.adjudication = adjudication;
   }
 
   public Receipt take(String partner, String name, byte[] body) {
@@ -66,8 +69,9 @@ public class PartnerDesk {
               mailbox.take(partner, name, sent.sender(), sent.controlNumber(), body);
           if (fresh.isPresent()) {
             if (!answer(partner, sent)) {
-              answerAtFrontDoor(
-                  partner, sent, claims.keep(partner, fresh.get().id(), SentClaim.read(body)));
+              List<Checked> checked = claims.keep(partner, fresh.get().id(), SentClaim.read(body));
+              answerAtFrontDoor(partner, sent, checked);
+              adjudication.pay(partner, sent, body, checked);
             }
             return new Receipt(fresh.get(), false);
           }

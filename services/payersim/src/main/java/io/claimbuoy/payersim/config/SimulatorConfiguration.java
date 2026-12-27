@@ -1,5 +1,8 @@
 package io.claimbuoy.payersim.config;
 
+import static java.nio.charset.StandardCharsets.US_ASCII;
+
+import io.claimbuoy.payersim.application.Adjudication;
 import io.claimbuoy.payersim.application.AuthorizationDesk;
 import io.claimbuoy.payersim.application.AuthorizationStore;
 import io.claimbuoy.payersim.application.ClaimStore;
@@ -7,11 +10,14 @@ import io.claimbuoy.payersim.application.Mailbox;
 import io.claimbuoy.payersim.application.PartnerDesk;
 import io.claimbuoy.payersim.application.Silence;
 import io.claimbuoy.payersim.application.Stage;
+import io.claimbuoy.payersim.domain.PriceBook;
+import java.io.IOException;
 import java.time.Clock;
 import java.time.Duration;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.io.Resource;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -53,6 +59,17 @@ class SimulatorConfiguration {
   }
 
   @Bean
+  Adjudication adjudication(
+      Mailbox mailbox,
+      Clock clock,
+      @Value("${claimbuoy.pay-after}") Duration payAfter,
+      @Value("classpath:prices.csv") Resource prices)
+      throws IOException {
+    return new Adjudication(
+        mailbox, PriceBook.of(prices.getContentAsString(US_ASCII)), payAfter, clock);
+  }
+
+  @Bean
   PartnerDesk partnerDesk(
       Mailbox mailbox,
       ClaimStore claims,
@@ -60,7 +77,8 @@ class SimulatorConfiguration {
       Clock clock,
       @Value("${claimbuoy.answer-after}") Duration answerAfter,
       Silence silence,
-      AuthorizationDesk authorizations) {
+      AuthorizationDesk authorizations,
+      Adjudication adjudication) {
     return new PartnerDesk(
         mailbox,
         claims,
@@ -68,7 +86,8 @@ class SimulatorConfiguration {
         clock,
         answerAfter,
         silence,
-        authorizations);
+        authorizations,
+        adjudication);
   }
 
   @Bean
