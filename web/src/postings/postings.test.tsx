@@ -1,0 +1,199 @@
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import type { PostingException, PostingExceptionDetail } from '../../target/generated/ledger'
+import { BILLER, openApp, QFP, refusal, serve } from '../testing'
+
+const API = '/api/ledger/v1/posting-exceptions'
+const ME = 'GET /api/billing/v1/me'
+const poster = { ...BILLER, roles: ['POSTER' as const], permissions: ['posting.read', 'posting.write', 'remittance.read', 'reference.read', 'claim.read'], practices: [QFP] } as typeof BILLER
+const WAITS: PostingException = {
+  id: 'x-1',
+  practiceId: QFP.id,
+  remittanceId: 'r-1',
+  reason: 'UNMAPPED_CODE',
+  codes: ['CO ZZ099'],
+  cents: 8_000,
+  state: 'OPEN',
+  createdAt: '2026-12-26T15:00:00Z',
+  trace: 'ZZTRACE1',
+  paymentDate: '2026-12-26',
+  payerName: 'Zorblatt Mutual (DEMO)',
+  number: 'PCN1',
+}
+const FILE = {
+  pcn: 'PCN1',
+  status: '1',
+  chargeCents: 15_000,
+  paidCents: 8_000,
+  adjustments: [],
+  lines: [{ lineNumber: 1, code: 'ZZ213', modifiers: [], chargeCents: 15_000, paidCents: 8_000, adjustments: [{ group: 'CO', reason: 'ZZ099', amountCents: 7_000 }] }],
+}
+const CLAIM = {
+  id: 'c-1',
+  encounterId: 'v-1',
+  lines: [
+    {
+      id: 'l-1',
+      lineNo: 1,
+      code: 'ZZ213',
+      modifiers: [],
+      chargeCents: 15_000,
+      openCents: 15_000,
+      decided: false,
+      file: { paidCents: 8_000, contractCents: 5_000, governmentCents: 0, patientCents: 2_000 },
+    },
+  ],
+}
+const detail = (change: Partial<PostingExceptionDetail>, exception: Partial<PostingException> = {}): PostingExceptionDetail => ({
+  exception: { ...WAITS, ...exception },
+  actions: ['RETRY'],
+  file: FILE,
+  claim: CLAIM,
+  ...change,
+})
+const solved = detail({ actions: [] }, { state: 'SOLVED', solution: 'RETRIED', solvedAt: '2026-12-26T16:00:00Z' })
+
+beforeEach(() => {
+  localStorage.clear()
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+test('what waits is grouped by reason with its money and its age', async () => {
+  const wanted = `${API}?practiceId=${QFP.id}`
+  const groups = [
+    { reason: 'CLAIM_NOT_FOUND', count: 3, cents: 24_000, oldest: '2026-12-25T15:00:00Z' },
+    { reason: 'UNMAPPED_CODE', count: 1, cents: 8_000, oldest: '2026-12-26T15:00:00Z' },
+  ]
+  serve({ [ME]: [200, poster], [`GET ${wanted}`]: [200, { groups, items: [WAITS] }], [`GET ${wanted}&reason=CLAIM_NOT_FOUND`]: [200, { groups, items: [] }] })
+  openApp('/posting/exceptions')
+
+  const reasons = await screen.findByRole('table', { name: 'Reasons' })
+  const [, first] = within(reasons).getAllByRole('row') as [HTMLElement, HTMLElement]
+  expect(within(first).getAllByRole('cell').map(({ textContent }) => textContent.trim()).slice(0, 3)).toEqual(['Claim not found', '3', '$240.00'])
+  const one = screen.getByRole('table', { name: 'Payments that wait' })
+  expect(within(one).getByText('Adjustment reason without a role: CO ZZ099')).toBeDefined()
+  expect(within(one).getByRole('link').getAttribute('href')).toBe('/posting/exceptions/x-1')
+
+  await userEvent.click(within(reasons).getByRole('link', { name: 'Claim not found' }))
+  expect(await screen.findByText('Nothing matches these filters')).toBeDefined()
+})
+
+test('the claim of the payer stands beside ours, and trying again says what is still wrong', async () => {
+  let answer = detail({})
+  const calls = serve({ [ME]: [200, poster], [`GET ${API}/x-1`]: () => [200, detail({})], [`POST ${API}/x-1/solve`]: () => [200, answer] })
+  openApp('/posting/exceptions/x-1')
+
+  const both = await screen.findByRole('region', { name: 'Side by side' })
+  expect(both.textContent).toContain('$80.00 of $150.00')
+  expect(both.textContent).toContain('$150.00 open of $150.00')
+  expect(screen.getByRole('link', { name: 'Open the adjustment reasons' }).getAttribute('href')).toBe('/setup/adjustment-roles')
+
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  expect(await screen.findByText(/It was tried and it still waits/)).toBeDefined()
+  expect(calls.at(-1)?.body).toEqual({ action: 'RETRY' })
+
+  answer = solved
+  await userEvent.click(await screen.findByRole('button', { name: /Try again/ }))
+  expect(await screen.findByText('It was tried again')).toBeDefined()
+  expect(screen.queryByRole('button', { name: /Try again/ })).toBeNull()
+})
+
+test('a claim is chosen from those that fit or searched by its number', async () => {
+  const candidate = { id: 'c-2', number: 'PCN2', patientNumber: 'P00000002', serviceDate: '2026-12-20', chargeCents: 15_000, openCents: 15_000 }
+  const calls = serve({
+    [ME]: [200, poster],
+    [`GET ${API}/x-1`]: [200, { exception: { ...WAITS, reason: 'CLAIM_NOT_FOUND', codes: [] }, actions: ['CHOOSE_CLAIM', 'RETRY'], file: FILE }],
+    [`GET ${API}/x-1/claims`]: [200, { items: [] }],
+    [`GET ${API}/x-1/claims?number=PCN2`]: [200, { items: [candidate] }],
+    [`POST ${API}/x-1/solve`]: [200, solved],
+  })
+  openApp('/posting/exceptions/x-1')
+
+  const use = await screen.findByRole<HTMLButtonElement>('button', { name: 'Use this claim' })
+  expect(use.disabled).toBe(true)
+  await userEvent.type(screen.getByRole('combobox', { name: 'Claim' }), 'PCN2')
+  await userEvent.click(await screen.findByText('PCN2, patient P00000002, 2026-12-20, $150.00 open of $150.00'))
+  await userEvent.click(use)
+
+  await waitFor(() => {
+    expect(calls.find(({ method }) => method === 'POST')?.body).toEqual({ action: 'CHOOSE_CLAIM', claimId: 'c-2' })
+  })
+})
+
+test('lines are matched one by one', async () => {
+  const calls = serve({
+    [ME]: [200, poster],
+    [`GET ${API}/x-1`]: [200, detail({ actions: ['CHOOSE_LINES', 'RETRY'] }, { reason: 'LINE_NOT_FOUND', codes: [] })],
+    [`POST ${API}/x-1/solve`]: [200, solved],
+  })
+  openApp('/posting/exceptions/x-1')
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Use these lines' }))
+  expect(await screen.findByText('Choose the line.')).toBeDefined()
+  await userEvent.click(screen.getByRole('combobox', { name: /Line 1 of the file/ }))
+  await userEvent.click(await screen.findByText('Line 1: ZZ213, $150.00'))
+  await userEvent.click(screen.getByRole('button', { name: 'Use these lines' }))
+
+  await waitFor(() => {
+    expect(calls.find(({ method }) => method === 'POST')?.body).toEqual({ action: 'CHOOSE_LINES', lines: [{ claimLineId: 'l-1', fileLine: 1 }] })
+  })
+})
+
+test('posting by hand starts with the figures of the file and shows each refusal at its field', async () => {
+  let refused = true
+  const calls = serve({
+    [ME]: [200, poster],
+    [`GET ${API}/x-1`]: [200, detail({ actions: ['RETRY', 'POST_BY_HAND'] }, { reason: 'HELD_BY_CHECK', codes: [] })],
+    [`POST ${API}/x-1/solve`]: () => (refused ? refusal(422, 'fields-invalid', 'Some fields are not right.', [{ pointer: '#/lines/0/paidCents', detail: 'The paid parts add up to the payment.' }]) : [200, solved]),
+  })
+  openApp('/posting/exceptions/x-1')
+
+  const paid = await screen.findByRole<HTMLInputElement>('spinbutton', { name: 'Paid' })
+  expect(paid.value).toBe('80.00')
+  await userEvent.clear(paid)
+  await userEvent.type(paid, '79')
+  expect(await screen.findByText(/they have to be equal/)).toBeDefined()
+  await userEvent.type(screen.getByRole('textbox', { name: 'Note, kept with the change' }), 'The payer told us')
+  await userEvent.click(screen.getByRole('button', { name: 'Post by hand' }))
+  expect(await screen.findByText('The paid parts add up to the payment.')).toBeDefined()
+
+  refused = false
+  await userEvent.clear(paid)
+  await userEvent.type(paid, '80')
+  await userEvent.click(screen.getByRole('button', { name: 'Post by hand' }))
+  await waitFor(() => {
+    expect(calls.findLast(({ method }) => method === 'POST')?.body).toEqual({
+      action: 'POST_BY_HAND',
+      note: 'The payer told us',
+      lines: [{ claimLineId: 'l-1', paidCents: 8_000, contractCents: 5_000, governmentCents: 0, patientCents: 2_000 }],
+    })
+  })
+})
+
+test('an overpayment is accepted and a claim without money is dismissed only after a question', async () => {
+  const calls = serve({
+    [ME]: [200, poster],
+    [`GET ${API}/x-1`]: [200, detail({ actions: ['ACCEPT_OVERPAYMENT', 'DISMISS'] }, { reason: 'WOULD_OVERPAY', codes: [] })],
+    [`POST ${API}/x-1/solve`]: [200, detail({ actions: ['ACCEPT_OVERPAYMENT', 'DISMISS'] }, { reason: 'WOULD_OVERPAY', codes: [] })],
+  })
+  openApp('/posting/exceptions/x-1')
+  await userEvent.click(await screen.findByRole('button', { name: 'Accept the overpayment' }))
+  expect(calls.some(({ method }) => method === 'POST')).toBe(false)
+  await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Accept the overpayment' }))
+  await waitFor(() => {
+    expect(calls.find(({ method }) => method === 'POST')?.body).toEqual({ action: 'ACCEPT_OVERPAYMENT' })
+  })
+})
+
+test('who may only look solves nothing', async () => {
+  serve({ [ME]: [200, { ...poster, permissions: ['posting.read'] }], [`GET ${API}/x-1`]: [200, detail({})] })
+  openApp('/posting/exceptions/x-1')
+  expect(await screen.findByText('A person who posts payments can solve this.')).toBeDefined()
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  expect(screen.queryByRole('link', { name: 'ZZTRACE1' })).toBeNull()
+})

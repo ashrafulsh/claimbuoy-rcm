@@ -414,6 +414,7 @@ section + .cb-facts {
 }
 .cb-form-end {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--cb-space-4);
 }
@@ -423,6 +424,9 @@ section + .cb-facts {
 .cb-action {
   max-width: 640px;
   margin-top: var(--cb-space-4);
+}
+.cb-form-end > .cb-action {
+  margin-top: 0;
 }
 .cb-action .cb-form-failure {
   margin-top: var(--cb-space-3);
