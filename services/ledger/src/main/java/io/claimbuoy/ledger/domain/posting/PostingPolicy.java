@@ -92,8 +92,34 @@ public final class PostingPolicy {
     if (decisions.stream().anyMatch(one -> one.closedCents() > one.line().openCents())) {
       return parked(Reason.WOULD_OVERPAY);
     }
+    return book(decisions, ours, cash, remittance);
+  }
+
+  static Booked book(List<Decided> decisions, OurClaim ours, Account cash, UUID remittance) {
     return new Booked(
         decisions.stream().flatMap(one -> entry(one, ours, cash, remittance)).toList(), decisions);
+  }
+
+  public static List<Decided> figures(PaidClaim paid, OurClaim ours, RoleMap roles) {
+    List<OurLine> lines = LineMatch.of(paid.lines(), ours.lines()).orElse(List.of());
+    try {
+      return lines.isEmpty() ? List.of() : decisions(paid, lines, ours.payer(), roles);
+    } catch (ArithmeticException tooLarge) {
+      return List.of();
+    }
+  }
+
+  public static Booked onlyPaid(PaidClaim paid, OurClaim ours, RoleMap roles, UUID remittance) {
+    return book(
+        figures(paid, ours, roles).stream()
+            .map(
+                one ->
+                    new Decided(
+                        one.line(), one.paidCents(), 0, 0, 0, 0, List.of(), one.adjustments()))
+            .toList(),
+        ours,
+        Account.UNAPPLIED_INSURANCE,
+        remittance);
   }
 
   private static Parked parked(Reason reason) {

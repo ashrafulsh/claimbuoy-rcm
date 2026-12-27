@@ -20,7 +20,10 @@ export const AREAS = [
   },
   {
     label: 'Payments',
-    pages: [{ to: '/remits', label: 'Payments of payers', permission: 'remittance.read' }],
+    pages: [
+      { to: '/remits', label: 'Payments of payers', permission: 'remittance.read' },
+      { to: '/posting/exceptions', label: 'Payments that wait', permission: 'posting.read' },
+    ],
   },
   {
     label: 'Ledger',

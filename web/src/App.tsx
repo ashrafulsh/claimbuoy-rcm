@@ -113,6 +113,8 @@ export const routes: RouteObject[] = [
             element: <OnlyWith permission="posting.read" />,
             children: [
               { path: '/ledger/entries', lazy: async () => ({ Component: (await import('./ledger/EntriesPage')).EntriesPage }) },
+              { path: '/posting/exceptions', lazy: async () => ({ Component: (await import('./postings/ExceptionsPage')).ExceptionsPage }) },
+              { path: '/posting/exceptions/:id', lazy: async () => ({ Component: (await import('./postings/ExceptionPage')).ExceptionPage }) },
               { path: '/ledger/entries/:id', lazy: async () => ({ Component: (await import('./ledger/EntryPage')).EntryPage }) },
             ],
           },

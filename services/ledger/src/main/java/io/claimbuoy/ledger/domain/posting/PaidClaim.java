@@ -1,6 +1,8 @@
 package io.claimbuoy.ledger.domain.posting;
 
 import java.util.List;
+import java.util.Map;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 public record PaidClaim(
@@ -36,6 +38,13 @@ public record PaidClaim(
       adjustments = List.copyOf(adjustments);
     }
 
+    private PaidLine pointingAt(String reference) {
+      return reference == null
+          ? this
+          : new PaidLine(
+              lineNumber, reference, code, modifiers, chargeCents, paidCents, adjustments);
+    }
+
     private boolean addsUp() {
       return Math.subtractExact(chargeCents, sum(adjustments)) == paidCents;
     }
@@ -44,6 +53,20 @@ public record PaidClaim(
   public PaidClaim {
     adjustments = List.copyOf(adjustments);
     lines = List.copyOf(lines);
+  }
+
+  public PaidClaim pointingAt(Map<Integer, String> references) {
+    return new PaidClaim(
+        pcn,
+        payerClaimNumber,
+        status,
+        chargeCents,
+        paidCents,
+        held,
+        adjustments,
+        IntStream.range(0, lines.size())
+            .mapToObj(at -> lines.get(at).pointingAt(references.get(at + 1)))
+            .toList());
   }
 
   boolean isReversal() {

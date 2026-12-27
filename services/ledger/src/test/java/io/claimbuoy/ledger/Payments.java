@@ -100,7 +100,7 @@ class Payments {
     return books;
   }
 
-  private void role(Books books, String group, String reason, String role) {
+  void role(Books books, String group, String reason, String role) {
     books.inside(
         () ->
             database
@@ -127,7 +127,8 @@ class Payments {
                   with visit as (
                     select entry.source_id as encounter, row_number() over (order by entry.id) as n,
                            uuidv7() as claim, uuidv7() as patient
-                      from journal_entry entry),
+                      from journal_entry entry
+                     where entry.kind = 'CHARGE'),
                   account as (
                     insert into patient_account
                       (tenant_id, practice_id, patient_id, number, status, version)

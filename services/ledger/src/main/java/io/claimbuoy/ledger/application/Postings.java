@@ -105,8 +105,8 @@ public class Postings {
   @Transactional(propagation = Propagation.MANDATORY)
   public void post(Payment payment, List<Waiting> rows) {
     Set<String> numbers = rows.stream().map(row -> row.claim().pcn()).collect(Collectors.toSet());
-    store.holdClaims(payment.practice(), numbers);
-    Map<String, OurClaim> known = store.claims(payment.practice(), numbers);
+    store.holdClaims(payment.practice(), numbers, List.of());
+    Map<String, OurClaim> known = store.claims(payment.practice(), numbers, List.of());
     Map<UUID, OurClaim> current = new HashMap<>();
     known.values().forEach(claim -> current.put(claim.id(), claim));
     RoleMap roles = store.roles(payment.payer());

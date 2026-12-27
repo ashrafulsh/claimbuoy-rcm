@@ -31,7 +31,7 @@ class JdbcPostingStore implements PostingStore {
   private static final JsonMapper JSON = JsonMapper.shared();
 
   private record Row(
-      String pcn, UUID claim, UUID payer, UUID encounter, UUID patientAccount, OurLine line) {}
+      String key, UUID claim, UUID payer, UUID encounter, UUID patientAccount, OurLine line) {}
 
   private record RoleKey(UUID payer, String group, String reason) {}
 
@@ -198,7 +198,7 @@ class JdbcPostingStore implements PostingStore {
   }
 
   @Override
-  public void holdClaims(UUID practice, Collection<String> numbers) {
+  public void holdClaims(UUID practice, Collection<String> numbers, Collection<UUID> chosen) {
     database
         .sql(
             """
@@ -217,26 +217,33 @@ class JdbcPostingStore implements PostingStore {
              where balance.account_code = 1100
                and balance.dim_key in (
                      select line.charge_line_id || ':' || claim.payer_id
-                       from claim_pcn_ref number
-                       join claim_ref claim on claim.claim_id = number.claim_id
+                       from claim_ref claim
                        join claim_line_ref line on line.claim_id = claim.claim_id
-                      where number.pcn = any(:numbers) and number.practice_id = :practice)
+                      where claim.practice_id = :practice
+                        and claim.claim_id in (
+                              select claim_id from claim_pcn_ref where pcn = any(:numbers)
+                              union all select unnest(:chosen::uuid[])))
              order by balance.dim_key
                for update of balance
             """)
         .param("numbers", numbers.toArray(String[]::new))
+        .param("chosen", chosen.toArray(UUID[]::new))
         .param("practice", practice)
         .query(String.class)
         .list();
   }
 
   @Override
-  public Map<String, OurClaim> claims(UUID practice, Collection<String> numbers) {
+  public Map<String, OurClaim> claims(
+      UUID practice, Collection<String> numbers, Collection<UUID> chosen) {
     Map<String, List<Row>> rows =
         database
             .sql(
                 """
-                select number.pcn, claim.claim_id, claim.payer_id, claim.encounter_id,
+                with wanted as (
+                  select pcn as key, claim_id from claim_pcn_ref where pcn = any(:numbers)
+                  union all select id::text, id from unnest(:chosen::uuid[]) id)
+                select wanted.key, claim.claim_id, claim.payer_id, claim.encounter_id,
                        account.id as patient_account_id, line.claim_line_id, line.charge_line_id,
                        line.line_no, line.code, line.modifiers, line.charge_cents,
                        coalesce(balance.balance_cents, 0) as open_cents, balance.service_date,
@@ -245,27 +252,28 @@ class JdbcPostingStore implements PostingStore {
                           where decision.claim_id = claim.claim_id
                             and decision.state in ('POSTED', 'NO_MONEY')
                             and line.charge_line_id = any(decision.charge_lines)) as decided
-                  from claim_pcn_ref number
-                  join claim_ref claim on claim.claim_id = number.claim_id
+                  from wanted
+                  join claim_ref claim on claim.claim_id = wanted.claim_id
                   join patient_account account on account.patient_id = claim.patient_id
                   join claim_line_ref line on line.claim_id = claim.claim_id
                   left join account_balance balance
                     on balance.account_code = 1100
                    and balance.dim_key = line.charge_line_id || ':' || claim.payer_id
-                 where number.pcn = any(:numbers) and number.practice_id = :practice
-                 order by number.pcn, line.line_no
+                 where claim.practice_id = :practice
+                 order by wanted.key, line.line_no
                 """)
             .param("numbers", numbers.toArray(String[]::new))
+            .param("chosen", chosen.toArray(UUID[]::new))
             .param("practice", practice)
             .query((row, number) -> row(row))
             .list()
             .stream()
-            .collect(groupingBy(Row::pcn));
+            .collect(groupingBy(Row::key));
     Map<String, OurClaim> claims = new HashMap<>();
     rows.forEach(
-        (pcn, lines) -> {
+        (key, lines) -> {
           if (lines.stream().allMatch(JdbcPostingStore::isCharged)) {
-            claims.put(pcn, claim(lines));
+            claims.put(key, claim(lines));
           }
         });
     return claims;
@@ -287,7 +295,7 @@ class JdbcPostingStore implements PostingStore {
 
   private static Row row(ResultSet row) throws SQLException {
     return new Row(
-        row.getString("pcn"),
+        row.getString("key"),
         row.getObject("claim_id", UUID.class),
         row.getObject("payer_id", UUID.class),
         row.getObject("encounter_id", UUID.class),
@@ -439,6 +447,11 @@ class JdbcPostingStore implements PostingStore {
 
   @Override
   public State finish(UUID remittance) {
+    database
+        .sql("select 1 from remit_posting where remittance_id = :remittance for update")
+        .param("remittance", remittance)
+        .query(Integer.class)
+        .optional();
     return database
         .sql(
             """

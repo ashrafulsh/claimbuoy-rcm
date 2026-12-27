@@ -64,6 +64,8 @@ public enum AuditField {
   PURPOSE,
   VERSION,
   COUNT,
+  AMOUNTS,
+  AMOUNTS_OF_FILE,
   FILTERS;
 
   private final boolean sensitive;

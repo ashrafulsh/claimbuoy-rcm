@@ -56,6 +56,8 @@ class WebPages {
               "/patients/{id}/encounters/new",
               "/patients/{id}/prior-auths/new",
               "/platform/dead-letters",
+              "/posting/exceptions",
+              "/posting/exceptions/{id}",
               "/prior-auths",
               "/prior-auths/{id}",
               "/remits",
