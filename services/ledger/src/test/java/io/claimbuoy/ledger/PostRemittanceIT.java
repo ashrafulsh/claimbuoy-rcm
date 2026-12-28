@@ -17,6 +17,7 @@ import io.claimbuoy.ledger.application.Charges;
 import io.claimbuoy.ledger.application.Charges.Voided;
 import io.claimbuoy.ledger.application.PostingStore.Backlog;
 import io.claimbuoy.ledger.application.PostingStore.ProviderEntry;
+import io.claimbuoy.ledger.application.PostingStore.Share;
 import io.claimbuoy.ledger.application.PostingStore.State;
 import io.claimbuoy.ledger.application.Postings;
 import io.claimbuoy.ledger.domain.posting.PaidClaim;
@@ -399,6 +400,21 @@ class PostRemittanceIT {
         "update remit_posting set state = 'STAGING', state_at = now() - interval '16 minutes'");
 
     assertThat(books.inside(postings::backlog)).isEqualTo(new Backlog(2, 1));
+  }
+
+  @Test
+  void theShareThatNeededNobodyIsCounted() {
+    payments.claims(books, 1, 15_000);
+    UUID remittance = payments.stage(books, many(2));
+    payments.untilSettled(books, remittance, State.POSTED_WITH_EXCEPTIONS);
+    assertThat(books.inside(postings::share)).isEqualTo(new Share(2, 1));
+
+    books.change(
+        "update posting_exception set state = 'SOLVED', solved_at = now(), solution = 'RETRIED'");
+    assertThat(books.inside(postings::share)).isEqualTo(new Share(2, 2));
+
+    books.change("update posting_exception set solved_by = gen_random_uuid()");
+    assertThat(books.inside(postings::share)).isEqualTo(new Share(2, 1));
   }
 
   @Test

@@ -495,6 +495,27 @@ class JdbcPostingStore implements PostingStore {
         .single();
   }
 
+  @Override
+  public Share share(Duration back) {
+    return database
+        .sql(
+            """
+            with claims as (
+              select coalesce(sum(posted + parked), 0) as decided
+                from remit_posting where created_at > now() - make_interval(secs => :back)),
+            helped as (
+              select count(distinct remit_claim_posting_id) as by_people
+                from posting_exception
+                join remit_posting using (remittance_id)
+               where remit_posting.created_at > now() - make_interval(secs => :back)
+                 and (posting_exception.state = 'OPEN' or solved_by is not null))
+            select decided, decided - by_people as alone from claims cross join helped
+            """)
+        .param("back", back.toSeconds())
+        .query((row, number) -> new Share(row.getLong("decided"), row.getLong("alone")))
+        .single();
+  }
+
   private static UUID tenant() {
     return TenantContext.require().tenant();
   }

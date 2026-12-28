@@ -7,6 +7,7 @@ import io.claimbuoy.ledger.application.PostingStore.NewException;
 import io.claimbuoy.ledger.application.PostingStore.Payment;
 import io.claimbuoy.ledger.application.PostingStore.ProviderEntry;
 import io.claimbuoy.ledger.application.PostingStore.Result;
+import io.claimbuoy.ledger.application.PostingStore.Share;
 import io.claimbuoy.ledger.application.PostingStore.StagedClaim;
 import io.claimbuoy.ledger.application.PostingStore.State;
 import io.claimbuoy.ledger.application.PostingStore.Waiting;
@@ -45,6 +46,7 @@ public class Postings {
 
   private static final int MOST_PROVIDER_ENTRIES = 2_000;
 
+  private static final Duration MONTH = Duration.ofDays(30);
   private static final Duration PATIENCE = Duration.ofMinutes(15);
 
   private static final String THE_JOURNAL =
@@ -89,6 +91,11 @@ public class Postings {
   @Transactional(readOnly = true)
   public Backlog backlog() {
     return store.backlog(PATIENCE);
+  }
+
+  @Transactional(readOnly = true)
+  public Share share() {
+    return store.share(MONTH);
   }
 
   @Transactional(readOnly = true)
