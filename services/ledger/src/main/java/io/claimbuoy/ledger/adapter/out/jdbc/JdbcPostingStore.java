@@ -251,7 +251,7 @@ class JdbcPostingStore implements PostingStore {
                          select from remit_claim_posting decision
                           where decision.claim_id = claim.claim_id
                             and decision.state in ('POSTED', 'NO_MONEY')
-                            and line.charge_line_id = any(decision.charge_lines)) as decided
+                            and line.charge_line_id = any(decision.decided_lines)) as decided
                   from wanted
                   join claim_ref claim on claim.claim_id = wanted.claim_id
                   join patient_account account on account.patient_id = claim.patient_id
@@ -354,7 +354,8 @@ class JdbcPostingStore implements PostingStore {
         batches.batchUpdate(
             """
             update remit_claim_posting
-               set state = ?, claim_id = ?, entry_id = ?, charge_lines = ?
+               set state = ?, claim_id = ?, entry_id = ?, charge_lines = ?, decided_lines = ?,
+                   posted_seq = case when ? then nextval('ledger_order_seq') end
              where id = ? and state = 'STAGED'
             """,
             results.stream()
@@ -365,6 +366,8 @@ class JdbcPostingStore implements PostingStore {
                           one.claim(),
                           one.entry(),
                           one.chargeLines().toArray(UUID[]::new),
+                          one.decidedLines().toArray(UUID[]::new),
+                          one.state() == ClaimState.POSTED || one.state() == ClaimState.NO_MONEY,
                           one.id()
                         })
                 .toList());
@@ -423,26 +426,19 @@ class JdbcPostingStore implements PostingStore {
             """)
         .param("remittance", remittance)
         .param("most", most)
-        .query(
-            (row, number) ->
-                new ProviderEntry(
-                    row.getObject("id", UUID.class),
-                    row.getObject("remittance_id", UUID.class),
-                    row.getObject("practice_id", UUID.class),
-                    row.getObject("payer_id", UUID.class),
-                    row.getString("reason"),
-                    row.getString("reference"),
-                    row.getLong("amount_cents")))
+        .query(JdbcPostingStore::providerEntry)
         .list();
   }
 
-  @Override
-  public void booked(Map<UUID, UUID> entryOfProviderEntry) {
-    batches.batchUpdate(
-        "update provider_adjustment set entry_id = ? where id = ?",
-        entryOfProviderEntry.entrySet().stream()
-            .map(one -> new Object[] {one.getValue(), one.getKey()})
-            .toList());
+  static ProviderEntry providerEntry(ResultSet row, int number) throws SQLException {
+    return new ProviderEntry(
+        row.getObject("id", UUID.class),
+        row.getObject("remittance_id", UUID.class),
+        row.getObject("practice_id", UUID.class),
+        row.getObject("payer_id", UUID.class),
+        row.getString("reason"),
+        row.getString("reference"),
+        row.getLong("amount_cents"));
   }
 
   @Override

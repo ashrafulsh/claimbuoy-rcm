@@ -6,6 +6,7 @@ import java.util.Set;
 public enum WayOut {
   CHOOSE_CLAIM("CLAIM_CHOSEN"),
   CHOOSE_LINES("LINES_CHOSEN"),
+  CHOOSE_ORIGINAL("ORIGINAL_CHOSEN"),
   RETRY("RETRIED"),
   ACCEPT_OVERPAYMENT("OVERPAYMENT_ACCEPTED"),
   POST_BY_HAND("POSTED_BY_HAND"),
@@ -13,13 +14,18 @@ public enum WayOut {
 
   private static final Set<Reason> OVERPAID =
       EnumSet.of(Reason.ALREADY_DECIDED, Reason.WOULD_OVERPAY);
+  private static final Set<Reason> TAKEN_BACK =
+      EnumSet.of(Reason.REVERSAL, Reason.REVERSAL_DIFFERS, Reason.REVERSAL_WITHOUT_ORIGINAL);
+  private static final Set<Reason> NOTHING_TO_DECIDE =
+      EnumSet.of(Reason.ALREADY_DECIDED, Reason.REVERSAL_WITHOUT_ORIGINAL);
   private static final Set<Reason> BY_HAND =
       EnumSet.of(
           Reason.HELD_BY_CHECK,
           Reason.CHARGE_DIFFERS,
           Reason.LINE_NOT_FOUND,
           Reason.ALREADY_DECIDED,
-          Reason.WOULD_OVERPAY);
+          Reason.WOULD_OVERPAY,
+          Reason.REVERSAL_DIFFERS);
 
   private final String solution;
 
@@ -39,6 +45,9 @@ public enum WayOut {
     if (reason == Reason.CLAIM_NOT_FOUND) {
       ways.add(CHOOSE_CLAIM);
     }
+    if (TAKEN_BACK.contains(reason)) {
+      ways.add(CHOOSE_ORIGINAL);
+    }
     if (reason == Reason.LINE_NOT_FOUND && hasClaim) {
       ways.add(CHOOSE_LINES);
     }
@@ -48,7 +57,7 @@ public enum WayOut {
     if (BY_HAND.contains(reason) && hasClaim) {
       ways.add(POST_BY_HAND);
     }
-    if (paidCents == 0 && (!hasClaim || reason == Reason.ALREADY_DECIDED)) {
+    if (paidCents == 0 && (!hasClaim || NOTHING_TO_DECIDE.contains(reason))) {
       ways.add(DISMISS);
     }
     return ways;

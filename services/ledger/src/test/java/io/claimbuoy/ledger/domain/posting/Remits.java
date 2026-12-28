@@ -77,6 +77,32 @@ final class Remits {
         "0123456789ABCDEFG", "PAYER-1", status, charged, paid, held, all, List.of(lines));
   }
 
+  static PaidClaim back(PaidClaim claim) {
+    return answer(
+        "22",
+        false,
+        -claim.paidCents(),
+        opposite(claim.adjustments()),
+        claim.lines().stream()
+            .map(
+                line ->
+                    new PaidLine(
+                        line.lineNumber(),
+                        line.lineRef(),
+                        line.code(),
+                        line.modifiers(),
+                        -line.chargeCents(),
+                        -line.paidCents(),
+                        opposite(line.adjustments())))
+            .toArray(PaidLine[]::new));
+  }
+
+  private static List<Adjustment> opposite(List<Adjustment> all) {
+    return all.stream()
+        .map(one -> adjustment(one.group(), one.reason(), -one.amountCents()))
+        .toList();
+  }
+
   static PaidClaim gv01() {
     return answer(
         paid(FIRST, 8_000, adjustment("CO", "ZZ001", 5_000), adjustment("PR", "ZZ003", 2_000)));

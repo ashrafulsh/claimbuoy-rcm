@@ -212,6 +212,64 @@ class Payments {
                 adjustment("CO", "ZZ001", Long.MAX_VALUE))));
   }
 
+  static PaidClaim back(PaidClaim claim) {
+    return new PaidClaim(
+        claim.pcn(),
+        claim.payerClaimNumber(),
+        "22",
+        -claim.chargeCents(),
+        -claim.paidCents(),
+        claim.held(),
+        opposite(claim.adjustments()),
+        claim.lines().stream()
+            .map(
+                one ->
+                    new PaidLine(
+                        one.lineNumber(),
+                        one.lineRef(),
+                        one.code(),
+                        one.modifiers(),
+                        -one.chargeCents(),
+                        -one.paidCents(),
+                        opposite(one.adjustments())))
+            .toList());
+  }
+
+  private static List<Adjustment> opposite(List<Adjustment> all) {
+    return all.stream()
+        .map(one -> adjustment(one.group(), one.reason(), -one.amountCents()))
+        .toList();
+  }
+
+  static PaidClaim corrected(int number, long paid, long patient) {
+    return claim(
+        pcn(number),
+        "1",
+        line(
+            1, 15_000, paid, adjustment("CO", "ZZ001", 5_000), adjustment("PR", "ZZ003", patient)));
+  }
+
+  UUID waiting(Books books, int day, List<PaidClaim> claims, ProviderEntry... entries) {
+    UUID remittance = entries.length == 0 ? UUID.randomUUID() : entries[0].remittance();
+    long total =
+        claims.stream().mapToLong(PaidClaim::paidCents).sum()
+            - List.of(entries).stream().mapToLong(ProviderEntry::cents).sum();
+    stage(books, remittance, PAID_ON.plusDays(day), total, claims, Set.of(), entries);
+    books.change(
+        "update remit_posting set state = 'POSTING', told_at = now() where remittance_id = '%s'"
+            .formatted(remittance));
+    return remittance;
+  }
+
+  UUID posted(Books books, int day, List<PaidClaim> claims, ProviderEntry... entries) {
+    UUID remittance = waiting(books, day, claims, entries);
+    State state = post(books, remittance);
+    if (state == State.POSTED_WITH_DIFFERENCE) {
+      throw new AssertionError("the cash of the journal is not the payment");
+    }
+    return remittance;
+  }
+
   static List<PaidClaim> many(int count) {
     return IntStream.rangeClosed(1, count).mapToObj(Payments::gv01).toList();
   }

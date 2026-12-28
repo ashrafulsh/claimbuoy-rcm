@@ -52,7 +52,7 @@ class ExceptionIT {
   private static final HttpClient HTTP = HttpClient.newHttpClient();
   private static final String NOTE = "The payer told us on the phone";
   private static final Set<String> WAIT_FOR_LATER_FEATURES =
-      Set.of("REVERSAL", "PRIOR_PAYER", "PROVIDER_LEVEL");
+      Set.of("PRIOR_PAYER", "PROVIDER_LEVEL");
 
   @LocalServerPort private int port;
   @Autowired private Payments payments;

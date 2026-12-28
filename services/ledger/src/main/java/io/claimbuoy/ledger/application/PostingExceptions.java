@@ -13,6 +13,8 @@ import io.claimbuoy.ledger.application.PostingEvents.Decision;
 import io.claimbuoy.ledger.application.PostingStore.ClaimState;
 import io.claimbuoy.ledger.application.PostingStore.Payment;
 import io.claimbuoy.ledger.application.PostingStore.Result;
+import io.claimbuoy.ledger.application.Reversals.Ended;
+import io.claimbuoy.ledger.application.Reversals.Left;
 import io.claimbuoy.ledger.domain.Account;
 import io.claimbuoy.ledger.domain.EntryKind;
 import io.claimbuoy.ledger.domain.JournalEntry;
@@ -39,6 +41,7 @@ import io.claimbuoy.ledger.domain.posting.WayOut;
 import io.claimbuoy.platform.audit.Audit;
 import io.claimbuoy.platform.audit.AuditAction;
 import io.claimbuoy.platform.audit.AuditField;
+import io.claimbuoy.platform.audit.AuditNote;
 import io.claimbuoy.platform.audit.AuditSubject;
 import io.claimbuoy.platform.audit.Audited;
 import io.claimbuoy.platform.audit.NotAudited;
@@ -48,6 +51,7 @@ import io.claimbuoy.platform.web.Problems;
 import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumSet;
@@ -55,6 +59,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -76,6 +81,7 @@ public class PostingExceptions {
   private static final int LONGEST_NOTE = 500;
   private static final int LONGEST_NUMBER = 20;
   private static final long MOST_CENTS = 9_999_999_999L;
+  private static final String CANCELLED = "CANCELLED";
   private static final Pattern CONTROL = Pattern.compile("\\p{Cntrl}");
   private static final Set<WayOut> NEED_A_NOTE = EnumSet.of(WayOut.POST_BY_HAND, WayOut.DISMISS);
 
@@ -94,7 +100,10 @@ public class PostingExceptions {
 
   public record LineChoice(UUID line, Integer fileLine, Typed typed) {}
 
-  public record Ask(WayOut way, UUID claim, List<LineChoice> lines, String note) {
+  public record OriginalChoice(
+      UUID id, String trace, LocalDate paidOn, long paidCents, boolean isParked) {}
+
+  public record Ask(WayOut way, UUID claim, UUID original, List<LineChoice> lines, String note) {
     public Ask {
       lines = List.copyOf(lines);
     }
@@ -106,19 +115,19 @@ public class PostingExceptions {
   private final ExceptionStore exceptions;
   private final PostingStore postings;
   private final Journal journal;
-  private final PostingEvents events;
+  private final Reversals reversals;
   private final Audit audit;
 
   public PostingExceptions(
       ExceptionStore exceptions,
       PostingStore postings,
       Journal journal,
-      PostingEvents events,
+      Reversals reversals,
       Audit audit) {
     this.exceptions = exceptions;
     this.postings = postings;
     this.journal = journal;
-    this.events = events;
+    this.reversals = reversals;
     this.audit = audit;
   }
 
@@ -174,6 +183,27 @@ public class PostingExceptions {
             MOST_CANDIDATES);
   }
 
+  @Audited(AuditAction.POSTING_VIEWED)
+  @Transactional(readOnly = true)
+  public List<OriginalChoice> originals(UUID id) {
+    Known known = exceptions.find(id).orElseThrow(Problems::notFound);
+    noted(known);
+    if (known.claim() == null || !known.claim().claim().isReversal()) {
+      return List.of();
+    }
+    return reversals.choices(known.claim().id()).stream()
+        .limit(MOST_CANDIDATES)
+        .map(
+            one ->
+                new OriginalChoice(
+                    one.original().id(),
+                    one.trace(),
+                    one.paidOn(),
+                    one.file().paidCents(),
+                    one.original().isParked()))
+        .toList();
+  }
+
   private void noted(Known known) {
     audit
         .note(AuditSubject.POSTING_EXCEPTION, known.row().id(), known.row().practice())
@@ -196,10 +226,11 @@ public class PostingExceptions {
         ask.way() == WayOut.CHOOSE_CLAIM
             ? new Known(known.row(), known.payment(), known.claim(), ask.claim(), Map.of())
             : known;
-    postings.holdClaims(
-        known.payment().practice(),
+    reversals.hold(
+        known.payment(),
+        known.claim().claim().isReversal() ? List.of(known.claim().id()) : List.of(),
         Set.of(known.claim().claim().pcn()),
-        Stream.ofNullable(asked.chosenClaim()).toList());
+        Stream.ofNullable(asked.chosenClaim()).collect(Collectors.toSet()));
     OurClaim claim = claims(List.of(asked)).get(key(asked));
     if (!ways(known, ask.way() == WayOut.CHOOSE_CLAIM ? null : claim).contains(ask.way())) {
       throw notOffered();
@@ -216,6 +247,10 @@ public class PostingExceptions {
       note.with(AuditField.STATUS, ask.way().solution());
       return;
     }
+    if (known.claim().claim().isReversal()) {
+      note.with(AuditField.STATUS, takeBack(known, roles, ask, note));
+      return;
+    }
     Work work = work(asked, claim, roles, ask);
     List<Typed> typed = List.of();
     List<Typed> figures = List.of();
@@ -229,6 +264,105 @@ public class PostingExceptions {
     note.with(
         AuditField.STATUS,
         work.outcome() instanceof Parked parked ? parked.reason() : ask.way().solution());
+  }
+
+  private String takeBack(Known known, RoleMap roles, Ask ask, AuditNote note) {
+    if (ask.way() == WayOut.POST_BY_HAND) {
+      takeBackByHand(known, roles, ask, note);
+      return ask.way().solution();
+    }
+    if (ask.way() == WayOut.CHOOSE_ORIGINAL) {
+      new Faults()
+          .unless(
+              reversals.choices(known.claim().id()).stream()
+                  .anyMatch(one -> one.original().id().equals(ask.original())),
+              "#/originalId",
+              "Choose one of the payments that this could take back.")
+          .raise();
+    }
+    return settle(
+            known.payment(),
+            List.of(known),
+            reversals.take(
+                known.payment(),
+                List.of(known.claim()),
+                Account.UNAPPLIED_INSURANCE,
+                ask.original()),
+            ask.way(),
+            ask.note())
+        .getFirst();
+  }
+
+  private void takeBackByHand(Known known, RoleMap roles, Ask ask, AuditNote note) {
+    List<Typed> typed = ask.lines().stream().map(LineChoice::typed).toList();
+    PaidClaim file = known.claim().claim();
+    List<Typed> figures = new ArrayList<>();
+    Ended done =
+        reversals
+            .byHand(
+                known.payment(),
+                known.claim(),
+                () -> {
+                  OurClaim claim = claims(List.of(known)).get(key(known));
+                  PaidClaim paid = pointed(file, claim, known.lines());
+                  Booked booked = byHand(paid, claim, roles, ask.lines(), known.payment().id());
+                  figures.addAll(ByHand.figures(paid, claim, roles));
+                  note.with(AuditField.AMOUNTS, amounts(claim, typed))
+                      .with(AuditField.AMOUNTS_OF_FILE, amounts(claim, figures));
+                  return booked.lines();
+                })
+            .orElseThrow(
+                () ->
+                    Problems.refusal(
+                        HttpStatus.UNPROCESSABLE_CONTENT,
+                        "original-missing",
+                        "There is no posting of this claim that could be taken back."));
+    exceptions.solve(
+        known.payment().id(),
+        List.of(new Solved(known.row().id(), ask.way().solution(), ask.note(), typed, figures)),
+        List.of(done.result()));
+  }
+
+  private List<String> settle(
+      Payment payment,
+      List<Known> rows,
+      List<Reversals.Outcome> outcomes,
+      WayOut way,
+      String note) {
+    List<StillOpen> open = new ArrayList<>();
+    List<Solved> solved = new ArrayList<>();
+    List<Result> results = new ArrayList<>();
+    List<String> told = new ArrayList<>();
+    for (int at = 0; at < rows.size(); at++) {
+      Known row = rows.get(at);
+      switch (outcomes.get(at)) {
+        case Left left -> {
+          open.add(
+              new StillOpen(
+                  row.row().id(),
+                  left.posting(),
+                  left.reason(),
+                  List.of(),
+                  left.claim(),
+                  row.lines()));
+          told.add(left.reason().name());
+        }
+        case Ended done -> {
+          String solution =
+              done.result().state() == ClaimState.CANCELLED ? CANCELLED : way.solution();
+          solved.add(new Solved(row.row().id(), solution, note, List.of(), List.of()));
+          results.add(done.result());
+          told.add(solution);
+        }
+      }
+    }
+    if (!open.isEmpty()) {
+      exceptions.keepOpen(open);
+    }
+    if (!solved.isEmpty()) {
+      exceptions.solve(payment.id(), solved, results);
+    }
+    return told;
   }
 
   private static void check(Ask ask) {
@@ -247,6 +381,9 @@ public class PostingExceptions {
     }
     if (ask.way() == WayOut.CHOOSE_CLAIM) {
       faults.unless(ask.claim() != null, "#/claimId", "Choose the claim.");
+    }
+    if (ask.way() == WayOut.CHOOSE_ORIGINAL) {
+      faults.unless(ask.original() != null, "#/originalId", "Choose the payment.");
     }
     if (ask.way() == WayOut.CHOOSE_LINES || ask.way() == WayOut.POST_BY_HAND) {
       faults.list(ask.lines(), "#/lines", 1, MOST_LINES);
@@ -324,7 +461,7 @@ public class PostingExceptions {
     };
   }
 
-  private static Outcome byHand(
+  private static Booked byHand(
       PaidClaim paid, OurClaim claim, RoleMap roles, List<LineChoice> lines, UUID remittance) {
     List<Typed> typed = lines.stream().map(LineChoice::typed).toList();
     return switch (ByHand.check(paid, claim, roles, typed, remittance)) {
@@ -388,7 +525,8 @@ public class PostingExceptions {
   private void dismiss(Known known, String note) {
     exceptions.solve(
         known.payment().id(),
-        List.of(new Solved(known.row().id(), WayOut.DISMISS, note, List.of(), List.of())),
+        List.of(
+            new Solved(known.row().id(), WayOut.DISMISS.solution(), note, List.of(), List.of())),
         List.of());
   }
 
@@ -405,10 +543,45 @@ public class PostingExceptions {
       return;
     }
     Payment payment = rows.getFirst().payment();
-    postings.holdClaims(
-        payment.practice(),
+    List<Known> back = rows.stream().filter(row -> row.claim().claim().isReversal()).toList();
+    reversals.hold(
+        payment,
+        back.stream().map(row -> row.claim().id()).toList(),
         rows.stream().map(row -> row.claim().claim().pcn()).collect(Collectors.toSet()),
-        List.of());
+        Set.of());
+    if (!back.isEmpty()) {
+      settle(
+          payment,
+          back,
+          reversals.take(
+              payment, back.stream().map(Known::claim).toList(), Account.UNAPPLIED_INSURANCE, null),
+          WayOut.RETRY,
+          null);
+    }
+    List<Known> decisions = rows.stream().filter(row -> !row.claim().claim().isReversal()).toList();
+    if (!decisions.isEmpty()) {
+      decide(payment, decisions);
+    }
+  }
+
+  @NotAudited(because = "Nobody asked for it. The journal and the row keep what was booked.")
+  @Transactional
+  public Optional<UUID> correct(UUID remittance, UUID after) {
+    List<Known> rows = exceptions.holdReplaced(remittance, after, MOST_AT_ONCE);
+    if (rows.isEmpty()) {
+      return Optional.empty();
+    }
+    Payment payment = rows.getFirst().payment();
+    reversals.hold(
+        payment,
+        List.of(),
+        rows.stream().map(row -> row.claim().claim().pcn()).collect(Collectors.toSet()),
+        Set.of());
+    decide(payment, rows);
+    return Optional.of(rows.getLast().row().id());
+  }
+
+  private void decide(Payment payment, List<Known> rows) {
     Map<UUID, OurClaim> current = new HashMap<>();
     Map<String, OurClaim> known = claims(rows);
     known.values().forEach(claim -> current.put(claim.id(), claim));
@@ -472,10 +645,10 @@ public class PostingExceptions {
     exceptions.solve(
         payment.id(),
         solved.stream()
-            .map(work -> new Solved(work.known().row().id(), way, note, typed, figures))
+            .map(work -> new Solved(work.known().row().id(), way.solution(), note, typed, figures))
             .toList(),
         solved.stream().map(work -> result(work, entries.get(work.known().claim().id()))).toList());
-    events.posted(payment, solved.stream().map(work -> decision(work, before)).toList());
+    reversals.tell(payment, solved.stream().map(work -> decision(work, before)).toList());
   }
 
   private Map<UUID, Booking> bookedBefore(List<Work> solved) {
@@ -523,12 +696,16 @@ public class PostingExceptions {
         moved ? ClaimState.POSTED : ClaimState.NO_MONEY,
         work.claim().id(),
         entry,
-        booked(work).decisions().stream().map(one -> one.line().chargeLine()).toList());
+        booked(work).decisions().stream().map(one -> one.line().chargeLine()).toList(),
+        booked(work).decisions().stream()
+            .filter(one -> !one.line().decided())
+            .map(one -> one.line().chargeLine())
+            .toList());
   }
 
   private static Decision decision(Work work, Map<UUID, Booking> before) {
     OurClaim after = work.claim().after(booked(work).decisions());
-    return new Decision(
+    return Decision.of(
         work.known().claim().id(),
         work.paid(),
         after,

@@ -1,5 +1,6 @@
 package io.claimbuoy.ledger.adapter.in.batch;
 
+import io.claimbuoy.ledger.application.PostingExceptions;
 import io.claimbuoy.ledger.application.PostingStore.Payment;
 import io.claimbuoy.ledger.application.PostingStore.State;
 import io.claimbuoy.ledger.application.PostingStore.Waiting;
@@ -8,6 +9,7 @@ import io.claimbuoy.platform.batch.BatchRuns;
 import java.time.Clock;
 import java.util.ArrayDeque;
 import java.util.List;
+import java.util.Optional;
 import java.util.Queue;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -27,19 +29,23 @@ public class RemitPosting {
 
   private static final Logger LOG = LoggerFactory.getLogger(RemitPosting.class);
   private static final String JOB = "postRemittance";
+  private static final UUID FIRST = new UUID(0, 0);
   private static final int MOST_BROKEN = 100;
 
   private final Postings postings;
+  private final PostingExceptions exceptions;
   private final BatchRuns runs;
   private final PlatformTransactionManager transactions;
 
   RemitPosting(
       Postings postings,
+      PostingExceptions exceptions,
       JobOperator operator,
       JobRepository repository,
       PlatformTransactionManager transactions,
       Clock clock) {
     this.postings = postings;
+    this.exceptions = exceptions;
     this.runs = new BatchRuns(operator, repository, clock);
     this.transactions = transactions;
   }
@@ -50,6 +56,10 @@ public class RemitPosting {
       return payment.state();
     }
     runs.once(JOB, "remittanceId", remittance, repository -> step(repository, payment));
+    Optional<UUID> after = Optional.of(FIRST);
+    while (after.isPresent()) {
+      after = exceptions.correct(remittance, after.get());
+    }
     State state = postings.finish(remittance);
     if (state == State.POSTED_WITH_DIFFERENCE) {
       LOG.error("the journal and the payment of the remittance {} differ", remittance);

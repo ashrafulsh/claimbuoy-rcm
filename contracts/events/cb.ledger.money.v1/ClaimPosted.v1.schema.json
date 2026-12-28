@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "ClaimPosted",
-  "description": "A decision of a payer about a claim is in the journal. A denial moves no money and is told as well.",
+  "description": "A decision of a payer about a claim is in the journal. A denial moves no money and is told as well. When the payer takes a decision back, that is told too.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -41,6 +41,15 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 2
+    },
+    "kind": {
+      "type": "string",
+      "enum": ["DECISION", "REVERSAL", "CORRECTION"],
+      "description": "Without it, a decision. A reversal has the figures of what it takes back with the opposite sign. A correction follows a reversal."
+    },
+    "undecides": {
+      "type": "boolean",
+      "description": "Only of a reversal: whether its lines wait for a decision again. Not so when a second payment was taken back and the first decision stays."
     },
     "payerClaimNumber": {
       "type": "string",

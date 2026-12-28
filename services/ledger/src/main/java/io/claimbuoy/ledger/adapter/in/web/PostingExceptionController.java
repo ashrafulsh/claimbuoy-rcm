@@ -7,6 +7,8 @@ import io.claimbuoy.ledger.adapter.in.web.generated.FileAdjustment;
 import io.claimbuoy.ledger.adapter.in.web.generated.FileClaim;
 import io.claimbuoy.ledger.adapter.in.web.generated.FileLine;
 import io.claimbuoy.ledger.adapter.in.web.generated.LineParts;
+import io.claimbuoy.ledger.adapter.in.web.generated.OriginalChoice;
+import io.claimbuoy.ledger.adapter.in.web.generated.OriginalChoices;
 import io.claimbuoy.ledger.adapter.in.web.generated.OwnClaim;
 import io.claimbuoy.ledger.adapter.in.web.generated.OwnLine;
 import io.claimbuoy.ledger.adapter.in.web.generated.PostingException;
@@ -99,12 +101,25 @@ class PostingExceptionController implements PostingExceptionsApi {
   }
 
   @Override
+  public ResponseEntity<OriginalChoices> listOriginals(UUID id) {
+    return ResponseEntity.ok(
+        new OriginalChoices(
+            exceptions.originals(id).stream()
+                .map(
+                    one ->
+                        new OriginalChoice(
+                            one.id(), one.trace(), one.paidOn(), one.paidCents(), one.isParked()))
+                .toList()));
+  }
+
+  @Override
   public ResponseEntity<PostingExceptionDetail> solvePostingException(UUID id, SolveRequest asked) {
     exceptions.solve(
         id,
         new Ask(
             asked.getAction() == null ? null : WayOut.valueOf(asked.getAction().name()),
             asked.getClaimId(),
+            asked.getOriginalId(),
             Objects.requireNonNullElse(asked.getLines(), List.<SolveLine>of()).stream()
                 .map(PostingExceptionController::choice)
                 .toList(),

@@ -5,7 +5,6 @@ import io.claimbuoy.ledger.application.PostingStore.Result;
 import io.claimbuoy.ledger.application.PostingStore.Waiting;
 import io.claimbuoy.ledger.domain.posting.ByHand.Typed;
 import io.claimbuoy.ledger.domain.posting.Reason;
-import io.claimbuoy.ledger.domain.posting.WayOut;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -73,7 +72,8 @@ public interface ExceptionStore {
     }
   }
 
-  record Solved(UUID exception, WayOut way, String note, List<Typed> typed, List<Typed> figures) {
+  record Solved(
+      UUID exception, String solution, String note, List<Typed> typed, List<Typed> figures) {
     public Solved {
       typed = List.copyOf(typed);
       figures = List.copyOf(figures);
@@ -91,6 +91,8 @@ public interface ExceptionStore {
   List<UUID> foundLater(Duration patience, int most);
 
   List<Known> holdFoundLater(UUID remittance, Duration patience, int most);
+
+  List<Known> holdReplaced(UUID remittance, UUID after, int most);
 
   List<Candidate> candidates(
       UUID practice, UUID payer, String number, Collection<Long> charges, int most);

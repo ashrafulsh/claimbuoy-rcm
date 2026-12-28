@@ -66,26 +66,31 @@ class PostingPropertyTest {
     long open = 0;
     for (int no = 1 + chance.nextInt(5); no > 0; no--) {
       OurLine line = Remits.ours(no, "ZZ10" + no, 1 + chance.nextInt(500_000));
-      List<Adjustment> adjustments = new ArrayList<>();
-      long left = line.chargeCents();
-      for (String[] code :
-          List.of(
-              new String[] {"CO", "ZZ001"},
-              new String[] {"PR", "ZZ003"},
-              new String[] {"CO", "ZZ253"},
-              new String[] {"CO", "ZZ010"})) {
-        long part = chance.nextInt(3) == 0 ? 0 : chance.nextLong(left + 1);
-        adjustments.add(Remits.adjustment(code[0], code[1], part));
-        left -= part;
-      }
+      PaidLine answer = answer(chance, line);
       ours.add(line);
-      paid.add(Remits.paid(line, left, adjustments.toArray(Adjustment[]::new)));
-      open += left;
+      paid.add(answer);
+      open += answer.paidCents();
     }
     long whole = chance.nextBoolean() ? 0 : chance.nextLong(open / 2 + 1);
     return new Case(
         Remits.claim(ours.toArray(OurLine[]::new)),
         Remits.answer(
             List.of(Remits.adjustment("CO", "ZZ001", whole)), paid.toArray(PaidLine[]::new)));
+  }
+
+  static PaidLine answer(Random chance, OurLine line) {
+    List<Adjustment> adjustments = new ArrayList<>();
+    long left = line.chargeCents();
+    for (String[] code :
+        List.of(
+            new String[] {"CO", "ZZ001"},
+            new String[] {"PR", "ZZ003"},
+            new String[] {"CO", "ZZ253"},
+            new String[] {"CO", "ZZ010"})) {
+      long part = chance.nextInt(3) == 0 ? 0 : chance.nextLong(left + 1);
+      adjustments.add(Remits.adjustment(code[0], code[1], part));
+      left -= part;
+    }
+    return Remits.paid(line, left, adjustments.toArray(Adjustment[]::new));
   }
 }

@@ -32,7 +32,9 @@ public interface PostingStore {
     POSTED,
     PARKED,
     NO_MONEY,
-    UNPOSTED
+    UNPOSTED,
+    REVERSED,
+    CANCELLED
   }
 
   record Payment(
@@ -58,9 +60,16 @@ public interface PostingStore {
 
   record Waiting(UUID id, int position, int attempt, PaidClaim claim) {}
 
-  record Result(UUID id, ClaimState state, UUID claim, UUID entry, List<UUID> chargeLines) {
+  record Result(
+      UUID id,
+      ClaimState state,
+      UUID claim,
+      UUID entry,
+      List<UUID> chargeLines,
+      List<UUID> decidedLines) {
     public Result {
       chargeLines = List.copyOf(chargeLines);
+      decidedLines = List.copyOf(decidedLines);
     }
   }
 
@@ -98,8 +107,6 @@ public interface PostingStore {
   void park(Payment payment, List<NewException> exceptions);
 
   List<ProviderEntry> providerEntries(UUID remittance, int most);
-
-  void booked(Map<UUID, UUID> entryOfProviderEntry);
 
   State finish(UUID remittance);
 
