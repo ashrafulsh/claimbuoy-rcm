@@ -23,6 +23,7 @@ import { isMissing } from '../admin/fields'
 import { EntryNotFound } from '../session/access'
 import { useSession } from '../session/session'
 import { Amount, ConfirmAction, DataTable, PageHeader, Select, StateView, StatusTag, useAddress, When, type Column } from '../ui'
+import { Booked } from './Booked'
 import { ADVICE, ISSUES, MEANING, PROVIDER_REASONS, REMIT_STATES } from './words'
 
 const LOOK_AGAIN_MILLIS = 2_000
@@ -301,6 +302,7 @@ function Facts({ remittance }: { remittance: Remittance }) {
 export function RemitPage() {
   const { id = '' } = useParams()
   const client = useQueryClient()
+  const { may } = useSession()
   const { data, error, isPending, refetch } = useGetRemittance<RemittanceDetail, Error>(id, {
     query: { refetchInterval: ({ state }) => (state.data && MOVING.includes((state.data as RemittanceDetail).remittance.state) ? LOOK_AGAIN_MILLIS : false) },
   })
@@ -330,6 +332,7 @@ export function RemitPage() {
       {state === 'DUPLICATE_SUSPECT' ? <Twin remittance={remittance} /> : null}
       <Decide remittance={remittance} changed={() => client.invalidateQueries({ queryKey: getGetRemittanceQueryKey(id) })} />
       <Facts remittance={remittance} />
+      {state === 'RELEASED' && may('posting.read') ? <Booked id={id} /> : null}
       {providerAdjustments.length > 0 ? (
         <section>
           <h2>Provider level entries</h2>

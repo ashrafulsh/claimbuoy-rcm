@@ -1,7 +1,7 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { PostingException, PostingExceptionDetail } from '../../target/generated/ledger'
+import type { Deposit, DepositsLoaded, Posting, PostingException, PostingExceptionDetail } from '../../target/generated/ledger'
 import { BILLER, openApp, QFP, refusal, serve } from '../testing'
 
 const API = '/api/ledger/v1/posting-exceptions'
@@ -196,4 +196,114 @@ test('who may only look solves nothing', async () => {
   expect(await screen.findByText('A person who posts payments can solve this.')).toBeDefined()
   expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
   expect(screen.queryByRole('link', { name: 'ZZTRACE1' })).toBeNull()
+})
+
+const DEPOSITS = '/api/ledger/v1/deposits'
+const RECEIVED: Deposit = { id: 'd-1', practiceId: QFP.id, depositDate: '2026-12-28', cents: 8_000, reference: 'ZZTRACE1', state: 'OPEN', problem: 'CHOICE' }
+const PAYMENT: Posting = {
+  remittanceId: 'r-1',
+  practiceId: QFP.id,
+  payerName: 'Zorblatt Mutual (DEMO)',
+  trace: 'ZZTRACE1',
+  paymentDate: '2026-12-21',
+  totalCents: 8_000,
+  claimCount: 1,
+  staged: 1,
+  posted: 1,
+  parked: 0,
+  state: 'POSTED',
+}
+const MATCHED: Deposit = { ...RECEIVED, state: 'MATCHED', problem: undefined, posting: { remittanceId: 'r-1', trace: 'ZZTRACE1', paymentDate: '2026-12-21', payerName: PAYMENT.payerName } }
+
+test('a person gives a deposit its payment', async () => {
+  let isMatched = false
+  const calls = serve({
+    [ME]: [200, poster],
+    [`GET ${DEPOSITS}?practiceId=${QFP.id}&state=OPEN`]: () => [200, { items: isMatched ? [] : [RECEIVED] }],
+    [`GET ${DEPOSITS}/d-1/postings`]: [200, { items: [PAYMENT] }],
+    [`POST ${DEPOSITS}/d-1/match`]: () => {
+      isMatched = true
+      return [200, MATCHED]
+    },
+  })
+  openApp('/posting/deposits')
+
+  await userEvent.click(await screen.findByText('A person has to choose'))
+  const drawer = await screen.findByRole('dialog')
+  const use = await within(drawer).findByRole<HTMLButtonElement>('button', { name: 'Use this payment' })
+  expect(use.disabled).toBe(true)
+  await userEvent.click(within(drawer).getByRole('combobox', { name: 'Payment of the same amount' }))
+  await userEvent.click(await screen.findByText('ZZTRACE1, Zorblatt Mutual (DEMO), 2026-12-21'))
+  await userEvent.click(use)
+
+  expect(await screen.findByText('Every deposit has its payment')).toBeDefined()
+  expect(calls.find(({ method }) => method === 'POST')?.body).toEqual({ remittanceId: 'r-1' })
+})
+
+test('a match is taken back with a reason', async () => {
+  const calls = serve({
+    [ME]: [200, poster],
+    [`GET ${DEPOSITS}?practiceId=${QFP.id}&state=MATCHED`]: [200, { items: [MATCHED] }],
+    [`POST ${DEPOSITS}/d-1/unmatch`]: [200, { ...RECEIVED, problem: 'TAKEN_BACK' }],
+  })
+  openApp('/posting/deposits?tab=MATCHED&open=d-1')
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Unmatch' }))
+  const effect = await screen.findByText(/taken back in the ledger/)
+  const asked = effect.closest<HTMLElement>('[role="dialog"]') ?? document.body
+  await userEvent.type(within(asked).getByRole('textbox'), 'The bank moved the money')
+  await userEvent.click(within(asked).getByRole('button', { name: 'Unmatch' }))
+  await waitFor(() => {
+    expect(calls.find(({ method }) => method === 'POST')?.body).toEqual({ reason: 'The bank moved the money' })
+  })
+})
+
+test('payments without a deposit are listed as late, and who only looks changes nothing', async () => {
+  serve({
+    [ME]: [200, { ...poster, permissions: ['posting.read'] }],
+    [`GET /api/ledger/v1/postings?practiceId=${QFP.id}&late=true`]: [200, { items: [PAYMENT] }],
+    [`GET ${DEPOSITS}?practiceId=${QFP.id}&state=OPEN`]: [200, { items: [RECEIVED] }],
+  })
+  openApp('/posting/deposits?tab=LATE')
+  expect(within(await screen.findByRole('table', { name: 'Payments without a deposit' })).getByText('ZZTRACE1')).toBeDefined()
+  expect(screen.queryByRole('link', { name: 'Add deposit' })).toBeNull()
+
+  await userEvent.click(screen.getByText('Unknown'))
+  await userEvent.click(await screen.findByText('A person has to choose'))
+  expect(await screen.findByText(/the days are more than 3 business days apart/)).toBeDefined()
+  expect(screen.queryByRole('button', { name: 'Use this payment' })).toBeNull()
+})
+
+test('a deposit is written down and the list shows where it went', async () => {
+  const calls = serve({
+    [ME]: [200, poster],
+    [`POST ${DEPOSITS}`]: [201, MATCHED],
+    [`GET ${DEPOSITS}?practiceId=${QFP.id}&state=MATCHED`]: [200, { items: [MATCHED] }],
+  })
+  const { address } = openApp('/posting/deposits/new')
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Add deposit' }))
+  expect(await screen.findByText('Write an amount above zero.')).toBeDefined()
+  fireEvent.change(screen.getByLabelText('Day on the account'), { target: { value: '2026-12-28' } })
+  await userEvent.type(screen.getByRole('spinbutton', { name: 'Amount' }), '80')
+  await userEvent.type(screen.getByRole('textbox', { name: 'Number at the bank' }), ' ZZTRACE1 ')
+  await userEvent.click(screen.getByRole('button', { name: 'Add deposit' }))
+
+  expect(await screen.findByRole('table', { name: 'Deposits' })).toBeDefined()
+  expect(address()).toBe('/posting/deposits?tab=MATCHED')
+  expect(calls.find(({ method }) => method === 'POST')?.body).toEqual({ practiceId: QFP.id, depositDate: '2026-12-28', cents: 8_000, reference: 'ZZTRACE1' })
+})
+
+test('a file of deposits is loaded wholly or its wrong rows are shown', async () => {
+  let answer: DepositsLoaded = { rows: 0, added: 0, known: 0, matched: 0, badRows: [{ line: 3, detail: 'This line needs 3 columns.' }] }
+  serve({ [ME]: [200, poster], [`POST ${DEPOSITS}/imports?practiceId=${QFP.id}`]: () => [200, answer] })
+  openApp('/posting/deposits/load')
+
+  await userEvent.upload(await screen.findByLabelText(/CSV in UTF-8/), new File(['date,amount,reference\n'], 'bank.csv', { type: 'text/csv' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Load and check' }))
+  expect(await screen.findByText('This line needs 3 columns.')).toBeDefined()
+
+  answer = { rows: 3, added: 2, known: 1, matched: 1, badRows: [] }
+  await userEvent.click(await screen.findByRole('button', { name: /Load and check/ }))
+  expect((await screen.findByText('2 deposits added')).parentElement?.textContent).toContain('1 of them found their payment. 1 of 3 rows were known before.')
 })
