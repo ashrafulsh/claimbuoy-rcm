@@ -15,8 +15,10 @@ import static org.awaitility.Awaitility.await;
 
 import io.claimbuoy.ledger.application.Charges;
 import io.claimbuoy.ledger.application.Charges.Voided;
+import io.claimbuoy.ledger.application.PostingStore;
 import io.claimbuoy.ledger.application.PostingStore.Backlog;
 import io.claimbuoy.ledger.application.PostingStore.ProviderEntry;
+import io.claimbuoy.ledger.application.PostingStore.Share;
 import io.claimbuoy.ledger.application.PostingStore.State;
 import io.claimbuoy.ledger.application.Postings;
 import io.claimbuoy.ledger.domain.posting.PaidClaim;
@@ -33,12 +35,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.context.ContextConfiguration;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -51,8 +57,15 @@ class PostRemittanceIT {
   @Autowired private Payments.Breaker breaker;
   @Autowired private RoundTrips trips;
   @Autowired private Postings postings;
+  @Autowired private PostingStore store;
   @Autowired private Charges charges;
   @Autowired private List<EventReader> readers;
+
+  @Value("${spring.flyway.url}")
+  private String ownerUrl;
+
+  @Value("${spring.flyway.password}")
+  private String ownerPassword;
 
   private Books books;
 
@@ -248,6 +261,25 @@ class PostRemittanceIT {
   }
 
   @Test
+  void theClaimsOfACompanyThatTheDatabaseHasNotCountedYetAreHeldAtOnce() {
+    JdbcClient owner =
+        JdbcClient.create(new DriverManagerDataSource(ownerUrl, "ledger_owner", ownerPassword));
+    payments.claims(payments.open(), 3, 15_000);
+    owner.sql("analyze account_balance, claim_ref, claim_line_ref, claim_pcn_ref").update();
+    payments.claims(books, 300, 15_000);
+    List<String> numbers = IntStream.rangeClosed(1, 100).mapToObj(Payments::pcn).toList();
+
+    long start = System.nanoTime();
+    books.inside(
+        () -> {
+          store.holdClaims(books.practice, numbers, List.of());
+          return null;
+        });
+
+    assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(2));
+  }
+
+  @Test
   void oneBadOf100() {
     payments.claims(books, 100, 15_000);
     List<PaidClaim> claims = new ArrayList<>(many(100));
@@ -399,6 +431,21 @@ class PostRemittanceIT {
         "update remit_posting set state = 'STAGING', state_at = now() - interval '16 minutes'");
 
     assertThat(books.inside(postings::backlog)).isEqualTo(new Backlog(2, 1));
+  }
+
+  @Test
+  void theShareThatNeededNobodyIsCounted() {
+    payments.claims(books, 1, 15_000);
+    UUID remittance = payments.stage(books, many(2));
+    payments.untilSettled(books, remittance, State.POSTED_WITH_EXCEPTIONS);
+    assertThat(books.inside(postings::share)).isEqualTo(new Share(2, 1));
+
+    books.change(
+        "update posting_exception set state = 'SOLVED', solved_at = now(), solution = 'RETRIED'");
+    assertThat(books.inside(postings::share)).isEqualTo(new Share(2, 2));
+
+    books.change("update posting_exception set solved_by = gen_random_uuid()");
+    assertThat(books.inside(postings::share)).isEqualTo(new Share(2, 1));
   }
 
   @Test

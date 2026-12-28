@@ -25,6 +25,7 @@ import io.claimbuoy.billing.application.PayerDesk.Words;
 import io.claimbuoy.billing.application.PlannedVisits;
 import io.claimbuoy.billing.domain.Coverage;
 import io.claimbuoy.billing.domain.EligibilityCheck.Findings;
+import io.claimbuoy.platform.files.SentFile;
 import io.claimbuoy.platform.web.Page;
 import java.time.LocalDate;
 import java.util.UUID;

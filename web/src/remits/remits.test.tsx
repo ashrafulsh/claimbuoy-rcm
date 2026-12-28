@@ -185,3 +185,15 @@ test('the list is searched by the exact amount', async () => {
   openApp('/remits?amount=many')
   expect((await screen.findByRole('alert')).textContent).toBe('Write an amount like 1234.50.')
 })
+
+test('a released payment says how far the ledger is', async () => {
+  const me = { ...ADMIN, permissions: ['remittance.read', 'posting.read'] } as typeof ADMIN
+  const posting = { remittanceId: 'r-1', practiceId: QFP.id, trace: PAID.trace, paymentDate: PAID.paymentDate, totalCents: 23125, claimCount: 2, staged: 2, posted: 1, parked: 1, state: 'POSTED_WITH_EXCEPTIONS' }
+  serve({ ...base(detail(), me), 'GET /api/ledger/v1/postings/r-1': [200, posting] })
+  openApp('/remits/r-1')
+
+  const bar = await screen.findByRole<HTMLProgressElement>('progressbar', { name: '1 of 2 claims booked' })
+  expect([bar.value, bar.max]).toEqual([1, 2])
+  expect(screen.getByRole('link', { name: '1 claim waits for a person' }).getAttribute('href')).toBe('/posting/exceptions')
+  expect(screen.getByText('No deposit is known yet.')).toBeTruthy()
+})

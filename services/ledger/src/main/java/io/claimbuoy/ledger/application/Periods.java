@@ -16,7 +16,6 @@ import io.claimbuoy.platform.web.Problems;
 import java.time.Clock;
 import java.time.DateTimeException;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -70,6 +69,12 @@ public class Periods {
     if (!store.close(id, known.version(), TenantContext.require().actor())) {
       throw EntityTags.stale();
     }
+    if (store.hasOpenExceptions(known.practice(), known.month())) {
+      throw Problems.refusal(
+          HttpStatus.CONFLICT,
+          "exceptions-open",
+          "Payments of this month still wait for a person. Solve them first.");
+    }
     events.periodClosed(known.practice(), known.month());
     note(known).with(AuditField.STATUS, "CLOSED");
     return shown(found(id), today);
@@ -118,11 +123,9 @@ public class Periods {
   }
 
   private LocalDate today(UUID practice) {
-    ZoneId zone = practices.zones(List.of(practice)).get(practice);
-    if (zone == null) {
-      throw new IllegalStateException("A month of a practice that is not known.");
-    }
-    return LocalDate.ofInstant(clock.instant(), zone);
+    return practices
+        .today(practice, clock.instant())
+        .orElseThrow(() -> new IllegalStateException("A month of a practice that is not known."));
   }
 
   private static LocalDate month(String cursor) {

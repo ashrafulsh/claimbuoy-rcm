@@ -97,6 +97,14 @@ class TenantIsolationIT extends TenantIsolation {
                                  'CLAIM_NOT_FOUND', 0 from payment
                           """)
                       .update();
+                  database
+                      .sql(
+                          """
+                          insert into deposit
+                            (tenant_id, practice_id, deposit_date, amount_cents, reference)
+                          select tenant_id, practice_id, current_date, 1, 'ZZ1' from fiscal_period
+                          """)
+                      .update();
                 }));
     return tenant;
   }

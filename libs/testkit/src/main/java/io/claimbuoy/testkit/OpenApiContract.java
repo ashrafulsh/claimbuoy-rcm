@@ -21,7 +21,9 @@ import org.testcontainers.containers.output.ToStringConsumer;
 import org.testcontainers.containers.startupcheck.IndefiniteWaitOneShotStartupCheckStrategy;
 import org.testcontainers.utility.MountableFile;
 
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@SpringBootTest(
+    webEnvironment = WebEnvironment.RANDOM_PORT,
+    properties = "server.max-http-request-header-size=256KB")
 public abstract class OpenApiContract {
 
   private static final String CONTRACT = "/contract.yaml";

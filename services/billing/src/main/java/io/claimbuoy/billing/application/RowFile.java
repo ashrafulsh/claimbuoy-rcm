@@ -1,6 +1,7 @@
 package io.claimbuoy.billing.application;
 
 import io.claimbuoy.billing.domain.BadRow;
+import io.claimbuoy.platform.files.CsvFile;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;

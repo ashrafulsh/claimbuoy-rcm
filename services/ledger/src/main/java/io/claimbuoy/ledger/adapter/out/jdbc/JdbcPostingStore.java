@@ -215,14 +215,14 @@ class JdbcPostingStore implements PostingStore {
             select balance.dim_key
               from account_balance balance
              where balance.account_code = 1100
-               and balance.dim_key in (
+               and balance.dim_key = any(array(
                      select line.charge_line_id || ':' || claim.payer_id
                        from claim_ref claim
                        join claim_line_ref line on line.claim_id = claim.claim_id
                       where claim.practice_id = :practice
-                        and claim.claim_id in (
+                        and claim.claim_id = any(array(
                               select claim_id from claim_pcn_ref where pcn = any(:numbers)
-                              union all select unnest(:chosen::uuid[])))
+                              union all select unnest(:chosen::uuid[])))))
              order by balance.dim_key
                for update of balance
             """)
@@ -492,6 +492,27 @@ class JdbcPostingStore implements PostingStore {
             """)
         .param("patience", patience.toSeconds())
         .query((row, number) -> new Backlog(row.getLong("exceptions"), row.getLong("stuck")))
+        .single();
+  }
+
+  @Override
+  public Share share(Duration back) {
+    return database
+        .sql(
+            """
+            with claims as (
+              select coalesce(sum(posted + parked), 0) as decided
+                from remit_posting where created_at > now() - make_interval(secs => :back)),
+            helped as (
+              select count(distinct remit_claim_posting_id) as by_people
+                from posting_exception
+                join remit_posting using (remittance_id)
+               where remit_posting.created_at > now() - make_interval(secs => :back)
+                 and (posting_exception.state = 'OPEN' or solved_by is not null))
+            select decided, decided - by_people as alone from claims cross join helped
+            """)
+        .param("back", back.toSeconds())
+        .query((row, number) -> new Share(row.getLong("decided"), row.getLong("alone")))
         .single();
   }
 

@@ -8,6 +8,11 @@ import org.springframework.test.context.ContextConfiguration;
 class OpenApiIT extends OpenApiContract {
 
   @Test
+  void answersToAPosterFollowTheContract() {
+    answersFollowTheContractFor("POSTER");
+  }
+
+  @Test
   void answersToAFinanceManagerFollowTheContract() {
     answersFollowTheContractFor("FINANCE_MANAGER");
   }

@@ -115,7 +115,15 @@ export const routes: RouteObject[] = [
               { path: '/ledger/entries', lazy: async () => ({ Component: (await import('./ledger/EntriesPage')).EntriesPage }) },
               { path: '/posting/exceptions', lazy: async () => ({ Component: (await import('./postings/ExceptionsPage')).ExceptionsPage }) },
               { path: '/posting/exceptions/:id', lazy: async () => ({ Component: (await import('./postings/ExceptionPage')).ExceptionPage }) },
+              { path: '/posting/deposits', lazy: async () => ({ Component: (await import('./postings/DepositsPage')).DepositsPage }) },
               { path: '/ledger/entries/:id', lazy: async () => ({ Component: (await import('./ledger/EntryPage')).EntryPage }) },
+            ],
+          },
+          {
+            element: <OnlyWith permission="posting.write" />,
+            children: [
+              { path: '/posting/deposits/new', lazy: async () => ({ Component: (await import('./postings/NewDepositPage')).NewDepositPage }) },
+              { path: '/posting/deposits/load', lazy: async () => ({ Component: (await import('./postings/LoadDepositsPage')).LoadDepositsPage }) },
             ],
           },
           {

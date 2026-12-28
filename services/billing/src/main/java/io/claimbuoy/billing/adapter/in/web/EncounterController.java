@@ -32,6 +32,7 @@ import io.claimbuoy.billing.domain.Encounter.Charges;
 import io.claimbuoy.billing.domain.Encounter.KeptLine;
 import io.claimbuoy.billing.domain.Encounter.State;
 import io.claimbuoy.billing.domain.Encounter.WantedLine;
+import io.claimbuoy.platform.files.SentFile;
 import io.claimbuoy.platform.web.EntityTags;
 import io.claimbuoy.platform.web.Faults;
 import io.claimbuoy.platform.web.Page;

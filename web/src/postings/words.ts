@@ -1,4 +1,4 @@
-import type { PostingReason, PostingSolution } from '../../target/generated/ledger'
+import type { DepositProblem, PostingReason, PostingSolution } from '../../target/generated/ledger'
 import type { StateMap } from '../ui'
 
 export const REASONS: Record<PostingReason, { title: string; meaning: string }> = {
@@ -26,4 +26,13 @@ export const SOLUTIONS: Record<PostingSolution, string> = {
 export const STATES: StateMap = {
   OPEN: { word: 'waits for a person', tone: 'attention' },
   SOLVED: { word: 'solved', tone: 'good' },
+}
+
+export const PROBLEMS: Record<DepositProblem, { title: string; meaning: string }> = {
+  NO_PAYMENT: { title: 'No payment has this number', meaning: 'No payer has sent a payment with this number yet. It is matched by itself when the payment comes.' },
+  OTHER_AMOUNT: { title: 'The amount differs', meaning: 'A payment has this number, but another amount.' },
+  HAS_DEPOSIT: { title: 'The payment has a deposit', meaning: 'The payment with this number and amount has another deposit already.' },
+  NOT_POSTED: { title: 'The payment is not booked yet', meaning: 'The payment is known and the ledger still works on it. The deposit is matched by itself after that.' },
+  CHOICE: { title: 'A person has to choose', meaning: 'The number and the amount fit, but the days are more than 3 business days apart, or more than one pair fits.' },
+  TAKEN_BACK: { title: 'It was unmatched', meaning: 'A person took the match back, so it is not matched by itself any more.' },
 }

@@ -20,7 +20,11 @@ public interface PostingStore {
     POSTED,
     POSTED_WITH_EXCEPTIONS,
     POSTED_WITH_DIFFERENCE,
-    UNPOSTED
+    UNPOSTED;
+
+    public boolean isBooked() {
+      return this == POSTED || this == POSTED_WITH_EXCEPTIONS || this == POSTED_WITH_DIFFERENCE;
+    }
   }
 
   enum ClaimState {
@@ -69,6 +73,8 @@ public interface PostingStore {
 
   record Backlog(long exceptions, long stuck) {}
 
+  record Share(long claims, long alone) {}
+
   void open(List<Payment> payments, List<ProviderEntry> entries);
 
   void stage(List<StagedClaim> claims);
@@ -98,4 +104,6 @@ public interface PostingStore {
   State finish(UUID remittance);
 
   Backlog backlog(Duration patience);
+
+  Share share(Duration back);
 }

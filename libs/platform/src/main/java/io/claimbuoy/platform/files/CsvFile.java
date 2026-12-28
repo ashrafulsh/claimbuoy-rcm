@@ -1,4 +1,4 @@
-package io.claimbuoy.billing.application;
+package io.claimbuoy.platform.files;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 
@@ -14,9 +14,9 @@ import java.nio.charset.CodingErrorAction;
 import java.util.ArrayList;
 import java.util.List;
 
-final class CsvFile {
+public final class CsvFile {
 
-  static final class Unreadable extends RuntimeException {
+  public static final class Unreadable extends RuntimeException {
     private static final long serialVersionUID = 1L;
 
     private final long line;
@@ -26,7 +26,7 @@ final class CsvFile {
       this.line = line;
     }
 
-    long line() {
+    public long line() {
       return line;
     }
   }
@@ -72,7 +72,7 @@ final class CsvFile {
   private long start = 1;
   private int next = NOT_STARTED;
 
-  CsvFile(InputStream content, long mostBytes) {
+  public CsvFile(InputStream content, long mostBytes) {
     this.text =
         new BufferedReader(
             new InputStreamReader(
@@ -84,11 +84,11 @@ final class CsvFile {
             1 << 16);
   }
 
-  long line() {
+  public long line() {
     return start;
   }
 
-  List<String> row() {
+  public List<String> row() {
     if (next == NOT_STARTED) {
       next = read();
       next = next == MARK ? read() : next;

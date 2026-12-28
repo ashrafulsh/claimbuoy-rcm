@@ -431,6 +431,10 @@ section + .cb-facts {
 .cb-action .cb-form-failure {
   margin-top: var(--cb-space-3);
 }
+.cb-progress {
+  width: 100%;
+  accent-color: var(--cb-primary);
+}
 .cb-day.cb-day {
   width: 180px;
 }

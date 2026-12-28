@@ -189,6 +189,10 @@ class Payments {
         line(1, 15_000, 8_000, adjustment("CO", "ZZ001", 5_000), adjustment("PR", "ZZ003", 2_000)));
   }
 
+  static PaidClaim nothingPaid(int number) {
+    return claim(pcn(number), "4", line(1, 15_000, 0, adjustment("CO", "ZZ010", 15_000)));
+  }
+
   static PaidClaim broken(int number) {
     PaidClaim good = gv01(number);
     return new PaidClaim(
@@ -218,13 +222,21 @@ class Payments {
 
   UUID stage(Books books, long total, List<PaidClaim> claims, ProviderEntry... entries) {
     UUID remittance = entries.length == 0 ? UUID.randomUUID() : entries[0].remittance();
-    stage(books, remittance, total, claims, Set.of(remittance), entries);
+    stage(books, remittance, PAID_ON, total, claims, Set.of(remittance), entries);
+    return remittance;
+  }
+
+  UUID stage(Books books, LocalDate day, List<PaidClaim> claims) {
+    UUID remittance = UUID.randomUUID();
+    long total = claims.stream().mapToLong(PaidClaim::paidCents).sum();
+    stage(books, remittance, day, total, claims, Set.of(remittance));
     return remittance;
   }
 
   private void stage(
       Books books,
       UUID remittance,
+      LocalDate day,
       long total,
       List<PaidClaim> claims,
       Set<UUID> told,
@@ -238,7 +250,7 @@ class Payments {
                       books.practice,
                       books.payer,
                       "ZZTRACE",
-                      PAID_ON,
+                      day,
                       total,
                       claims.size(),
                       State.STAGING)),
@@ -255,7 +267,7 @@ class Payments {
   UUID stageSilently(Books books, List<PaidClaim> claims) {
     UUID remittance = UUID.randomUUID();
     long total = claims.stream().mapToLong(PaidClaim::paidCents).sum();
-    stage(books, remittance, total, claims, Set.of());
+    stage(books, remittance, PAID_ON, total, claims, Set.of());
     books.change("update remit_posting set state = 'POSTING', told_at = now()");
     return remittance;
   }
