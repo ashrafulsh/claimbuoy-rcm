@@ -36,7 +36,7 @@ public interface Mailbox {
 
   Optional<Taken> takenByName(String partner, String name);
 
-  void answerLater(String partner, Later answer);
+  UUID answerLater(String partner, Later answer);
 
   void offer(String partner, String name, byte[] body);
 

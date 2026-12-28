@@ -25,6 +25,12 @@ class JdbcMailbox implements Mailbox {
       select partner, 'OUT', name, encode(sha256(payload), 'hex'), payload from due order by id
       """;
 
+  private static final String NEXT =
+      """
+      partner = ? and due_at < (
+        select min(due_at) + interval '1 day' from sim_event where partner = ? and done_at is null)
+      """;
+
   private final JdbcClient database;
 
   JdbcMailbox(JdbcClient database) {
@@ -119,11 +125,16 @@ class JdbcMailbox implements Mailbox {
   }
 
   @Override
-  public void answerLater(String partner, Later answer) {
-    database
-        .sql("insert into sim_event (partner, kind, due_at, name, payload) values (?, ?, ?, ?, ?)")
+  public UUID answerLater(String partner, Later answer) {
+    return database
+        .sql(
+            """
+            insert into sim_event (partner, kind, due_at, name, payload)
+            values (?, ?, ?, ?, ?) returning id
+            """)
         .params(partner, answer.kind(), Timestamp.from(answer.due()), answer.name(), answer.body())
-        .update();
+        .query(UUID.class)
+        .single();
   }
 
   @Override
@@ -217,7 +228,7 @@ class JdbcMailbox implements Mailbox {
 
   @Override
   public int deliverNow(String partner) {
-    return database.sql(DELIVER.formatted("partner = ?")).param(partner).update();
+    return database.sql(DELIVER.formatted(NEXT)).params(partner, partner).update();
   }
 
   @Override

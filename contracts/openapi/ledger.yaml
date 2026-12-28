@@ -197,6 +197,21 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ClaimCandidates" }
         default: { $ref: "#/components/responses/Refused" }
+  /api/ledger/v1/posting-exceptions/{id}/originals:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [PostingExceptions]
+      operationId: listOriginals
+      summary: Payments of the same amount that this reversal could take back. Every look is recorded.
+      x-permission: posting.read
+      responses:
+        "200":
+          description: Up to 20 payments, the last one posted first. Empty when the exception is no reversal.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OriginalChoices" }
+        default: { $ref: "#/components/responses/Refused" }
   /api/ledger/v1/posting-exceptions/{id}/solve:
     parameters:
       - { $ref: "#/components/parameters/Id" }
@@ -615,14 +630,14 @@ components:
     PostingReason:
       type: string
       description: Why a person is needed
-      enum: [REVERSAL, CLAIM_NOT_FOUND, LINE_NOT_FOUND, HELD_BY_CHECK, CHARGE_DIFFERS, UNMAPPED_CODE, PRIOR_PAYER, ALREADY_DECIDED, WOULD_OVERPAY, PROVIDER_LEVEL]
+      enum: [REVERSAL, CLAIM_NOT_FOUND, LINE_NOT_FOUND, HELD_BY_CHECK, CHARGE_DIFFERS, UNMAPPED_CODE, PRIOR_PAYER, ALREADY_DECIDED, WOULD_OVERPAY, PROVIDER_LEVEL, REVERSAL_DIFFERS, REVERSAL_WITHOUT_ORIGINAL]
     PostingSolution:
       type: string
       description: How it was solved
-      enum: [CLAIM_CHOSEN, LINES_CHOSEN, RETRIED, OVERPAYMENT_ACCEPTED, POSTED_BY_HAND, DISMISSED]
+      enum: [CLAIM_CHOSEN, LINES_CHOSEN, ORIGINAL_CHOSEN, RETRIED, OVERPAYMENT_ACCEPTED, POSTED_BY_HAND, DISMISSED, CANCELLED, MOVED]
     SolveAction:
       type: string
-      enum: [CHOOSE_CLAIM, CHOOSE_LINES, RETRY, ACCEPT_OVERPAYMENT, POST_BY_HAND, DISMISS]
+      enum: [CHOOSE_CLAIM, CHOOSE_LINES, CHOOSE_ORIGINAL, RETRY, ACCEPT_OVERPAYMENT, POST_BY_HAND, DISMISS]
     ExceptionGroup:
       type: object
       required: [reason, count, cents, oldest]
@@ -749,6 +764,20 @@ components:
       required: [items]
       properties:
         items: { type: array, items: { $ref: "#/components/schemas/ClaimCandidate" } }
+    OriginalChoice:
+      type: object
+      required: [id, trace, paymentDate, paidCents, waiting]
+      properties:
+        id: { type: string, format: uuid }
+        trace: { type: string, description: Number of the payment }
+        paymentDate: { type: string, format: date }
+        paidCents: { type: integer, format: int64 }
+        waiting: { type: boolean, description: It still waits for a person itself }
+    OriginalChoices:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, maxItems: 20, items: { $ref: "#/components/schemas/OriginalChoice" } }
     SolveLine:
       type: object
       required: [claimLineId]
@@ -765,6 +794,7 @@ components:
       properties:
         action: { $ref: "#/components/schemas/SolveAction" }
         claimId: { type: string, format: uuid, description: For CHOOSE_CLAIM }
+        originalId: { type: string, format: uuid, description: "For CHOOSE_ORIGINAL: the payment that is taken back" }
         lines:
           type: array
           maxItems: 999

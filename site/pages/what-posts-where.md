@@ -36,7 +36,8 @@ ClaimBuoy does not guess. A claim is put aside, with the first of these reasons 
 
 | Reason | What it means | What a person can do |
 |---|---|---|
-| Takes an earlier payment back | The insurer takes an earlier answer back. | Nothing yet |
+| Nothing to take back | The insurer takes a payment back that is not known. | Choose the payment. ClaimBuoy also books it by itself when the payment comes. |
+| Takes back other figures | The payment is known, but had other figures. | Choose the payment, or post by hand |
 | Claim not found | No claim of this practice and this insurer has the number. | Choose the claim. For one hour ClaimBuoy also tries again by itself. |
 | Lines do not match | A line fits none of ours, or more than one. | Say which line is which, or post by hand |
 | Figures do not add up | The check of the file found a wrong sum, or a part is below zero. | Post by hand |
@@ -45,7 +46,8 @@ ClaimBuoy does not guess. A claim is put aside, with the first of these reasons 
 | Another payer paid first | A part was paid by an insurer before this one. | Nothing yet |
 | Decided before | The line has an answer. Perhaps it was paid twice. | Accept the overpayment, or post by hand |
 | More than is open | More would leave the line than is open. | Accept the overpayment, or post by hand |
-| Entry of the provider level | Interest, fees and takebacks that belong to no claim. | Nothing yet |
+
+[When a payer takes money back](when-a-payer-takes-money-back.md) explains the first two.
 
 When nothing was paid, and no claim of ours was found or its line was decided before, a person can also dismiss it.
 

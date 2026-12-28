@@ -305,7 +305,7 @@ class RuleSetIT {
             refused.body().path("errors").valueStream().map(one -> one.path("pointer").asString()))
         .containsExactlyInAnyOrder("#/condition/eq/0", "#/code");
     Map<String, Object> huge = new HashMap<>(rule("OWN-001", EVERY));
-    huge.put("condition", Map.of("eq", List.of("payer.id", "Z".repeat(5_000_000))));
+    huge.put("condition", Map.of("eq", List.of("payer.id", "Z".repeat(2_000_000))));
     assertThat(office.addRule(set, huge).status()).isIn(413, 422);
     assertThat(office.manager.post(SETS, Map.of("fromId", set.toString())).problem())
         .isEqualTo("draft-there");

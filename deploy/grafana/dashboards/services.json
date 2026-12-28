@@ -592,6 +592,24 @@
           },
           "expr": "sum(max by (service_name) (cb_deposit_late_open))",
           "legendFormat": "without a deposit"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(max by (service_name) (cb_provider_adjustment_review_open))",
+          "legendFormat": "provider level to look at"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (result) (increase(cb_reversal_total[1h]))",
+          "legendFormat": "taken back: {{result}}"
         }
       ],
       "options": {

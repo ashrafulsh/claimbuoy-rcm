@@ -105,6 +105,36 @@ class TenantIsolationIT extends TenantIsolation {
                           select tenant_id, practice_id, current_date, 1, 'ZZ1' from fiscal_period
                           """)
                       .update();
+                  database
+                      .sql(
+                          """
+                          with entry as (
+                            select entry_id, tenant_id, practice_id, charge_line_id, account_code
+                              from journal_line where amount_cents > 0 limit 1),
+                          moved as (
+                            insert into transfer
+                              (tenant_id, practice_id, charge_line_id, from_account, to_account,
+                               amount_cents, reason, entry_id)
+                            select tenant_id, practice_id, charge_line_id, account_code,
+                                   account_code, 1, 'TEST', entry_id from entry),
+                          undone as (
+                            insert into line_undo
+                              (tenant_id, practice_id, charge_line_id, undoes_entry_id,
+                               amount_cents, cause_type, cause_id, entry_id)
+                            select tenant_id, practice_id, charge_line_id, entry_id, 1, 'TEST',
+                                   entry_id, entry_id from entry),
+                          carried as (
+                            insert into payer_carry_forward
+                              (id, tenant_id, practice_id, payer_id, opened_by_remittance,
+                               amount_cents)
+                            select remittance_id, tenant_id, practice_id, payer_id, remittance_id,
+                                   1 from remit_posting)
+                          insert into ledger_task
+                            (tenant_id, practice_id, kind, subject_type, subject_id)
+                          select tenant_id, practice_id, 'WAIT_CORRECTION', 'CLAIM', entry_id
+                            from entry
+                          """)
+                      .update();
                 }));
     return tenant;
   }

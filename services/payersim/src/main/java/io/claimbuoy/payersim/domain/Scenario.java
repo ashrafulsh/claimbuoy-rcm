@@ -12,6 +12,8 @@ public final class Scenario {
   public static final int DUPLICATE = 7;
   public static final int GIVES_LESS = 8;
   public static final int PAYS_TOO_LITTLE = 9;
+  public static final int CORRECTS = 10;
+  public static final int TAKES_BACK_LATER = 11;
   public static final int DECIDES_LATER = 13;
   public static final int BUNDLES = 14;
   public static final int DOES_NOT_BALANCE = 15;

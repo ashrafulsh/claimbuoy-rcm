@@ -2,6 +2,7 @@ package io.claimbuoy.ledger.adapter.out.jdbc;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.claimbuoy.ledger.application.ExceptionStore;
+import io.claimbuoy.ledger.application.PostingStore.ClaimState;
 import io.claimbuoy.ledger.application.PostingStore.Payment;
 import io.claimbuoy.ledger.application.PostingStore.Result;
 import io.claimbuoy.ledger.application.PostingStore.State;
@@ -58,6 +59,22 @@ class JdbcExceptionStore implements ExceptionStore {
        where problem.state = 'OPEN' and problem.reason = 'CLAIM_NOT_FOUND'
          and problem.created_at > now() - make_interval(secs => :patience)
       """;
+  private static final String ORIGINAL_FOUND =
+      """
+        from posting_exception problem
+        join remit_claim_posting back on back.id = problem.remit_claim_posting_id
+      """
+          + JdbcReversalStore.ORIGINALS
+          + """
+             where problem.state = 'OPEN'
+               and problem.reason in ('REVERSAL', 'REVERSAL_WITHOUT_ORIGINAL', 'HELD_BY_CHECK')
+               and back.payload ->> 'status' = '22'
+               and not coalesce(problem.detail -> 'codes' @> '["FAILED"]', false)
+               and
+            """
+          + JdbcReversalStore.OPPOSITE
+          + " and "
+          + JdbcReversalStore.BEFORE;
 
   @JsonInclude(JsonInclude.Include.NON_EMPTY)
   private record Detail(
@@ -143,7 +160,12 @@ class JdbcExceptionStore implements ExceptionStore {
   @Override
   public List<UUID> foundLater(Duration patience, int most) {
     return database
-        .sql("select distinct problem.remittance_id " + FOUND_LATER + " limit :most")
+        .sql(
+            "select problem.remittance_id "
+                + FOUND_LATER
+                + " union select problem.remittance_id "
+                + ORIGINAL_FOUND
+                + " limit :most")
         .param("patience", patience.toSeconds())
         .param("most", most)
         .query(UUID.class)
@@ -157,6 +179,8 @@ class JdbcExceptionStore implements ExceptionStore {
             ROW
                 + " where problem.id in (select problem.id "
                 + FOUND_LATER
+                + " and problem.remittance_id = :remittance union select problem.id "
+                + ORIGINAL_FOUND
                 + """
                      and problem.remittance_id = :remittance)
                    and problem.state = 'OPEN'
@@ -166,6 +190,29 @@ class JdbcExceptionStore implements ExceptionStore {
                 """)
         .param("patience", patience.toSeconds())
         .param("remittance", remittance)
+        .param("most", most)
+        .query((row, number) -> known(row))
+        .list();
+  }
+
+  @Override
+  public List<Known> holdReplaced(UUID remittance, UUID after, int most) {
+    return database
+        .sql(
+            ROW
+                + """
+                 where problem.remittance_id = :remittance and problem.state = 'OPEN'
+                   and problem.reason = 'ALREADY_DECIDED' and problem.id > :after
+                   and exists (
+                     select from remit_claim_posting back
+                      where back.remittance_id = :remittance and back.claim_id = claim.claim_id
+                        and back.reverses_posting_id is not null)
+                 order by problem.id
+                 limit :most
+                   for update of problem
+                """)
+        .param("remittance", remittance)
+        .param("after", after)
         .param("most", most)
         .query((row, number) -> known(row))
         .list();
@@ -288,7 +335,7 @@ class JdbcExceptionStore implements ExceptionStore {
                     one ->
                         new Object[] {
                           actor,
-                          one.way().solution(),
+                          one.solution(),
                           JSON.writeValueAsString(
                               new Detail(null, null, one.note(), one.typed(), one.figures())),
                           one.exception()
@@ -299,7 +346,9 @@ class JdbcExceptionStore implements ExceptionStore {
         batches.batchUpdate(
             """
             update remit_claim_posting
-               set state = ?, claim_id = ?, entry_id = coalesce(?, entry_id), charge_lines = ?
+               set state = ?, claim_id = ?, entry_id = coalesce(?, entry_id), charge_lines = ?,
+                   decided_lines = ?,
+                   posted_seq = case when ? then nextval('ledger_order_seq') end
              where id = ? and state = 'PARKED'
             """,
             results.stream()
@@ -310,6 +359,8 @@ class JdbcExceptionStore implements ExceptionStore {
                           one.claim(),
                           one.entry(),
                           one.chargeLines().toArray(UUID[]::new),
+                          one.decidedLines().toArray(UUID[]::new),
+                          one.state() != ClaimState.CANCELLED,
                           one.id()
                         })
                 .toList()));
@@ -322,16 +373,21 @@ class JdbcExceptionStore implements ExceptionStore {
         .param("rows", results.size())
         .param("remittance", remittance)
         .update();
+    close(database, List.of(remittance));
+  }
+
+  static void close(JdbcClient database, Collection<UUID> remittances) {
     database
         .sql(
             """
-            update remit_posting set state = 'POSTED', state_at = now()
-             where remittance_id = :remittance and state = 'POSTED_WITH_EXCEPTIONS'
+            update remit_posting payment set state = 'POSTED', state_at = now()
+             where payment.remittance_id = any(:remittances)
+               and payment.state = 'POSTED_WITH_EXCEPTIONS'
                and not exists (
-                 select from posting_exception
-                  where remittance_id = :remittance and state = 'OPEN')
+                 select from posting_exception problem
+                  where problem.remittance_id = payment.remittance_id and problem.state = 'OPEN')
             """)
-        .param("remittance", remittance)
+        .param("remittances", remittances.toArray(UUID[]::new))
         .update();
   }
 

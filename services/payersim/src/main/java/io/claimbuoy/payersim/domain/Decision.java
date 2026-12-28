@@ -18,6 +18,7 @@ public record Decision(Bill bill, List<Line> lines) {
   private static final BigDecimal TOO_LITTLE = new BigDecimal("0.9174");
   private static final long DEDUCTIBLE = 2000;
   private static final String PATIENT = "PR";
+  private static final String SHARE = "ZZ003";
 
   public Decision {
     lines = List.copyOf(lines);
@@ -64,6 +65,50 @@ public record Decision(Bill bill, List<Line> lines) {
     return new Decision(bill, lines.subList(from, until));
   }
 
+  public Decision reversed() {
+    return new Decision(
+        bill,
+        lines.stream()
+            .map(
+                one ->
+                    new Line(
+                        new Bill.Line(
+                            one.line().code(),
+                            one.line().modifiers(),
+                            -one.line().chargeCents(),
+                            one.line().units(),
+                            one.line().day(),
+                            one.line().reference()),
+                        -one.paidCents(),
+                        one.adjustments().stream()
+                            .map(part -> new Adjustment(part.group(), part.reason(), -part.cents()))
+                            .toList()))
+            .toList());
+  }
+
+  public Decision corrected() {
+    boolean takesAll = Scenario.of(bill.memberId()) == Scenario.TAKES_BACK_LATER;
+    return new Decision(
+        bill,
+        lines.stream()
+            .map(one -> moved(one, takesAll ? one.paidCents() : one.paidCents() / 4))
+            .toList());
+  }
+
+  private static Line moved(Line one, long toThePatient) {
+    List<Adjustment> adjustments = new ArrayList<>();
+    long share = toThePatient;
+    for (Adjustment part : one.adjustments()) {
+      if (part.group().equals(PATIENT) && part.reason().equals(SHARE)) {
+        share += part.cents();
+      } else {
+        adjustments.add(part);
+      }
+    }
+    adjustments.add(new Adjustment(PATIENT, SHARE, share));
+    return paid(one.line(), one.paidCents() - toThePatient, adjustments);
+  }
+
   public long paidCents() {
     return lines.stream().mapToLong(Line::paidCents).sum();
   }
@@ -81,6 +126,9 @@ public record Decision(Bill bill, List<Line> lines) {
   }
 
   public String status() {
+    if (chargeCents() < 0) {
+      return "22";
+    }
     if (paidCents() == 0 && patientCents() == 0) {
       return "4";
     }
@@ -99,7 +147,7 @@ public record Decision(Bill bill, List<Line> lines) {
     return paid(
         line,
         allowed,
-        "ZZ003",
+        SHARE,
         PriceBook.cents(BigDecimal.valueOf(allowed, 2).multiply(COINSURANCE)));
   }
 

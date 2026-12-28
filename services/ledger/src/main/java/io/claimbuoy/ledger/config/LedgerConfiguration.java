@@ -21,8 +21,13 @@ import io.claimbuoy.ledger.application.PostingStore;
 import io.claimbuoy.ledger.application.PostingViews;
 import io.claimbuoy.ledger.application.Postings;
 import io.claimbuoy.ledger.application.PracticeDays;
+import io.claimbuoy.ledger.application.ProviderLevelStore;
+import io.claimbuoy.ledger.application.ProviderLevels;
+import io.claimbuoy.ledger.application.ReversalStore;
+import io.claimbuoy.ledger.application.Reversals;
 import io.claimbuoy.platform.audit.Audit;
 import io.claimbuoy.platform.reference.PayerReferenceConfiguration;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -46,8 +51,28 @@ class LedgerConfiguration {
   }
 
   @Bean
-  Postings postings(PostingStore store, Journal journal, PostingEvents events) {
-    return new Postings(store, journal, events);
+  Reversals reversals(
+      ReversalStore store,
+      PostingStore postings,
+      Journal journal,
+      PostingEvents events,
+      MeterRegistry metrics) {
+    return new Reversals(store, postings, journal, events, metrics);
+  }
+
+  @Bean
+  ProviderLevels providerLevels(ProviderLevelStore store, PostingStore postings, Journal journal) {
+    return new ProviderLevels(store, postings, journal);
+  }
+
+  @Bean
+  Postings postings(
+      PostingStore store,
+      Journal journal,
+      PostingEvents events,
+      Reversals reversals,
+      ProviderLevels providerLevels) {
+    return new Postings(store, journal, events, reversals, providerLevels);
   }
 
   @Bean
@@ -55,9 +80,9 @@ class LedgerConfiguration {
       ExceptionStore exceptions,
       PostingStore postings,
       Journal journal,
-      PostingEvents events,
+      Reversals reversals,
       Audit audit) {
-    return new PostingExceptions(exceptions, postings, journal, events, audit);
+    return new PostingExceptions(exceptions, postings, journal, reversals, audit);
   }
 
   @Bean

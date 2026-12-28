@@ -91,6 +91,24 @@ class PayersimAdjudicatorTest {
     assertThat(decided.status()).isEqualTo(status);
   }
 
+  @ParameterizedTest
+  @CsvSource({
+    "10, 6000 COZZ001=5000 PRZZ003=4000, 6000 4000",
+    "11, 0 COZZ001=5000 PRZZ003=10000, 0 10000"
+  })
+  void takesBackWhatItPaidAndAnswersAgain(String ending, String answer, String paidAndPatient) {
+    Decision paid = decided(ending, "ZZ101 150 1");
+    Decision back = paid.reversed();
+    Decision again = paid.corrected();
+
+    assertThat(shown(paid)).containsExactly("8000 COZZ001=5000 PRZZ003=2000");
+    assertThat(shown(back)).containsExactly("-8000 COZZ001=-5000 PRZZ003=-2000");
+    assertThat(back.status() + " " + back.chargeCents()).isEqualTo("22 -15000");
+    assertThat(shown(again)).containsExactly(answer);
+    assertThat(again.status()).isEqualTo("1");
+    assertThat(again.paidCents() + " " + again.patientCents()).isEqualTo(paidAndPatient);
+  }
+
   @Test
   void paysTooLittle() {
     Decision paid = decided("09", "ZZ201 300 2", "ZZ202 90 1");

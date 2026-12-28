@@ -182,9 +182,9 @@ class PostRemittanceIT {
                             Map.of("group", "PR", "reason", "ZZ003", "amountCents", 2_000)))))));
     tell("RemittanceCompleted", with(about, Map.of("claimCount", 1)));
 
-    payments.untilSettled(books, remittance, State.POSTED_WITH_EXCEPTIONS);
+    payments.untilSettled(books, remittance, State.POSTED);
     assertThat(sums(books))
-        .containsExactly("1020 7500", "1100 -15000", "1200 2000", "2100 500", "4100 5000");
+        .containsExactly("1020 7500", "1100 -15000", "1200 2000", "2300 500", "4100 5000");
   }
 
   private static Map<String, Object> with(Map<String, Object> some, Map<String, Object> more) {
@@ -399,7 +399,7 @@ class PostRemittanceIT {
   }
 
   @Test
-  void theEntriesOfTheProviderLevelOfGv04AreParked() {
+  void theEntriesOfTheProviderLevelOfGv04HaveTheirAccounts() {
     payments.claims(books, 3, 15_000, 9_000);
     UUID remittance = UUID.randomUUID();
     List<PaidClaim> claims =
@@ -410,15 +410,15 @@ class PostRemittanceIT {
 
     payments.stage(
         books, 23_125, claims, entry(remittance, "L6", -125), entry(remittance, "WO", 4_000));
-    payments.untilSettled(books, remittance, State.POSTED_WITH_EXCEPTIONS);
+    payments.untilSettled(books, remittance, State.POSTED);
 
-    assertThat(sums(books)).contains("1020 23125", "2100 3875");
-    assertThat(reasons(books))
-        .containsExactly("PROVIDER_LEVEL -125 [\"L6\"]", "PROVIDER_LEVEL 4000 [\"WO\"]");
+    assertThat(sums(books))
+        .containsExactly("1020 23125", "1100 -39000", "2300 4000", "4100 12000", "4300 -125");
+    assertThat(reasons(books)).isEmpty();
     assertThat(
             books.rows(
-                "select count(*)::text from provider_adjustment where state = 'PARKED' and entry_id is not null"))
-        .containsExactly("2");
+                "select reason || ' ' || state from provider_adjustment where entry_id is not null order by reason"))
+        .containsExactly("L6 DONE", "WO OPEN");
   }
 
   @Test

@@ -69,7 +69,7 @@ public record PaidClaim(
             .toList());
   }
 
-  boolean isReversal() {
+  public boolean isReversal() {
     return status.equals(REVERSAL);
   }
 

@@ -177,6 +177,51 @@ class StageIT {
     assertThat(parts.getLast()).contains("BPR*I*24.00*", "ZZ102").doesNotContain("ZZ101");
   }
 
+  private List<String> later(int controlNumber, String digits) {
+    mail.put(controlNumber + ".837", billed(controlNumber, digits));
+    mail.admin("advance", "{}");
+    return files().stream().filter(text -> text.contains("GS*HP*")).toList();
+  }
+
+  @Test
+  void aCorrectionComesWithTheNextAdvanceAndIsCarriedToTheNextPayment() {
+    assertThat(payments("10"))
+        .singleElement(InstanceOfAssertFactories.STRING)
+        .contains("BPR*I*72.00*", "*1*150.00*72.00*18.00*12*ZZC");
+
+    mail.admin("advance", "{}");
+    List<String> both = files().stream().filter(text -> text.contains("GS*HP*")).toList();
+    assertThat(both).hasSize(2);
+    String trace = both.getLast().replaceAll("(?s).*TRN\\*1\\*(ZZT[0-9]+)\\*.*", "$1");
+    assertThat(both.getLast())
+        .contains(
+            "BPR*I*0.00*",
+            "*22*-150.00*-72.00*-18.00*12*ZZC",
+            "*1*150.00*54.00*36.00*12*ZZC",
+            "*FB:" + trace + "*-18.00~");
+
+    assertThat(later(8, "01").getLast())
+        .contains("BPR*I*54.00*", "*1*150.00*72.00*18.00*", "*FB:" + trace + "*18.00~");
+    assertThat(later(9, "01").getLast()).contains("BPR*I*72.00*").doesNotContain("PLB*");
+  }
+
+  @Test
+  void anAnnouncedTakebackIsCollectedOnlyAfterItsAnnouncement() {
+    payments("11");
+    mail.put("b.837", billed(8, "01"));
+    mail.admin("advance", "{}");
+    assertThat(files().getLast()).contains("BPR*I*72.00*").doesNotContain("PLB*");
+
+    mail.admin("advance", "{}");
+    assertThat(files().getLast())
+        .contains("BPR*I*0.00*", "*1*150.00*0.00*90.00*12*ZZC")
+        .containsPattern("\\*WO:ZZC[0-9]{10}\\*-72\\.00~");
+
+    assertThat(later(9, "01").getLast())
+        .contains("BPR*I*0.00*")
+        .containsPattern("\\*WO:ZZC[0-9]{10}\\*72\\.00~");
+  }
+
   private List<String> files() {
     return offered().stream().map(file -> mail.get("/out/" + file.get("id")).body()).toList();
   }

@@ -9,6 +9,7 @@ import io.claimbuoy.platform.messaging.EventReader;
 import io.claimbuoy.testkit.EventContract;
 import io.claimbuoy.testkit.RoundTrips;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -51,6 +52,14 @@ class ClaimMoneyIT {
   }
 
   private Event posted(UUID claim, long openCents, Paid... lines) {
+    return told(claim, openCents, Map.of(), lines);
+  }
+
+  private Event takenBack(UUID claim, long openCents, boolean undecides, Paid... lines) {
+    return told(claim, openCents, Map.of("kind", "REVERSAL", "undecides", undecides), lines);
+  }
+
+  private Event told(UUID claim, long openCents, Map<String, Object> kind, Paid... lines) {
     List<String> ids =
         office.rows(
             "select id::text from claim_line where claim_id = '%s' order by line_no"
@@ -60,6 +69,21 @@ class ClaimMoneyIT {
             .filter(at -> lines[at] != null)
             .mapToObj(at -> decided(ids.get(at), lines[at]))
             .toList();
+    Map<String, Object> payload =
+        new HashMap<>(
+            Map.ofEntries(
+                Map.entry("postingId", UUID.randomUUID()),
+                Map.entry("claimId", claim),
+                Map.entry("practiceId", office.clinic.practice),
+                Map.entry("payerId", UUID.randomUUID()),
+                Map.entry("remittanceId", UUID.randomUUID()),
+                Map.entry("status", "1"),
+                Map.entry("payerClaimNumber", "ZZICN1"),
+                Map.entry("paymentDate", "2026-12-23"),
+                Map.entry("openCents", openCents),
+                Map.entry("adjustments", List.of()),
+                Map.entry("lines", decided)));
+    payload.putAll(kind);
     return new Event(
         UUID.randomUUID(),
         "ClaimPosted",
@@ -69,20 +93,7 @@ class ClaimMoneyIT {
         office.clinic.practice,
         claim,
         "00-" + "1".repeat(32) + "-" + "2".repeat(16) + "-01",
-        JsonMapper.shared()
-            .valueToTree(
-                Map.ofEntries(
-                    Map.entry("postingId", UUID.randomUUID()),
-                    Map.entry("claimId", claim),
-                    Map.entry("practiceId", office.clinic.practice),
-                    Map.entry("payerId", UUID.randomUUID()),
-                    Map.entry("remittanceId", UUID.randomUUID()),
-                    Map.entry("status", "1"),
-                    Map.entry("payerClaimNumber", "ZZICN1"),
-                    Map.entry("paymentDate", "2026-12-23"),
-                    Map.entry("openCents", openCents),
-                    Map.entry("adjustments", List.of()),
-                    Map.entry("lines", decided))));
+        JsonMapper.shared().valueToTree(payload));
   }
 
   private static Map<String, Object> decided(String line, Paid paid) {
@@ -133,6 +144,12 @@ class ClaimMoneyIT {
             + " ('PAYER_HAS_IT', 'DECIDED', 'NOTHING_OPEN') order by id");
   }
 
+  private List<String> figures(UUID claim) {
+    return office.rows(
+        "select concat_ws(' ', paid_cents, allowed_cents, patient_cents, denied_cents, denied_codes::text, decided_on) from claim_line where claim_id = '%s'"
+            .formatted(claim));
+  }
+
   private UUID twoLines() {
     UUID claim = office.claim(line("ZZ101", 1), line("ZZ102", 1));
     office.tell("BatchSent", office.queued(claim), Map.of());
@@ -149,11 +166,7 @@ class ClaimMoneyIT {
     assertThat(steps(claim)).containsExactly("DECIDED ADJUDICATED_PAID", "NOTHING_OPEN CLOSED");
     assertThat(office.events(claim))
         .endsWith("ClaimStateChanged ADJUDICATED_PAID", "ClaimStateChanged CLOSED");
-    assertThat(
-            office.rows(
-                "select concat_ws(' ', paid_cents, allowed_cents, patient_cents, denied_cents, denied_codes::text, decided_on) from claim_line where claim_id = '%s'"
-                    .formatted(claim)))
-        .containsExactly("10000 10000 0 0 {} 2026-12-23");
+    assertThat(figures(claim)).containsExactly("10000 10000 0 0 {} 2026-12-23");
     assertThat(
             office.rows(
                 "select pccn || ' ' || adjudicated_on from claim where id = '%s'".formatted(claim)))
@@ -191,6 +204,51 @@ class ClaimMoneyIT {
     tell(posted(claim, 9_000, new Paid(10_000, 0)), posted(claim, 0, null, new Paid(6_000, 0)));
 
     assertThat(steps(claim)).containsExactly("DECIDED ADJUDICATED_PAID", "NOTHING_OPEN CLOSED");
+  }
+
+  @Test
+  void aReversalOpensTheLinesAgain() {
+    UUID claim = office.sent();
+    tell(posted(claim, 0, new Paid(10_000, 0)));
+
+    tell(takenBack(claim, 15_000, true, new Paid(-10_000, 0)));
+
+    assertThat(office.state(claim)).isEqualTo("ADJUDICATED_PARTIAL");
+    assertThat(figures(claim)).containsExactly("");
+  }
+
+  @Test
+  void aReversalNeverClosesAClaim() {
+    UUID claim = office.sent();
+    tell(posted(claim, 0, new Paid(10_000, 0)));
+
+    tell(takenBack(claim, 0, true, new Paid(-10_000, 0)));
+
+    assertThat(office.state(claim)).isEqualTo("ADJUDICATED_PARTIAL");
+  }
+
+  @Test
+  void aReversalAndItsCorrectionInOneBatchLeaveTheCorrection() {
+    UUID claim = office.sent();
+    tell(posted(claim, 0, new Paid(10_000, 0)));
+
+    tell(
+        takenBack(claim, 15_000, true, new Paid(-10_000, 0)),
+        told(claim, 100, Map.of("kind", "CORRECTION"), new Paid(8_000, 0)));
+
+    assertThat(office.state(claim)).isEqualTo("ADJUDICATED_PAID");
+    assertThat(figures(claim)).containsExactly("8000 8000 0 0 {} 2026-12-23");
+  }
+
+  @Test
+  void theReversalOfASecondPaymentLeavesTheFirstDecision() {
+    UUID claim = office.sent();
+    tell(posted(claim, 0, new Paid(10_000, 0)));
+
+    tell(takenBack(claim, 0, false, new Paid(-10_000, 0)));
+
+    assertThat(office.state(claim)).isEqualTo("CLOSED");
+    assertThat(figures(claim)).containsExactly("10000 10000 0 0 {} 2026-12-23");
   }
 
   @ParameterizedTest

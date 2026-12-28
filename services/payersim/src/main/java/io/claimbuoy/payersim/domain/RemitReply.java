@@ -11,13 +11,28 @@ public final class RemitReply {
 
   public record Settled(Decision decision, String payerNumber) {}
 
-  public record Payment(List<Settled> claims, long tooMuchCents) {
+  public record Entry(String reason, String reference, long cents) {}
+
+  public record Payment(List<Settled> claims, long tooMuchCents, List<Entry> entries) {
     public Payment {
       claims = List.copyOf(claims);
+      entries = List.copyOf(entries);
+    }
+
+    public long claimCents() {
+      return claims.stream().mapToLong(one -> one.decision().paidCents()).sum();
+    }
+
+    private long paidCents() {
+      return claimCents() + tooMuchCents - entries.stream().mapToLong(Entry::cents).sum();
     }
   }
 
   private RemitReply() {}
+
+  public static String trace(int controlNumber, int number) {
+    return "ZZT%09d%04d".formatted(controlNumber, number);
+  }
 
   public static String to(
       SentEnvelope sent, List<Payment> payments, int controlNumber, LocalDateTime now) {
@@ -37,18 +52,29 @@ public final class RemitReply {
 
   private static List<String> payment(Payment payment, int control, int number, String day) {
     Bill first = payment.claims().getFirst().decision().bill();
-    long paid = payment.claims().stream().mapToLong(one -> one.decision().paidCents()).sum();
     List<String> set = new ArrayList<>();
     set.add("ST*835*%04d*%s".formatted(number, VERSION));
     set.add(
         "BPR*I*%s*C*ACH*CCP*01*999999999*DA*123*1009999999**01*999999999*DA*1*%s"
-            .formatted(Answers.dollars(paid + payment.tooMuchCents()), day));
-    set.add("TRN*1*ZZT%09d%04d*1009999999".formatted(control, number));
+            .formatted(Answers.dollars(payment.paidCents()), day));
+    set.add("TRN*1*%s*1009999999".formatted(trace(control, number)));
     set.add("N1*PR*" + first.payerName());
     set.add("REF*2U*" + first.payer());
     set.add("N1*PE*%s*XX*%s".formatted(first.practice(), first.npi()));
     set.add("LX*1");
     payment.claims().forEach(one -> claim(set, one));
+    payment
+        .entries()
+        .forEach(
+            one ->
+                set.add(
+                    "PLB*%s*%s1231*%s:%s*%s"
+                        .formatted(
+                            first.npi(),
+                            day.substring(0, 4),
+                            one.reason(),
+                            one.reference(),
+                            Answers.dollars(one.cents()))));
     return set;
   }
 
