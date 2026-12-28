@@ -215,14 +215,14 @@ class JdbcPostingStore implements PostingStore {
             select balance.dim_key
               from account_balance balance
              where balance.account_code = 1100
-               and balance.dim_key in (
+               and balance.dim_key = any(array(
                      select line.charge_line_id || ':' || claim.payer_id
                        from claim_ref claim
                        join claim_line_ref line on line.claim_id = claim.claim_id
                       where claim.practice_id = :practice
-                        and claim.claim_id in (
+                        and claim.claim_id = any(array(
                               select claim_id from claim_pcn_ref where pcn = any(:numbers)
-                              union all select unnest(:chosen::uuid[])))
+                              union all select unnest(:chosen::uuid[])))))
              order by balance.dim_key
                for update of balance
             """)

@@ -15,6 +15,7 @@ import static org.awaitility.Awaitility.await;
 
 import io.claimbuoy.ledger.application.Charges;
 import io.claimbuoy.ledger.application.Charges.Voided;
+import io.claimbuoy.ledger.application.PostingStore;
 import io.claimbuoy.ledger.application.PostingStore.Backlog;
 import io.claimbuoy.ledger.application.PostingStore.ProviderEntry;
 import io.claimbuoy.ledger.application.PostingStore.Share;
@@ -34,12 +35,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.context.ContextConfiguration;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -52,8 +57,15 @@ class PostRemittanceIT {
   @Autowired private Payments.Breaker breaker;
   @Autowired private RoundTrips trips;
   @Autowired private Postings postings;
+  @Autowired private PostingStore store;
   @Autowired private Charges charges;
   @Autowired private List<EventReader> readers;
+
+  @Value("${spring.flyway.url}")
+  private String ownerUrl;
+
+  @Value("${spring.flyway.password}")
+  private String ownerPassword;
 
   private Books books;
 
@@ -246,6 +258,25 @@ class PostRemittanceIT {
     assertThat(sums(books)).startsWith("1020 " + 300 * 8_000);
     assertThat(told()).hasSize(299);
     assertThat(books.difference()).isZero();
+  }
+
+  @Test
+  void theClaimsOfACompanyThatTheDatabaseHasNotCountedYetAreHeldAtOnce() {
+    JdbcClient owner =
+        JdbcClient.create(new DriverManagerDataSource(ownerUrl, "ledger_owner", ownerPassword));
+    payments.claims(payments.open(), 3, 15_000);
+    owner.sql("analyze account_balance, claim_ref, claim_line_ref, claim_pcn_ref").update();
+    payments.claims(books, 300, 15_000);
+    List<String> numbers = IntStream.rangeClosed(1, 100).mapToObj(Payments::pcn).toList();
+
+    long start = System.nanoTime();
+    books.inside(
+        () -> {
+          store.holdClaims(books.practice, numbers, List.of());
+          return null;
+        });
+
+    assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(2));
   }
 
   @Test
