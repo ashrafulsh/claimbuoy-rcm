@@ -6,6 +6,7 @@ import io.claimbuoy.payersim.application.Adjudication;
 import io.claimbuoy.payersim.application.AuthorizationDesk;
 import io.claimbuoy.payersim.application.AuthorizationStore;
 import io.claimbuoy.payersim.application.ClaimStore;
+import io.claimbuoy.payersim.application.DebtStore;
 import io.claimbuoy.payersim.application.Mailbox;
 import io.claimbuoy.payersim.application.PartnerDesk;
 import io.claimbuoy.payersim.application.Silence;
@@ -61,12 +62,13 @@ class SimulatorConfiguration {
   @Bean
   Adjudication adjudication(
       Mailbox mailbox,
+      DebtStore debts,
       Clock clock,
       @Value("${claimbuoy.pay-after}") Duration payAfter,
       @Value("classpath:prices.csv") Resource prices)
       throws IOException {
     return new Adjudication(
-        mailbox, PriceBook.of(prices.getContentAsString(US_ASCII)), payAfter, clock);
+        mailbox, debts, PriceBook.of(prices.getContentAsString(US_ASCII)), payAfter, clock);
   }
 
   @Bean
