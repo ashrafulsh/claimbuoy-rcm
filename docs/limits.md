@@ -61,7 +61,10 @@ What ClaimBuoy does not do, so that nobody has to find out by surprise.
 
 ## Posting
 
-- Takebacks, interest, fees and answers of a second insurer are put aside, and nobody can solve them, until ClaimBuoy can book them. Their money is on 2100.
+- Answers of a second insurer are put aside, and nobody can solve them, until ClaimBuoy can book them. Their money is on 2100.
+- A takeback of a payment that never was in ClaimBuoy waits on 2100. It cannot be written off yet.
+- Tasks about takebacks without a reason, amounts that were carried on and fees are kept in the database. No page shows them yet.
+- An amount that is carried to the next remittance is found by the number of the payment, else by the same amount. When it comes back in parts, it stays open.
 - **Nobody can give up more by hand than the file does.** That needs a second person, and the way to ask one comes with the write-offs.
 - A claim that is put aside because its number is not known is tried again every minute for one hour. After that a person chooses the claim.
 - A search for a claim that is meant shows 20 claims at most, and only those to the insurer that paid.
