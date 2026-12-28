@@ -14,8 +14,6 @@ import io.claimbuoy.platform.audit.Audited;
 import io.claimbuoy.platform.web.Faults;
 import io.claimbuoy.platform.web.Page;
 import io.claimbuoy.platform.web.Problems;
-import java.time.DateTimeException;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -42,7 +40,7 @@ public class JournalViews {
         .unless(Faults.isInCalendar(wanted.to()), "#/to", CALENDAR)
         .raise();
     int size = Page.size(limit);
-    List<Head> found = reads.page(wanted, place(cursor), size + 1);
+    List<Head> found = reads.page(wanted, Place.of(cursor), size + 1);
     looked(wanted.practice(), wanted.encounter(), Math.min(found.size(), size));
     return Page.of(found, size, one -> one.day() + " " + one.id());
   }
@@ -78,22 +76,5 @@ public class JournalViews {
             Objects.requireNonNullElse(encounter, practice),
             practice)
         .with(AuditField.COUNT, count);
-  }
-
-  private static Place place(String cursor) {
-    String after = Page.after(cursor);
-    if (after.isEmpty()) {
-      return null;
-    }
-    String[] parts = after.split(" ", 2);
-    try {
-      LocalDate day = LocalDate.parse(parts[0]);
-      if (Faults.isInCalendar(day)) {
-        return new Place(day, UUID.fromString(parts[parts.length - 1]));
-      }
-    } catch (DateTimeException | IllegalArgumentException wrong) {
-      throw Page.wrongCursor();
-    }
-    throw Page.wrongCursor();
   }
 }

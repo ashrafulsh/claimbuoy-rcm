@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DepositMatched",
+  "description": "A deposit on the bank account is the payment of a remittance. The money moved from clearing to the bank.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "depositId",
+    "attempt",
+    "practiceId",
+    "payerId",
+    "remittanceId",
+    "depositDate",
+    "cents"
+  ],
+  "properties": {
+    "depositId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "attempt": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Above 1 when a person took an earlier match back"
+    },
+    "practiceId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "payerId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "remittanceId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "depositDate": {
+      "type": "string",
+      "format": "date"
+    },
+    "cents": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}

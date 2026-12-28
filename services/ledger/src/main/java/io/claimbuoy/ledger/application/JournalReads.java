@@ -3,6 +3,9 @@ package io.claimbuoy.ledger.application;
 import io.claimbuoy.ledger.domain.Account;
 import io.claimbuoy.ledger.domain.EntryKind;
 import io.claimbuoy.ledger.domain.JournalLine;
+import io.claimbuoy.platform.web.Faults;
+import io.claimbuoy.platform.web.Page;
+import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -14,7 +17,25 @@ public interface JournalReads {
   record Wanted(
       UUID practice, UUID encounter, UUID claim, Account account, LocalDate from, LocalDate to) {}
 
-  record Place(LocalDate day, UUID id) {}
+  record Place(LocalDate day, UUID id) {
+
+    static Place of(String cursor) {
+      String after = Page.after(cursor);
+      if (after.isEmpty()) {
+        return null;
+      }
+      String[] parts = after.split(" ", 2);
+      try {
+        LocalDate day = LocalDate.parse(parts[0]);
+        if (Faults.isInCalendar(day)) {
+          return new Place(day, UUID.fromString(parts[parts.length - 1]));
+        }
+      } catch (DateTimeException | IllegalArgumentException wrong) {
+        throw Page.wrongCursor();
+      }
+      throw Page.wrongCursor();
+    }
+  }
 
   record Head(
       UUID id,

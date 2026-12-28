@@ -1,5 +1,6 @@
 package io.claimbuoy.ledger.adapter.out.messaging;
 
+import io.claimbuoy.ledger.application.DepositStore.Pair;
 import io.claimbuoy.ledger.application.JournalStore.Dated;
 import io.claimbuoy.ledger.application.MoneyEvents;
 import io.claimbuoy.ledger.domain.Dimensions;
@@ -57,6 +58,15 @@ class MoneyMessages implements MoneyEvents {
       UUID reversesEntryId,
       List<Line> lines) {}
 
+  private record DepositMatched(
+      UUID depositId,
+      int attempt,
+      UUID practiceId,
+      UUID payerId,
+      UUID remittanceId,
+      LocalDate depositDate,
+      long cents) {}
+
   private record PeriodChanged(UUID practiceId, LocalDate month) {}
 
   private final Outbox outbox;
@@ -69,6 +79,28 @@ class MoneyMessages implements MoneyEvents {
   public void posted(Map<UUID, Dated> entries) {
     outbox.publish(
         entries.entrySet().stream().map(one -> message(one.getKey(), one.getValue())).toList());
+  }
+
+  @Override
+  public void matched(List<Pair> pairs) {
+    outbox.publish(
+        pairs.stream()
+            .map(
+                one ->
+                    new Message(
+                        TOPIC,
+                        "DepositMatched",
+                        one.remittance(),
+                        one.practice(),
+                        new DepositMatched(
+                            one.deposit(),
+                            one.attempt(),
+                            one.practice(),
+                            one.payer(),
+                            one.remittance(),
+                            one.day(),
+                            one.cents())))
+            .toList());
   }
 
   @Override

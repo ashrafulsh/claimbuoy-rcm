@@ -15,12 +15,16 @@ security:
 tags:
   - name: DeadLetters
     description: Messages between the services that could not be handled
+  - name: Deposits
+    description: Money on the bank account, and the payment of a payer it belongs to
   - name: Journal
     description: Entries with two sides that nobody can change, and the balances they add up to
   - name: Periods
     description: The months of a practice, open or closed
   - name: PostingExceptions
     description: Claims of a payer that could not be posted without a person
+  - name: Postings
+    description: How far the payments of payers are booked
   - name: VoidChecks
     description: What stands in the way when a visit is taken back
 paths:
@@ -217,6 +221,160 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/PostingExceptionDetail" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/ledger/v1/postings:
+    get:
+      tags: [Postings]
+      operationId: listPostings
+      summary: Payments of payers in the ledger, the latest first
+      x-permission: posting.read
+      parameters:
+        - { $ref: "#/components/parameters/PracticeId" }
+        - { name: late, in: query, description: "Only those that are booked, and more than 4 business days old without a deposit", schema: { type: boolean, default: false } }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PostingPage" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/ledger/v1/postings/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Postings]
+      operationId: getPosting
+      summary: How far one payment is booked. The id is that of the remittance.
+      x-permission: posting.read
+      responses:
+        "200":
+          description: The payment
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Posting" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/ledger/v1/deposits:
+    get:
+      tags: [Deposits]
+      operationId: listDeposits
+      summary: Deposits of a practice, the latest first
+      x-permission: posting.read
+      parameters:
+        - { $ref: "#/components/parameters/PracticeId" }
+        - { name: state, in: query, description: Only this state, schema: { $ref: "#/components/schemas/DepositState" } }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DepositPage" }
+        default: { $ref: "#/components/responses/Refused" }
+    post:
+      tags: [Deposits]
+      operationId: addDeposit
+      summary: Write down one deposit
+      description: >-
+        It finds its payment at once when the number and the amount are the same, the days are at most 3 business days apart and
+        nothing else fits. A second call finds the deposit and answers 409.
+      x-permission: posting.write
+      x-repeatable: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewDeposit" }
+      responses:
+        "201":
+          description: The deposit, matched or open
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Deposit" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/ledger/v1/deposits/imports:
+    post:
+      tags: [Deposits]
+      operationId: loadDeposits
+      summary: Load deposits from a file of the bank
+      description: >-
+        The columns are date, amount and reference, with at most 5,000 rows. One wrong row refuses the whole file. A deposit that is
+        known already is left alone, so the same file can be loaded again.
+      x-permission: posting.write
+      x-repeatable: true
+      parameters:
+        - { $ref: "#/components/parameters/PracticeId" }
+      requestBody:
+        description: The file. An empty one is answered like any other wrong file.
+        content:
+          text/csv:
+            schema: { type: string, format: binary }
+      responses:
+        "200":
+          description: What was added, or the first 100 wrong rows
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DepositsLoaded" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/ledger/v1/deposits/{id}/postings:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [Deposits]
+      operationId: listDepositCandidates
+      summary: Payments this open deposit could belong to. They have the same amount and no deposit.
+      x-permission: posting.read
+      responses:
+        "200":
+          description: Up to 20 payments, first those with the same number, then the nearest day
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DepositCandidates" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/ledger/v1/deposits/{id}/match:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Deposits]
+      operationId: matchDeposit
+      summary: Say which payment a deposit is. The money moves from clearing to the bank.
+      x-permission: posting.write
+      x-repeatable: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DepositMatch" }
+      responses:
+        "200":
+          description: Matched. A second call answers 409.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Deposit" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/ledger/v1/deposits/{id}/unmatch:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Deposits]
+      operationId: unmatchDeposit
+      summary: Take a match back, with a reason
+      description: The entry gets its mirror, and both sides are open again. Only a person matches this deposit from now on.
+      x-permission: posting.write
+      x-repeatable: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UnmatchReason" }
+      responses:
+        "200":
+          description: Open again. A second call answers 409.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Deposit" }
         default: { $ref: "#/components/responses/Refused" }
   /internal/v1/void-checks:
     post:
@@ -613,6 +771,111 @@ components:
           description: For CHOOSE_LINES and POST_BY_HAND
           items: { $ref: "#/components/schemas/SolveLine" }
         note: { type: string, minLength: 1, maxLength: 500, pattern: '^[^\x00-\x1f\x7f]+$', description: "At least 10 characters for POST_BY_HAND and DISMISS" }
+    PostingState:
+      type: string
+      description: "STAGING waits for claims of the file, POSTING books them. Later the payment is booked, with claims that wait for a person or without."
+      enum: [STAGING, POSTING, POSTED, POSTED_WITH_EXCEPTIONS, POSTED_WITH_DIFFERENCE, UNPOSTED]
+    Posting:
+      type: object
+      required: [remittanceId, practiceId, trace, paymentDate, totalCents, claimCount, staged, posted, parked, state]
+      properties:
+        remittanceId: { type: string, format: uuid }
+        practiceId: { type: string, format: uuid }
+        payerName: { type: string }
+        trace: { type: string, description: Number of the payment }
+        paymentDate: { type: string, format: date }
+        totalCents: { type: integer, format: int64 }
+        claimCount: { type: integer, format: int32, minimum: 0 }
+        staged: { type: integer, format: int32, minimum: 0, description: Claims that have arrived }
+        posted: { type: integer, format: int32, minimum: 0, description: Claims that are booked }
+        parked: { type: integer, format: int32, minimum: 0, description: Claims that wait for a person }
+        state: { $ref: "#/components/schemas/PostingState" }
+        depositDate: { type: string, format: date, description: "The day on the bank account, when the deposit is known" }
+    PostingPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Posting" }
+        next: { type: string }
+    DepositState:
+      type: string
+      enum: [OPEN, MATCHED]
+    DepositProblem:
+      type: string
+      description: Why an open deposit has no payment yet
+      enum: [NO_PAYMENT, OTHER_AMOUNT, HAS_DEPOSIT, NOT_POSTED, CHOICE, TAKEN_BACK]
+    Deposit:
+      type: object
+      required: [id, practiceId, depositDate, cents, reference, state]
+      properties:
+        id: { type: string, format: uuid }
+        practiceId: { type: string, format: uuid }
+        depositDate: { type: string, format: date }
+        cents: { type: integer, format: int64, minimum: 1 }
+        reference: { type: string, description: The number the bank shows }
+        state: { $ref: "#/components/schemas/DepositState" }
+        problem: { $ref: "#/components/schemas/DepositProblem" }
+        posting: { $ref: "#/components/schemas/DepositPosting" }
+    DepositPosting:
+      type: object
+      description: The payment a matched deposit belongs to
+      required: [remittanceId, trace, paymentDate]
+      properties:
+        remittanceId: { type: string, format: uuid }
+        trace: { type: string }
+        paymentDate: { type: string, format: date }
+        payerName: { type: string }
+    DepositPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Deposit" }
+        next: { type: string }
+    DepositCandidates:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 20
+          items: { $ref: "#/components/schemas/Posting" }
+    NewDeposit:
+      type: object
+      required: [practiceId, depositDate, cents, reference]
+      properties:
+        practiceId: { type: string, format: uuid }
+        depositDate: { type: string, format: date, description: Today or earlier }
+        cents: { type: integer, format: int64, minimum: 1, maximum: 9999999999 }
+        reference: { type: string, minLength: 1, maxLength: 50, pattern: '^[^\x00-\x1f\x7f]+$' }
+    DepositMatch:
+      type: object
+      required: [remittanceId]
+      properties:
+        remittanceId: { type: string, format: uuid }
+    UnmatchReason:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 10, maxLength: 500, pattern: '^[^\x00-\x1f\x7f]+$' }
+    DepositsLoaded:
+      type: object
+      required: [rows, added, known, matched, badRows]
+      properties:
+        rows: { type: integer, format: int32 }
+        added: { type: integer, format: int32, description: Deposits that are new }
+        known: { type: integer, format: int32, description: Deposits that were written down before }
+        matched: { type: integer, format: int32, description: New deposits that found their payment }
+        badRows: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/BadRow" } }
+    BadRow:
+      type: object
+      required: [detail]
+      properties:
+        line: { type: integer, format: int64 }
+        detail: { type: string }
     VoidQuestion:
       type: object
       required: [encounterId]

@@ -22,6 +22,7 @@ public enum AuditSubject {
   RULE_SET("rule-sets"),
   JOURNAL_ENTRY("entries"),
   POSTING_EXCEPTION("posting-exceptions"),
+  DEPOSIT("deposits"),
   PERIOD("periods"),
   PARTNER("partners"),
   FILE("files"),

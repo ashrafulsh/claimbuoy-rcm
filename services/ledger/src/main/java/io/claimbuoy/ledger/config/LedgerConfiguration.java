@@ -1,6 +1,8 @@
 package io.claimbuoy.ledger.config;
 
 import io.claimbuoy.ledger.application.Charges;
+import io.claimbuoy.ledger.application.DepositStore;
+import io.claimbuoy.ledger.application.Deposits;
 import io.claimbuoy.ledger.application.ExceptionStore;
 import io.claimbuoy.ledger.application.Journal;
 import io.claimbuoy.ledger.application.JournalReads;
@@ -14,7 +16,9 @@ import io.claimbuoy.ledger.application.PeriodStore;
 import io.claimbuoy.ledger.application.Periods;
 import io.claimbuoy.ledger.application.PostingEvents;
 import io.claimbuoy.ledger.application.PostingExceptions;
+import io.claimbuoy.ledger.application.PostingReads;
 import io.claimbuoy.ledger.application.PostingStore;
+import io.claimbuoy.ledger.application.PostingViews;
 import io.claimbuoy.ledger.application.Postings;
 import io.claimbuoy.ledger.application.PracticeDays;
 import io.claimbuoy.platform.audit.Audit;
@@ -54,6 +58,23 @@ class LedgerConfiguration {
       PostingEvents events,
       Audit audit) {
     return new PostingExceptions(exceptions, postings, journal, events, audit);
+  }
+
+  @Bean
+  PostingViews postingViews(PostingReads reads, PracticeDays practices, Clock clock) {
+    return new PostingViews(reads, practices, clock);
+  }
+
+  @Bean
+  Deposits deposits(
+      DepositStore store,
+      PostingReads postings,
+      PracticeDays practices,
+      Journal journal,
+      MoneyEvents events,
+      Audit audit,
+      Clock clock) {
+    return new Deposits(store, postings, practices, journal, events, audit, clock);
   }
 
   @Bean
