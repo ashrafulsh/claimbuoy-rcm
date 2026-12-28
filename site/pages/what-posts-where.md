@@ -81,3 +81,28 @@ The page **Payments that wait** shows the claim of the insurer beside ours. A so
 | Paid in part | a line was denied, or has no answer yet |
 | Denied | every line was denied |
 | Closed | the insurer owes nothing more for the claim |
+
+## When the money arrives
+
+The remittance is a promise. The deposit is the money on the bank account. Both have the same number, and the page **Deposits** brings them together:
+
+| Account | Debit | Credit |
+|---|---|---|
+| 1010 Bank | 80.00 | |
+| 1020 Promised by insurers | | 80.00 |
+
+After that, account 1020 of this remittance is zero. A remittance that pays nothing needs no deposit.
+
+A deposit is matched by itself when three things fit: the number, the amount, and the days, which are at most 3 business days apart. Business days are Monday to Friday. The match is made when the deposit is written down, or within a minute after the payment was booked.
+
+| List | What stands there |
+|---|---|
+| Unknown | Deposits without a payment, each with its reason. A person can choose a booked payment of the same amount. |
+| Late | Payments that are booked for 4 business days or longer without a deposit. Ask the insurer, or look at the statement of the bank. |
+| Matched | Deposits with their payment. **Unmatch** books the opposite entry, asks for a reason, and both sides wait again. |
+
+After **Unmatch** a deposit is never matched by itself again, because a person has decided.
+
+## Before a month is closed
+
+A month cannot be closed while a claim or an entry that belongs to one of its payments still waits for a person. Its money would stay on 2100 in a month that nobody may change.

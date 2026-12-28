@@ -28,6 +28,7 @@ Only invented people are in this repository. A member id of the demo starts with
 | Why a visit was taken back | `billing.encounter`; the audit trail says only that a reason was given | it is free text | clear |
 | Amounts, payer, day of service and ids of a visit in the journal, its balances and the topic `cb.ledger.money.v1` | `ledger.journal_line`, `account_balance` | no name | clear, never changed or removed |
 | Answer of a payer to one claim: claim numbers, codes and amounts | `ledger.remit_claim_posting`, `posting_exception` | no name | clear |
+| Day, amount and number of a deposit on the bank account | `ledger.deposit` | no name | clear, never removed |
 | Day of a planned visit | `billing.planned_visit` | no name | clear, removed 30 days after the day |
 
 `ledger` holds the number of a patient and never a name. When it prints a statement it asks `billing` for the name and the address, and no other service may ask that.

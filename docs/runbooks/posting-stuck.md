@@ -21,7 +21,8 @@ scripts/sql.sh --tenant A ledger "select remittance_id, state, claim_count, stag
 | `STAGING`, `staged` below `claim_count` | Messages about claims are missing. | Look for them in [the messages that were put aside](dead-letters.md) and press **Replay**. Posting begins by itself when the last one is there. |
 | `STAGING`, no `told_at` | The message that ends the remittance is missing. | The same. |
 | `POSTING`, `posted` grows | A large file. | Wait. |
-| `POSTING`, `posted` stands still | The job stopped. It is tried again five times. After that it lies in **Messages**. | Repair the cause that the log of `ledger` names, then press **Replay**. The job goes on after the last claim that it booked. No claim is booked twice. |
+| `POSTING`, `posted` stands still after a restart of `ledger` | The old run has to be silent for 2 minutes before a new one goes on. | Wait 5 minutes. |
+| `POSTING`, `posted` stands still for longer | The job stopped. It is tried again five times. After that it lies in **Messages**. | Repair the cause that the log of `ledger` names, then press **Replay**. The job goes on after the last claim that it booked. No claim is booked twice. |
 | `POSTED_WITH_DIFFERENCE` | This should be impossible. Account 1020 of the remittance is not the payment. | Do not match a deposit. Compare the entries with the file, see below, and call a developer. |
 
 ```

@@ -65,10 +65,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - The simulator pays. It answers each claim by the contracts of the demo, and the last digits of the member id make it deny, bundle, split, send twice or send a wrong total.
 - Payments are booked by themselves, claim by claim: paid, written down by contract, owed by the patient. A denied amount stays open at the insurer. A claim that does not fit is put aside with its reason, its money is booked on 2100, and the rest of the file goes on. A job that is stopped goes on where it was. [What posts where](site/pages/what-posts-where.md), [ADR-010](docs/adr/010-a-denial-books-nothing.md)
 - Page for payments that wait, grouped by reason with their money and age. The claim of the payer stands beside ours. A person chooses the claim or the lines, tries again after a reason got its meaning, accepts an overpayment, posts by hand within what the file gives up, or dismisses a claim without money. A claim that arrives within an hour after its payment is booked by itself. [What posts where](site/pages/what-posts-where.md)
+- Deposits, written by hand or loaded from a file. A deposit finds its payment by number, amount and day, and moves the money from 1020 to 1010. What does not fit waits for a person, a match can be taken back with a reason, and payments without a deposit are listed after 4 business days. [What posts where](site/pages/what-posts-where.md)
+- A payment of a payer shows how many of its claims are booked. A month with payments that wait for a person cannot be closed.
 - A claim shows whether it is paid, paid in part or denied, and closes when the insurer owes nothing more.
 
 ### Fixed
 
+- A file of a partner that is handed in by hand may have 50 MB, as the page says. The gateway refused it above 1 MB.
 - An empty choice in an address, like `?state=`, is refused with 400. It was taken as no filter, so the answer held more than was asked for.
 - The address of a page answers 200 when it is opened directly. Pages added after the first ones were shown with the status 404.
 - Two equal requests with the same `Idempotency-Key`, the second one in the instant the first one was saved: the second ran again and could be refused with 422. It now gets the first answer.

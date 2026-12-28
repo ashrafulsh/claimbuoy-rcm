@@ -68,6 +68,10 @@ What ClaimBuoy does not do, so that nobody has to find out by surprise.
 - What was solved cannot be undone on the page yet.
 - The number of a claim finds the claim only for the insurer that it was sent to.
 - A remittance without lines, only with totals of the claim, is put aside.
+- **A deposit is matched by itself only when number and amount are equal and the days are at most 3 business days apart.** Business days are Monday to Friday; there is no calendar of holidays.
+- One deposit belongs to one payment. A sum at the bank that covers several payments cannot be split.
+- A deposit that was typed wrongly cannot be removed. It stays under **Unknown** and moves no money.
+- There is no connection to a bank. Deposits come by hand or from a CSV file.
 - More than 100 claims of one remittance that break the program stop the job. That many point to a fault of ours.
 
 ## Ledger
