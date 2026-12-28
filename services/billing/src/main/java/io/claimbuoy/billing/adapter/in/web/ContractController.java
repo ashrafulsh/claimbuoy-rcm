@@ -33,6 +33,7 @@ import io.claimbuoy.billing.application.Prices.WantedLine;
 import io.claimbuoy.billing.domain.Contract.Head;
 import io.claimbuoy.billing.domain.pricing.Method;
 import io.claimbuoy.billing.domain.pricing.Term;
+import io.claimbuoy.platform.files.SentFile;
 import io.claimbuoy.platform.web.EntityTags;
 import io.claimbuoy.platform.web.Page;
 import java.math.BigDecimal;
