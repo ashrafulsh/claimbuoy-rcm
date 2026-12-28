@@ -23,5 +23,7 @@ public interface PeriodStore {
 
   boolean close(UUID id, int version, UUID actor);
 
+  boolean hasOpenExceptions(UUID practice, LocalDate month);
+
   boolean reopen(UUID id, int version, String reason, UUID actor);
 }

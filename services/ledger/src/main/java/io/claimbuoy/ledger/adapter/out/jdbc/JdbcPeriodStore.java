@@ -64,6 +64,29 @@ class JdbcPeriodStore implements PeriodStore {
   }
 
   @Override
+  public boolean hasOpenExceptions(UUID practice, LocalDate month) {
+    return database
+        .sql(
+            """
+            select exists (
+              select from posting_exception problem
+                join remit_posting payment on payment.remittance_id = problem.remittance_id
+                left join remit_claim_posting claim on claim.id = problem.remit_claim_posting_id
+                left join provider_adjustment provider
+                  on provider.id = problem.provider_adjustment_id
+                left join journal_entry entry
+                  on entry.id = coalesce(claim.entry_id, provider.entry_id)
+               where problem.practice_id = :practice and problem.state = 'OPEN'
+                 and date_trunc('month', coalesce(entry.effective_on, payment.payment_date))::date
+                       = :month)
+            """)
+        .param("practice", practice)
+        .param("month", month)
+        .query(Boolean.class)
+        .single();
+  }
+
+  @Override
   public boolean reopen(UUID id, int version, String reason, UUID actor) {
     return database
             .sql(

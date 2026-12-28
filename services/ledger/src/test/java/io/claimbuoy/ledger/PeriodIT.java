@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.claimbuoy.ledger.application.Journal;
+import io.claimbuoy.ledger.application.PostingStore.State;
 import io.claimbuoy.ledger.domain.EntryKind;
 import io.claimbuoy.platform.web.Page;
 import io.claimbuoy.testkit.EventContract;
@@ -26,6 +27,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -34,6 +36,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @ContextConfiguration(initializers = LedgerServices.class)
+@Import(Payments.class)
 class PeriodIT {
 
   private static final HttpClient HTTP = HttpClient.newHttpClient();
@@ -45,6 +48,7 @@ class PeriodIT {
   @Autowired private JdbcClient database;
   @Autowired private TransactionTemplate transaction;
   @Autowired private Journal journal;
+  @Autowired private Payments payments;
 
   private Books books;
   private String finance;
@@ -96,6 +100,34 @@ class PeriodIT {
     assertThat(post(period("2026-11-01"), "close", "1", "").problem()).isEqualTo("period-closed");
     assertThat(post(period("2026-11-01"), "reopen", "1", "{\"reason\":\" \"}").status())
         .isEqualTo(422);
+  }
+
+  @Test
+  void openExceptionBlocksClose() {
+    LocalDate paid = LocalDate.of(2026, 10, 30);
+    UUID remittance =
+        payments.stage(books, paid, List.of(Payments.gv01(1), Payments.nothingPaid(2)));
+    payments.untilSettled(books, remittance, State.POSTED_WITH_EXCEPTIONS);
+    postOn(NOVEMBER);
+    String october = period("2026-10-01");
+
+    assertThat(post(october, "close", "0", "").problem()).isEqualTo("exceptions-open");
+    assertThat(books.rows("select state || version from fiscal_period where month = '2026-10-01'"))
+        .containsExactly("OPEN0");
+    assertThat(post(period("2026-11-01"), "close", "0", "").status()).isEqualTo(200);
+    solve("8000");
+    assertThat(post(october, "close", "0", "").problem()).isEqualTo("exceptions-open");
+    solve("0");
+    assertThat(post(october, "close", "0", "").status()).isEqualTo(200);
+  }
+
+  private void solve(String cents) {
+    books.change(
+        """
+        update posting_exception set state = 'SOLVED', solved_at = now(), solution = 'RETRIED'
+         where amount_cents =
+        """
+            + cents);
   }
 
   @Test
