@@ -16,6 +16,7 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class ProtectionIT extends EdgeTest {
@@ -89,7 +90,7 @@ class ProtectionIT extends EdgeTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {Billing.SLOW_LIST, Billing.SLOW_FEES})
+  @ValueSource(strings = {Billing.SLOW_LIST, Billing.SLOW_FEES, Billing.SLOW_EXCHANGE})
   void aFileMayBeLargeAndTakeItsTime(String path) {
     Browser browser = signedIn();
 
@@ -100,8 +101,12 @@ class ProtectionIT extends EdgeTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {Billing.SLOW_LIST, Billing.SLOW_FEES})
-  void aFileIsLimitedToo(String path) throws IOException {
+  @CsvSource({
+    Billing.SLOW_LIST + ", 200",
+    Billing.SLOW_FEES + ", 200",
+    Billing.SLOW_EXCHANGE + ", 50"
+  })
+  void aFileIsLimitedToo(String path, long megabytes) throws IOException {
     Browser browser = signedIn();
     String request =
         "POST %s HTTP/1.1\r\nHost: localhost:%d\r\nOrigin: %s\r\nX-CB-CSRF: %s\r\nCookie: %s=%s\r\nContent-Length: %d\r\nConnection: close\r\n\r\n"
@@ -112,7 +117,7 @@ class ProtectionIT extends EdgeTest {
                 browser.csrf(),
                 Browser.SESSION,
                 browser.session(),
-                200L * 1024 * 1024 + 1);
+                megabytes * 1024 * 1024 + 1);
 
     try (Socket socket = new Socket(InetAddress.getLoopbackAddress(), LocalService.edgePort())) {
       socket.getOutputStream().write(request.getBytes(StandardCharsets.US_ASCII));

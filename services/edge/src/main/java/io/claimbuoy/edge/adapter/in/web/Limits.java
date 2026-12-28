@@ -15,10 +15,10 @@ import reactor.core.publisher.Mono;
 @Component
 class Limits {
 
-  private static final long LARGEST_BODY = 1024 * 1024;
-  private static final long LARGEST_FILE = 200 * LARGEST_BODY;
-  private static final Pattern FILE =
+  private static final long MEGABYTE = 1024 * 1024;
+  private static final Pattern LIST =
       Pattern.compile("/api/billing/v1/(code-sets|fee-schedules)/[0-9a-f-]{36}/file");
+  private static final String EXCHANGED_FILE = "/api/edi/v1/files";
   private static final Set<HttpMethod> WITH_BODY =
       Set.of(HttpMethod.POST, HttpMethod.PUT, HttpMethod.PATCH);
 
@@ -54,12 +54,14 @@ class Limits {
 
   private static void checkSize(ServerHttpRequest request) {
     long length = request.getHeaders().getContentLength();
-    boolean file = FILE.matcher(request.getPath().value()).matches();
-    if (length > (file ? LARGEST_FILE : LARGEST_BODY)) {
+    int most = megabytes(request.getPath().value());
+    if (length > most * MEGABYTE) {
       throw Problems.refusal(
           HttpStatus.CONTENT_TOO_LARGE,
           "body-too-large",
-          file ? "A file has at most 200 megabytes." : "Send at most one megabyte at a time.");
+          most == 1
+              ? "Send at most one megabyte at a time."
+              : "A file has at most " + most + " megabytes.");
     }
     if (length < 0
         && WITH_BODY.contains(request.getMethod())
@@ -67,5 +69,12 @@ class Limits {
       throw Problems.refusal(
           HttpStatus.LENGTH_REQUIRED, "length-missing", "Say how long the body is.");
     }
+  }
+
+  private static int megabytes(String path) {
+    if (LIST.matcher(path).matches()) {
+      return 200;
+    }
+    return EXCHANGED_FILE.equals(path) ? 50 : 1;
   }
 }

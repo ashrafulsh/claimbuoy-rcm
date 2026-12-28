@@ -37,6 +37,8 @@ final class Billing {
   static final String SLOW_FEES =
       "/api/billing/v1/fee-schedules/01941f29-7c00-7000-8000-00000000000c/file";
 
+  static final String SLOW_EXCHANGE = "/api/edi/v1/files";
+
   static final String SLOW_COVERAGE =
       "/api/billing/v1/coverages/01941f29-7c00-7000-8000-00000000000c/eligibility-checks";
   static final String SLOW_STATUS =
@@ -55,6 +57,7 @@ final class Billing {
       server.createContext("/internal/v1/session-events", Billing::sessionEvent);
       server.createContext(SLOW_LIST, Billing::readsSlowly);
       server.createContext(SLOW_FEES, Billing::readsSlowly);
+      server.createContext(SLOW_EXCHANGE, Billing::readsSlowly);
       server.createContext(SLOW_COVERAGE, Billing::readsSlowly);
       server.createContext(SLOW_STATUS, Billing::readsSlowly);
       server.createContext("/api/billing/v1/me", Billing::headers);
