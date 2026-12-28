@@ -1,5 +1,16 @@
 import { useId, useState } from 'react'
-import { useListClaimCandidates, type ClaimCandidate, type ClaimCandidates, type FileClaim, type OwnClaim, type OwnLine, type SolveAction, type SolveRequest } from '../../target/generated/ledger'
+import {
+  useListClaimCandidates,
+  useListOriginals,
+  type ClaimCandidate,
+  type ClaimCandidates,
+  type FileClaim,
+  type OriginalChoices,
+  type OwnClaim,
+  type OwnLine,
+  type SolveAction,
+  type SolveRequest,
+} from '../../target/generated/ledger'
 import { ActionButton, Amount, ConfirmAction, FormField, FormPage, Input, MoneyInput, Select, showMoney, useField, useSettled, useSettings } from '../ui'
 
 const SHORTEST_NOTE = 10
@@ -48,6 +59,36 @@ function ChooseClaim({ id, solve }: { id: string; solve: Solve }) {
       </div>
       {error ? <p role="alert">{error.message}</p> : null}
       <ActionButton action="Use this claim" running="Booking" disabled={!chosen} onAct={() => solve({ action: 'CHOOSE_CLAIM', ...(chosen ? { claimId: chosen.id } : {}) })} />
+    </section>
+  )
+}
+
+function ChooseOriginal({ id, solve }: { id: string; solve: Solve }) {
+  const { locale } = useSettings()
+  const field = useId()
+  const [chosen, setChosen] = useState<string>()
+  const { data, error, isFetching } = useListOriginals<OriginalChoices, Error>(id)
+  const items = data?.items ?? []
+  return (
+    <section>
+      <h2>Choose the payment that is taken back</h2>
+      <p>The list has the payments of the same amount for this claim, the last one first.</p>
+      <div className="cb-field cb-form">
+        <label htmlFor={field}>Payment</label>
+        <Select
+          id={field}
+          value={chosen ?? null}
+          loading={isFetching}
+          notFoundContent={isFetching ? 'Looking' : 'No payment fits'}
+          options={items.map((one) => ({
+            value: one.id,
+            label: [one.trace, one.paymentDate, showMoney(one.paidCents, locale), ...(one.waiting ? ['waits for a person itself'] : [])].join(', '),
+          }))}
+          onChange={setChosen}
+        />
+      </div>
+      {error ? <p role="alert">{error.message}</p> : null}
+      <ActionButton action="Take this payment back" running="Booking" disabled={!chosen} onAct={() => solve({ action: 'CHOOSE_ORIGINAL', ...(chosen ? { originalId: chosen } : {}) })} />
     </section>
   )
 }
@@ -118,7 +159,7 @@ function ByHand({ file, claim, solve }: { file: FileClaim; claim: OwnClaim; solv
             <div className="cb-pair">
               {PARTS.map(([part, label]) => (
                 <FormField key={part} name={['lines', at, part]} label={label}>
-                  <MoneyInput signed={file.paidCents < 0} />
+                  <MoneyInput signed={file.paidCents < 0 || file.status === '22'} />
                 </FormField>
               ))}
             </div>
@@ -150,6 +191,7 @@ export function Ways({ id, actions, file, claim, solve }: WaysProps) {
   return (
     <>
       {has('CHOOSE_CLAIM') ? <ChooseClaim id={id} solve={solve} /> : null}
+      {has('CHOOSE_ORIGINAL') ? <ChooseOriginal id={id} solve={solve} /> : null}
       {has('CHOOSE_LINES') && claim ? <ChooseLines file={file} claim={claim} solve={solve} /> : null}
       {has('POST_BY_HAND') && claim ? <ByHand file={file} claim={claim} solve={solve} /> : null}
       {has('RETRY') || has('ACCEPT_OVERPAYMENT') || has('DISMISS') ? (

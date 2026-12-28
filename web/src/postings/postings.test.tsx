@@ -125,6 +125,26 @@ test('a claim is chosen from those that fit or searched by its number', async ()
   })
 })
 
+test('a person says which payment the payer takes back', async () => {
+  const calls = serve({
+    [ME]: [200, poster],
+    [`GET ${API}/x-1`]: [200, detail({ actions: ['CHOOSE_ORIGINAL', 'RETRY'], file: { ...FILE, status: '22', paidCents: -8_000 } }, { reason: 'REVERSAL_WITHOUT_ORIGINAL', codes: [], cents: -8_000 })],
+    [`GET ${API}/x-1/originals`]: [200, { items: [{ id: 'p-1', trace: 'ZZTRACE0', paymentDate: '2026-12-20', paidCents: 8_000, waiting: true }] }],
+    [`POST ${API}/x-1/solve`]: [200, solved],
+  })
+  openApp('/posting/exceptions/x-1')
+
+  const take = await screen.findByRole<HTMLButtonElement>('button', { name: 'Take this payment back' })
+  expect(take.disabled).toBe(true)
+  await userEvent.click(screen.getByRole('combobox', { name: 'Payment' }))
+  await userEvent.click(await screen.findByText('ZZTRACE0, 2026-12-20, $80.00, waits for a person itself'))
+  await userEvent.click(take)
+
+  await waitFor(() => {
+    expect(calls.find(({ method }) => method === 'POST')?.body).toEqual({ action: 'CHOOSE_ORIGINAL', originalId: 'p-1' })
+  })
+})
+
 test('lines are matched one by one', async () => {
   const calls = serve({
     [ME]: [200, poster],
