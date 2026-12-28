@@ -39,7 +39,7 @@ class JdbcClaimPaymentStore implements ClaimPaymentStore {
               select said.* from said join held on held.id = said.claim),
             decided as (
               update claim
-                 set adjudicated_on = told.paid_on, version = version + 1,
+                 set adjudicated_on = coalesce(told.paid_on, claim.adjudicated_on), version = version + 1,
                      pccn = coalesce(told.payer_number, claim.pccn),
                      task = case when claim.task = any(:silences) then null else claim.task end,
                      task_reason = case when claim.task = any(:silences) then null
@@ -48,14 +48,17 @@ class JdbcClaimPaymentStore implements ClaimPaymentStore {
                where claim.id = told.claim),
             met as (
               update deadline due set state = 'MET', met_on = told.paid_on
-                from told where due.claim_id = told.claim and due.state = 'OPEN')
+                from told where due.claim_id = told.claim and due.state = 'OPEN'
+                 and told.paid_on is not null)
             update claim_line line
                set paid_cents = (part.value ->> 'paidCents')::bigint,
                    allowed_cents = (part.value ->> 'allowedCents')::bigint,
                    patient_cents = (part.value ->> 'patientCents')::bigint,
                    denied_cents = (part.value ->> 'deniedCents')::bigint,
-                   denied_codes = array(select jsonb_array_elements_text(part.value -> 'deniedCodes')),
-                   decided_on = told.paid_on
+                   denied_codes = case when part.value ->> 'allowedCents' is not null
+                                       then array(select jsonb_array_elements_text(part.value -> 'deniedCodes')) end,
+                   decided_on = case when part.value ->> 'allowedCents' is not null
+                                     then told.paid_on end
               from told cross join lateral jsonb_each(told.lines) part
              where line.id = part.key::uuid and line.claim_id = told.claim
             """)

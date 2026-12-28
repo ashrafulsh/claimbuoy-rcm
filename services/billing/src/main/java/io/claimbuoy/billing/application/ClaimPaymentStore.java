@@ -11,13 +11,17 @@ public interface ClaimPaymentStore {
 
   record DecidedLine(
       UUID claimLineId,
-      long paidCents,
-      long allowedCents,
-      long patientCents,
-      long deniedCents,
+      Long paidCents,
+      Long allowedCents,
+      Long patientCents,
+      Long deniedCents,
       List<String> deniedCodes) {
     public DecidedLine {
-      deniedCodes = List.copyOf(deniedCodes);
+      deniedCodes = deniedCodes == null ? null : List.copyOf(deniedCodes);
+    }
+
+    public DecidedLine undecided() {
+      return new DecidedLine(claimLineId, null, null, null, null, null);
     }
   }
 
@@ -29,6 +33,11 @@ public interface ClaimPaymentStore {
       Map<UUID, DecidedLine> lines) {
     public Decision {
       lines = Map.copyOf(lines);
+    }
+
+    boolean endsTheClaim() {
+      return openCents == 0
+          && lines.values().stream().noneMatch(line -> line.allowedCents() == null);
     }
   }
 

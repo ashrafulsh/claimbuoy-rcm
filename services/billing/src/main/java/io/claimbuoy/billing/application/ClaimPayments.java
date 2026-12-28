@@ -57,7 +57,7 @@ public class ClaimPayments {
     move(newest.keySet(), ClaimState.ACCEPTED_BY_PAYER, BACK_ON_THE_DESK, "PAYER_HAS_IT", now);
     wanted.forEach((state, some) -> move(some, state, state.before(), "DECIDED", now));
     move(
-        newest.values().stream().filter(one -> one.openCents() == 0).map(Decision::claim).toList(),
+        newest.values().stream().filter(Decision::endsTheClaim).map(Decision::claim).toList(),
         ClaimState.CLOSED,
         ClaimState.CLOSED.before().stream()
             .filter(ClaimState::isDecided)
@@ -81,7 +81,7 @@ public class ClaimPayments {
     return new Decision(
         first.claim(),
         later.payerNumber() == null ? first.payerNumber() : later.payerNumber(),
-        later.paidOn(),
+        later.paidOn() == null ? first.paidOn() : later.paidOn(),
         later.openCents(),
         lines);
   }
