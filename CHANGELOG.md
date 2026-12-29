@@ -68,6 +68,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - Deposits, written by hand or loaded from a file. A deposit finds its payment by number, amount and day, and moves the money from 1020 to 1010. What does not fit waits for a person, a match can be taken back with a reason, and payments without a deposit are listed after 4 business days. [What posts where](site/pages/what-posts-where.md)
 - A payment of a payer shows how many of its claims are booked. A month with payments that wait for a person cannot be closed.
 - A claim shows whether it is paid, paid in part or denied, and closes when the insurer owes nothing more.
+- Takebacks of payers. A payment that is turned around is booked with the opposite of what was booked, and the corrected answer after it. Changes of a payment as a whole have their own accounts: takebacks, carried amounts, interest and the rest. [When a payer takes money back](site/pages/when-a-payer-takes-money-back.md)
+- **Unpost** for one claim or a whole payment. It books the opposite entry and erases nothing. Above 1,000 dollars, and for every whole payment, a second person has to agree on the page **Approvals**.
+- A takeback that nobody can explain is accepted as a cost, and more is given up by hand than the file does, once a second person agrees.
+- Pages for the entries of the provider level and for tasks about money, and the balance of a claim shows each answer of the payer as its own block.
+- An approval with a sign-in older than 10 minutes leads to the sign-in and back to the same request.
 
 ### Fixed
 

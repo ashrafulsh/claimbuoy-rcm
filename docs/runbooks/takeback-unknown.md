@@ -8,7 +8,7 @@ A deposit is smaller than the sum of its claims. The remittance has an entry `WO
 
 ## How to confirm it
 
-The tasks of the first demo company:
+**Tasks about money** in the menu shows the task, and **Provider level** shows the entries with their references. In the database, for the first demo company:
 
 ```
 scripts/sql.sh --tenant A ledger "select task.created_at, task.payer_id, entry.remittance_id, entry.reference, entry.amount_cents from ledger_task task join provider_adjustment entry on entry.id = task.subject_id where task.kind = 'TAKEBACK_UNKNOWN' and task.state = 'OPEN' order by task.created_at"
@@ -24,13 +24,13 @@ scripts/sql.sh --tenant A ledger "select entry.created_at, posting.trace_no, ent
 
 | Shown | What it means | What to do |
 |---|---|---|
-| `reference` holds a claim number of the insurer | It took back the payment of that claim. | Look for the claim. If no reversal came, ask the insurer for the remittance that has it. |
+| `reference` holds a claim number of the insurer | It took back the payment of that claim. | Look for the claim. If no reversal came, ask the insurer for the remittance that has it. If the number is written wrongly, name the right one at the entry on **Provider level**. |
 | `linked_posting_id` is set | The reversal of that claim is known. | Compare the two amounts. |
-| `reference` is empty or unknown | The money may be from before ClaimBuoy, or for another practice. | Call the insurer with the number of the payment. |
+| `reference` is empty or unknown | The money may be from before ClaimBuoy, or for another practice. | Call the insurer with the number of the payment. Then name the claim at the entry, or close the task with what the insurer said. |
 
 ## How to know it is over
 
-The task closes by itself with the next takeback entry of this insurer, when account 2300 is not above zero any more.
+The task closes by itself with the next takeback entry of this insurer, when account 2300 is not above zero any more. A person can close it with a note.
 
 ## Whom to tell
 

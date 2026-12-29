@@ -62,13 +62,15 @@ What ClaimBuoy does not do, so that nobody has to find out by surprise.
 ## Posting
 
 - Answers of a second insurer are put aside, and nobody can solve them, until ClaimBuoy can book them. Their money is on 2100.
-- A takeback of a payment that never was in ClaimBuoy waits on 2100. It cannot be written off yet.
-- Tasks about takebacks without a reason, amounts that were carried on and fees are kept in the database. No page shows them yet.
+- A takeback of a payment that never was in ClaimBuoy waits on 2100, until two people accept it as a cost.
 - An amount that is carried to the next remittance is found by the number of the payment, else by the same amount. When it comes back in parts, it stays open.
-- **Nobody can give up more by hand than the file does.** That needs a second person, and the way to ask one comes with the write-offs.
+- **Nobody can give up more by hand than the file does, without a second person.** Up to 500.00 a billing manager agrees, above that a finance manager.
 - A claim that is put aside because its number is not known is tried again every minute for one hour. After that a person chooses the claim.
 - A search for a claim that is meant shows 20 claims at most, and only those to the insurer that paid.
-- What was solved cannot be undone on the page yet.
+- **A posting is undone from the newest to the oldest.** What was posted later on the same line has to go first, and the page names its payment.
+- A payment that was unposted as a whole cannot be posted again.
+- Amounts that were moved to the patient or to the next insurer, and came back because a posting was undone, are moved again by a person.
+- The person who asks cannot take the question back. A second person refuses it.
 - The number of a claim finds the claim only for the insurer that it was sent to.
 - A remittance without lines, only with totals of the claim, is put aside.
 - **A deposit is matched by itself only when number and amount are equal and the days are at most 3 business days apart.** Business days are Monday to Friday; there is no calendar of holidays.
