@@ -2,7 +2,6 @@ package io.claimbuoy.platform.audit;
 
 import java.util.UUID;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionTemplate;
 
 public class Deeds {
 
@@ -28,20 +27,6 @@ public class Deeds {
   public void renameAndFail(UUID practice) {
     audit.note(AuditSubject.PRACTICE, practice, practice);
     throw new IllegalStateException("failed on purpose");
-  }
-
-  @Audited(AuditAction.PRACTICE_CHANGED)
-  @Transactional
-  public void renameAfterATry(UUID practice, TransactionTemplate apart) {
-    audit.note(AuditSubject.PRACTICE, practice, practice).with(AuditField.NAME, "first");
-    apart.executeWithoutResult(
-        status -> {
-          audit.note(AuditSubject.PRACTICE, practice, practice).with(AuditField.NAME, "undone");
-          status.setRollbackOnly();
-        });
-    apart.executeWithoutResult(
-        status ->
-            audit.note(AuditSubject.PRACTICE, practice, practice).with(AuditField.NAME, "kept"));
   }
 
   @Audited(AuditAction.PRACTICE_CHANGED)

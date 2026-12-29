@@ -245,8 +245,7 @@ public class PostingExceptions {
     check(ask);
     Known known = exceptions.hold(id).orElseThrow(Problems::notFound);
     if (known.row().isSolved()) {
-      throw Problems.refusal(
-          HttpStatus.CONFLICT, "exception-solved", "Somebody has solved this already.");
+      throw alreadySolved();
     }
     if (known.claim() == null) {
       throw notOffered();
@@ -580,6 +579,11 @@ public class PostingExceptions {
     if (postings.find(remittance).orElseThrow().state().isLeaving()) {
       throw unposting("The whole payment is being unposted.");
     }
+  }
+
+  static ErrorResponseException alreadySolved() {
+    return Problems.refusal(
+        HttpStatus.CONFLICT, "exception-solved", "Somebody has solved this already.");
   }
 
   private static ErrorResponseException unposting(String detail) {

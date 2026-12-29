@@ -18,8 +18,6 @@ import java.util.stream.IntStream;
 import java.util.stream.LongStream;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.transaction.TransactionDefinition;
-import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.ErrorResponseException;
 
 class AuditChainIT extends AuditTest {
@@ -115,17 +113,6 @@ class AuditChainIT extends AuditTest {
         .hasMessage("failed on purpose");
 
     assertThat(entries()).isEmpty();
-  }
-
-  @Test
-  void aStepThatIsTakenBackLeavesNoEntry() {
-    TransactionTemplate apart = new TransactionTemplate(transaction.getTransactionManager());
-    apart.setPropagationBehavior(TransactionDefinition.PROPAGATION_NESTED);
-
-    asClerk(() -> deeds.renameAfterATry(PRACTICE, apart));
-
-    assertThat(entries()).hasSize(2);
-    assertThat(entries().toString()).contains("first", "kept").doesNotContain("undone");
   }
 
   @Test

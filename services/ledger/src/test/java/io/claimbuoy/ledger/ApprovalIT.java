@@ -178,8 +178,7 @@ class ApprovalIT {
 
     assertThat(done.status()).as("%s", done.body()).isEqualTo(200);
     assertThat(done.body().path("state").asString()).isEqualTo("APPROVED");
-    assertThat(totals())
-        .containsExactly("1020 7500", "1100 500", "1200 2000", "2100 0", "4100 5000");
+    assertThat(totals()).containsExactly("1020 7500", "1100 0", "1200 2000", "2100 0", "4100 5500");
     assertThat(books.rows("select state || ' ' || solution from posting_exception"))
         .containsExactly("SOLVED POSTED_BY_HAND");
   }
@@ -256,7 +255,7 @@ class ApprovalIT {
     assertThat(totals()).contains("5100 50001");
   }
 
-  private List<String> waysOutOfAHeldTakeback() {
+  private void heldTakeback() {
     PaidClaim takeback = back(gv01(1));
     payments.posted(
         books,
@@ -274,6 +273,9 @@ class ApprovalIT {
         new ProviderEntry(
             UUID.randomUUID(), UUID.randomUUID(), books.practice, books.payer, "FB", null, -8_000));
     assertThat(books.rows("select reason from posting_exception")).containsExactly("HELD_BY_CHECK");
+  }
+
+  private List<String> waysOut() {
     return get(di, "posting-exceptions/" + only("posting_exception"))
         .body()
         .path("actions")
@@ -285,13 +287,13 @@ class ApprovalIT {
   @Test
   void aHeldTakebackIsAcceptedOnlyWhenWeNeverPostedThePayment() {
     payments.claims(books, 1, 15_000);
-    assertThat(waysOutOfAHeldTakeback()).contains("ACCEPT_TAKEBACK");
+    heldTakeback();
+    assertThat(waysOut()).contains("ACCEPT_TAKEBACK");
 
-    books = payments.open();
-    open();
-    payments.claims(books, 1, 15_000);
     payments.posted(books, 0, List.of(gv01(1)));
-    assertThat(waysOutOfAHeldTakeback()).isNotEmpty().doesNotContain("ACCEPT_TAKEBACK");
+
+    assertThat(books.rows("select state from posting_exception")).containsExactly("OPEN");
+    assertThat(waysOut()).contains("RETRY").doesNotContain("ACCEPT_TAKEBACK");
   }
 
   @Test
@@ -349,7 +351,7 @@ class ApprovalIT {
         books, remittance, io.claimbuoy.ledger.application.PostingStore.State.UNPOSTED);
     assertThat(totals()).contains("1020 0", "1100 15000", "1200 0", "4100 0");
     assertThat(
-            books.rows("select subject_id::text from audit_log where action = 'POSTING_UNPOSTED'"))
+            books.rows("select entity_id::text from audit_log where action = 'POSTING_UNPOSTED'"))
         .containsExactly(remittance.toString());
   }
 

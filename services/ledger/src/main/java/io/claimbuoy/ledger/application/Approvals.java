@@ -30,8 +30,6 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.springframework.http.HttpStatus;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.ErrorResponseException;
@@ -51,7 +49,7 @@ public class Approvals {
   private final ExceptionStore problems;
   private final Permissions permissions;
   private final Audit audit;
-  private final TransactionTemplate apart;
+  private final TransactionTemplate transaction;
 
   public Approvals(
       ApprovalStore store,
@@ -60,15 +58,14 @@ public class Approvals {
       ExceptionStore problems,
       Permissions permissions,
       Audit audit,
-      PlatformTransactionManager transactions) {
+      TransactionTemplate transaction) {
     this.store = store;
     this.unposting = unposting;
     this.exceptions = exceptions;
     this.problems = problems;
     this.permissions = permissions;
     this.audit = audit;
-    this.apart = new TransactionTemplate(transactions);
-    this.apart.setPropagationBehavior(TransactionDefinition.PROPAGATION_NESTED);
+    this.transaction = transaction;
   }
 
   @Audited(AuditAction.POSTING_UNPOSTED)
@@ -113,24 +110,29 @@ public class Approvals {
   }
 
   @Audited(AuditAction.EXCEPTION_SOLVED)
-  @Transactional
   public Optional<Request> solve(UUID exception, Ask ask) {
     try {
-      apart.executeWithoutResult(status -> exceptions.solve(exception, ask, null));
+      transaction.executeWithoutResult(status -> exceptions.solve(exception, ask, null));
       return Optional.empty();
     } catch (SecondPersonMissing needed) {
-      Known known = problems.find(exception).orElseThrow(Problems::notFound);
-      return Optional.of(
-          ask(
-              ask.way() == WayOut.ACCEPT_TAKEBACK ? Kind.ACCEPT_TAKEBACK : Kind.POST_BY_HAND,
-              known.payment(),
-              exception,
-              needed.cents(),
-              ask.note(),
-              known.row().number(),
-              null,
-              ask));
+      return Optional.of(transaction.execute(status -> askToSolve(exception, ask, needed)));
     }
+  }
+
+  private Request askToSolve(UUID exception, Ask ask, SecondPersonMissing needed) {
+    Known known = problems.hold(exception).orElseThrow(Problems::notFound);
+    if (known.row().isSolved()) {
+      throw PostingExceptions.alreadySolved();
+    }
+    return ask(
+        ask.way() == WayOut.ACCEPT_TAKEBACK ? Kind.ACCEPT_TAKEBACK : Kind.POST_BY_HAND,
+        known.payment(),
+        exception,
+        needed.cents(),
+        ask.note(),
+        known.row().number(),
+        null,
+        ask);
   }
 
   private Request ask(
@@ -173,23 +175,24 @@ public class Approvals {
   }
 
   @Audited(AuditAction.APPROVAL_DECIDED)
-  @Transactional
   public Request approve(UUID id, String note, Collection<String> roles) {
     if (note != null) {
       text(note, "#/note", 1);
     }
-    Request request = open(id);
-    if (!mayDecide(request, roles)) {
-      throw Problems.refusal(
-          HttpStatus.FORBIDDEN, "above-limit", "This is more than you can agree to.");
-    }
-    State state = State.APPROVED;
     try {
-      apart.executeWithoutResult(status -> carryOut(request));
-    } catch (ErrorResponseException changed) {
-      state = State.STALE;
+      return transaction.execute(
+          status -> {
+            Request request = open(id);
+            if (!mayDecide(request, roles)) {
+              throw Problems.refusal(
+                  HttpStatus.FORBIDDEN, "above-limit", "This is more than you can agree to.");
+            }
+            carryOut(request);
+            return decided(request, State.APPROVED, note);
+          });
+    } catch (Changed changed) {
+      return transaction.execute(status -> decided(open(id), State.STALE, note));
     }
-    return decided(request, state, note);
   }
 
   @Audited(AuditAction.APPROVAL_DECIDED)
@@ -239,7 +242,23 @@ public class Approvals {
     return request;
   }
 
+  private static final class Changed extends RuntimeException {
+    private static final long serialVersionUID = 1L;
+
+    Changed(ErrorResponseException refusal) {
+      super(refusal);
+    }
+  }
+
   private void carryOut(Request request) {
+    try {
+      book(request);
+    } catch (ErrorResponseException refusal) {
+      throw new Changed(refusal);
+    }
+  }
+
+  private void book(Request request) {
     switch (request.kind()) {
       case UNPOST_CLAIM -> {
         Subject subject = unposting.claim(request.subject());

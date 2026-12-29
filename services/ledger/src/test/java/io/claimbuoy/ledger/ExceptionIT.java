@@ -268,8 +268,10 @@ class ExceptionIT {
     assertThat(line.path("file").path("contractCents").asLong()).isEqualTo(5_000);
     String of = line.path("id").asString();
 
-    assertThat(solve(id, byHand(of, 7_500, 5_500, 2_000, NOTE)).problem())
-        .isEqualTo("second-person-needed");
+    assertThat(solve(id, byHand(of, 7_500, 5_500, 2_000, NOTE)).status()).isEqualTo(202);
+    assertThat(
+            books.rows("select kind || ' ' || amount_cents || ' ' || state from approval_request"))
+        .containsExactly("POST_BY_HAND 500 OPEN");
     assertThat(solve(id, byHand(of, 7_500, 5_000, 2_000, "short")).pointers())
         .containsExactly("#/note");
     assertThat(solve(id, byHand(of, 7_499, 5_000, 2_000, NOTE)).pointers())

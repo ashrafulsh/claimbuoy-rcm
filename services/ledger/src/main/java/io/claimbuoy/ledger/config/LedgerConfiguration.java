@@ -41,6 +41,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @EnableScheduling
 @Configuration(proxyBeanMethods = false)
@@ -116,7 +117,14 @@ class LedgerConfiguration {
       Permissions permissions,
       Audit audit,
       PlatformTransactionManager transactions) {
-    return new Approvals(store, unposting, exceptions, problems, permissions, audit, transactions);
+    return new Approvals(
+        store,
+        unposting,
+        exceptions,
+        problems,
+        permissions,
+        audit,
+        new TransactionTemplate(transactions));
   }
 
   @Bean

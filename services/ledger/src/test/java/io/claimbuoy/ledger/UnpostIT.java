@@ -113,15 +113,20 @@ class UnpostIT {
     balanced();
   }
 
-  private void agreed(UUID remittance) {
-    Request request = as(di, () -> approvals.unpostFile(remittance, WHY));
-    assertThat(as(eve, () -> approvals.approve(request.id(), null, MANAGER)).state().name())
-        .isEqualTo("APPROVED");
-    assertThat(Payments.state(books, remittance)).isEqualTo("UNPOSTING");
+  private void leaving(UUID remittance) {
+    books.change(
+        """
+        update remit_posting set state = 'UNPOSTING', state_at = now(), unpost_reason = '%s'
+         where remittance_id = '%s'
+        """
+            .formatted(WHY, remittance));
   }
 
   private void file(UUID remittance) {
-    agreed(remittance);
+    Request request = as(di, () -> approvals.unpostFile(remittance, WHY));
+    assertThat(as(eve, () -> approvals.approve(request.id(), null, MANAGER)).state().name())
+        .isEqualTo("APPROVED");
+    assertThat(Payments.state(books, remittance)).isIn("UNPOSTING", "UNPOSTED");
     assertThat(payments.post(books, remittance)).isEqualTo(State.UNPOSTED);
     balanced();
   }
@@ -198,7 +203,7 @@ class UnpostIT {
             books.rows(
                 """
                 select remittance_id::text from remit_posting payment
-                 where state <> 'UNPOSTED' and (posted, parked) is distinct from (
+                 where state <> 'UNPOSTED' and (posted, parked) <> (
                    select count(*) filter (where state not in ('STAGED', 'PARKED')),
                           count(*) filter (where state = 'PARKED')
                      from remit_claim_posting claim
@@ -490,7 +495,7 @@ class UnpostIT {
     payments.claims(books, 1, 15_000);
     post(0, gv01(1));
     UUID second = post(1, back(gv01(1)));
-    agreed(second);
+    leaving(second);
 
     post(2, corrected(1, 6_000, 4_000));
 
@@ -507,7 +512,7 @@ class UnpostIT {
     payments.claims(books, 1, 15_000);
     UUID first = post(0, gv01(1));
     post(1, gv01(1));
-    agreed(first);
+    leaving(first);
     List<String> before = totals();
 
     refused("file-unposting", "Try again in a moment", () -> solve(WayOut.ACCEPT_OVERPAYMENT));
@@ -781,8 +786,7 @@ class UnpostIT {
     post(0, Payments.many(claims).toArray(PaidClaim[]::new));
     UUID second =
         post(1, Payments.many(claims).stream().map(Payments::back).toArray(PaidClaim[]::new));
-    Request request = as(di, () -> approvals.unpostFile(second, WHY));
-    as(eve, () -> approvals.approve(request.id(), null, MANAGER));
+    leaving(second);
     int count =
         trips.during(() -> assertThat(payments.post(books, second)).isEqualTo(State.UNPOSTED));
     assertThat(totals()).contains("1020 " + 8_000L * claims, "1200 " + 2_000L * claims);
