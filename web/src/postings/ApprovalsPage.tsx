@@ -18,7 +18,7 @@ const COLUMNS: Column<ApprovalRequest>[] = [
 ]
 
 const FILTERS: Filter[] = [
-  { type: 'choice', name: 'state', label: 'State', without: 'Waits', options: (['APPROVED', 'REFUSED', 'STALE'] as const).map((value) => ({ value, label: APPROVAL_STATES[value].word })) },
+  { type: 'choice', name: 'state', label: 'State', without: APPROVAL_STATES.OPEN.word, options: (['APPROVED', 'REFUSED', 'STALE'] as const).map((value) => ({ value, label: APPROVAL_STATES[value].word })) },
 ]
 
 function whyNot({ mine, mayDecide }: ApprovalRequest, isManager: boolean) {
