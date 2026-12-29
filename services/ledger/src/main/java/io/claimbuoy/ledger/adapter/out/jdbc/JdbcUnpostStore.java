@@ -30,7 +30,7 @@ class JdbcUnpostStore implements UnpostStore {
              claim.charge_lines, claim.decided_lines, claim.posted_seq, claim.reverses_posting_id,
              claim.cancels_posting_id, payment.*,
              (select detail ->> 'lines' from posting_exception problem
-               where problem.remit_claim_posting_id = claim.id and problem.detail ? 'lines'
+               where problem.remit_claim_posting_id = claim.id and problem.detail -> 'lines' is not null
                order by problem.created_at desc limit 1) as chosen
         from remit_claim_posting claim
         join remit_posting payment on payment.remittance_id = claim.remittance_id
@@ -147,6 +147,24 @@ class JdbcUnpostStore implements UnpostStore {
   }
 
   @Override
+  public List<String> settledBy(UUID remittance) {
+    return database
+        .sql(
+            """
+            select distinct file.trace_no
+              from payer_carry_forward carried
+              join remit_posting file on file.remittance_id = carried.closed_by_remittance
+             where carried.opened_by_remittance = :remittance
+               and carried.closed_by_remittance <> :remittance
+             order by file.trace_no
+             limit 20
+            """)
+        .param("remittance", remittance)
+        .query(String.class)
+        .list();
+  }
+
+  @Override
   public void parked(Row row, UUID entry) {
     int changed =
         database
@@ -183,13 +201,26 @@ class JdbcUnpostStore implements UnpostStore {
   }
 
   @Override
-  public Optional<File> holdFile(UUID remittance) {
+  public List<UUID> holdExceptions(UUID remittance) {
     hold(
         """
         select id from posting_exception
          where remittance_id = :remittance and state = 'OPEN' order by id for update
         """,
         remittance);
+    return database
+        .sql(
+            """
+            select distinct claim_id from remit_claim_posting
+             where remittance_id = :remittance and claim_id is not null
+            """)
+        .param("remittance", remittance)
+        .query(UUID.class)
+        .list();
+  }
+
+  @Override
+  public Optional<File> holdFile(UUID remittance) {
     hold(
         """
         select id from remit_claim_posting
@@ -198,6 +229,12 @@ class JdbcUnpostStore implements UnpostStore {
         remittance);
     hold(
         "select remittance_id from remit_posting where remittance_id = :remittance for update",
+        remittance);
+    hold(
+        """
+        select id from payer_carry_forward
+         where opened_by_remittance = :remittance order by id for update
+        """,
         remittance);
     return database
         .sql(

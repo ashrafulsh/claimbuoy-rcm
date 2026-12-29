@@ -101,6 +101,8 @@ public interface PostingStore {
 
   List<Waiting> waiting(UUID remittance, int after, int most);
 
+  boolean isLeaving(UUID claim);
+
   void holdClaims(UUID practice, Collection<String> numbers, Collection<UUID> chosen);
 
   Map<String, OurClaim> claims(UUID practice, Collection<String> numbers, Collection<UUID> chosen);

@@ -200,6 +200,18 @@ class DepositIT {
   }
 
   @Test
+  void aPaymentThatIsLeavingTakesNoDeposit() {
+    UUID remittance = paid("ZZT1");
+    books.change("update remit_posting set state = 'UNPOSTING', unpost_reason = 'Wrong file'");
+
+    String id = added(PAID, 8_000, "ZZT1").path("id").asString();
+
+    assertThat(send(id, "match", Map.of("remittanceId", remittance)).pointers())
+        .containsExactly("#/remittanceId");
+    assertThat(books.rows(BANK)).containsExactly("0");
+  }
+
+  @Test
   void whatIsNotADepositIsRefused() {
     assertThat(add(null, 0, "")).satisfies(this::allThree);
     assertThat(add(LocalDate.now().plusDays(2), 10_000_000_000L, "a\nb")).satisfies(this::allThree);

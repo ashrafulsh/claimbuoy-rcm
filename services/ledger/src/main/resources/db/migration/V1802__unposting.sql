@@ -18,6 +18,9 @@ alter table provider_adjustment
 create index provider_adjustment_list on provider_adjustment (practice_id, id desc);
 create index provider_adjustment_linked on provider_adjustment (linked_posting_id) where linked_posting_id is not null;
 
+create index posting_exception_posting on posting_exception (remit_claim_posting_id);
+create index payer_carry_forward_opened on payer_carry_forward (opened_by_remittance);
+
 create table approval_request (
   id uuid primary key default uuidv7(),
   tenant_id uuid not null,

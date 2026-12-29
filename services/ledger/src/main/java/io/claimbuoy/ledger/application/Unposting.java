@@ -135,6 +135,8 @@ public class Unposting {
   }
 
   File file(UUID remittance) {
+    Payment payment = postings.find(remittance).orElseThrow(Problems::notFound);
+    postings.holdClaims(payment.practice(), List.of(), store.holdExceptions(remittance));
     File file = store.holdFile(remittance).orElseThrow(Problems::notFound);
     if (!file.payment().state().isBooked()) {
       throw notPosted();
@@ -144,6 +146,7 @@ public class Unposting {
           "deposit-matched", "This payment is matched with a deposit. Take the match back first.");
     }
     refuseWhenBuiltOn(store.builtOnFile(remittance));
+    refuseWhenBuiltOn(store.settledBy(remittance));
     return file;
   }
 

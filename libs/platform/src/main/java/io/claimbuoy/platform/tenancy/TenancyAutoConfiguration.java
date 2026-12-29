@@ -4,8 +4,10 @@ import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import org.springframework.boot.transaction.autoconfigure.TransactionManagerCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.orm.jpa.JpaTransactionManager;
 import org.springframework.orm.jpa.vendor.HibernateJpaDialect;
 import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
 
@@ -23,6 +25,11 @@ class TenancyAutoConfiguration {
         return dialect;
       }
     };
+  }
+
+  @Bean
+  TransactionManagerCustomizer<JpaTransactionManager> stepsMayBeTakenBack() {
+    return transactions -> transactions.setNestedTransactionAllowed(true);
   }
 
   @Bean

@@ -51,7 +51,9 @@ public enum WayOut {
     if (TAKEN_BACK.contains(reason) || (reason == Reason.UNPOSTED && isReversal)) {
       ways.add(CHOOSE_ORIGINAL);
     }
-    if (reason == Reason.REVERSAL_WITHOUT_ORIGINAL && paidCents < 0) {
+    if (isReversal
+        && paidCents < 0
+        && (reason == Reason.REVERSAL_WITHOUT_ORIGINAL || reason == Reason.HELD_BY_CHECK)) {
       ways.add(ACCEPT_TAKEBACK);
     }
     if (reason == Reason.LINE_NOT_FOUND && hasClaim) {

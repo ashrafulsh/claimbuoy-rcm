@@ -133,6 +133,7 @@ class JdbcProviderLevelStore implements ProviderLevelStore {
              where carried.practice_id = :practice and carried.payer_id = :payer
                and carried.closed_by_remittance is null
                and carried.opened_by_remittance <> :remittance
+               and opened.state <> 'UNPOSTING'
              order by opened.payment_date, opened.created_at, carried.id
              limit :most
                for update of carried

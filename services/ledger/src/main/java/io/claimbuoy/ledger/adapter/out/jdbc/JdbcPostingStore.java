@@ -234,6 +234,22 @@ class JdbcPostingStore implements PostingStore {
   }
 
   @Override
+  public boolean isLeaving(UUID claim) {
+    return database
+        .sql(
+            """
+            select exists (
+              select from remit_claim_posting posting
+                join remit_posting file on file.remittance_id = posting.remittance_id
+               where posting.claim_id = :claim and file.state = 'UNPOSTING'
+                 and posting.state in ('POSTED', 'NO_MONEY', 'REVERSED'))
+            """)
+        .param("claim", claim)
+        .query(Boolean.class)
+        .single();
+  }
+
+  @Override
   public Map<String, OurClaim> claims(
       UUID practice, Collection<String> numbers, Collection<UUID> chosen) {
     Map<String, List<Row>> rows =
@@ -250,8 +266,15 @@ class JdbcPostingStore implements PostingStore {
                        exists (
                          select from remit_claim_posting decision
                           where decision.claim_id = claim.claim_id
-                            and decision.state in ('POSTED', 'NO_MONEY')
-                            and line.charge_line_id = any(decision.decided_lines)) as decided
+                            and line.charge_line_id = any(decision.decided_lines)
+                            and (decision.state in ('POSTED', 'NO_MONEY')
+                                 or (decision.state = 'REVERSED' and exists (
+                                       select from remit_claim_posting back
+                                         join remit_posting file
+                                           on file.remittance_id = back.remittance_id
+                                        where back.reverses_posting_id = decision.id
+                                          and back.state <> 'UNPOSTED'
+                                          and file.state = 'UNPOSTING')))) as decided
                   from wanted
                   join claim_ref claim on claim.claim_id = wanted.claim_id
                   join patient_account account on account.patient_id = claim.patient_id

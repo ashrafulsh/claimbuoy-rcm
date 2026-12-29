@@ -42,15 +42,22 @@ class JdbcPostingReads implements PostingReads {
             """
             select claim.id, claim.state, claim.payload, file.remittance_id, file.trace_no,
                    file.payment_date, problem.id as waits_as,
-                   case when claim.payload ->> 'status' = '22' then 'REVERSAL'
-                        when claim.posted_seq > min(claim.posted_seq)
-                               filter (where claim.state = 'REVERSED') over () then 'CORRECTION'
+                   case when claim.is_back then 'REVERSAL'
+                        when claim.file >= min(claim.file) filter (where claim.is_back) over ()
+                             and row_number() over (
+                               partition by claim.is_back order by claim.file, claim.position) > 1
+                          then 'CORRECTION'
                         else 'DECISION' end as role
-              from remit_claim_posting claim
+              from (
+                select posting.*, posting.payload ->> 'status' = '22' as is_back,
+                       dense_rank() over (
+                         order by paid.payment_date, paid.created_at, paid.remittance_id) as file
+                  from remit_claim_posting posting
+                  join remit_posting paid on paid.remittance_id = posting.remittance_id
+                 where posting.claim_id = :claim and posting.practice_id = :practice) claim
               join remit_posting file on file.remittance_id = claim.remittance_id
               left join posting_exception problem
                 on problem.remit_claim_posting_id = claim.id and problem.state = 'OPEN'
-             where claim.claim_id = :claim and claim.practice_id = :practice
              order by file.payment_date, claim.posted_seq nulls last, claim.position
              limit :most
             """)

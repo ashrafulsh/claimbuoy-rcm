@@ -49,7 +49,11 @@ public interface UnpostStore {
 
   List<String> builtOnFile(UUID remittance);
 
+  List<String> settledBy(UUID remittance);
+
   void parked(Row row, UUID entry);
+
+  List<UUID> holdExceptions(UUID remittance);
 
   Optional<File> holdFile(UUID remittance);
 

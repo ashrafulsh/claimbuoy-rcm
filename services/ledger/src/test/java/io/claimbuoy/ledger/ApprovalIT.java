@@ -53,16 +53,15 @@ class ApprovalIT {
 
   private Books books;
   private String di;
-  private String both;
+  private String another;
   private String eve;
   private String fin;
 
   @BeforeEach
   void open() {
     books = payments.open();
-    UUID one = UUID.randomUUID();
-    di = SignedTokens.LOCAL.person(books.tenant, one, "POSTER");
-    both = SignedTokens.LOCAL.person(books.tenant, one, "BILLING_MANAGER");
+    di = SignedTokens.LOCAL.person(books.tenant, UUID.randomUUID(), "POSTER", "BILLING_MANAGER");
+    another = SignedTokens.LOCAL.person(books.tenant, UUID.randomUUID(), "POSTER");
     eve = SignedTokens.LOCAL.person(books.tenant, UUID.randomUUID(), "BILLING_MANAGER");
     fin = SignedTokens.LOCAL.person(books.tenant, UUID.randomUUID(), "FINANCE_MANAGER");
   }
@@ -171,10 +170,10 @@ class ApprovalIT {
                 .asBoolean())
         .isTrue();
 
-    assertThat(post(both, "approval-requests/" + request + "/approve", Map.of()).problem())
+    assertThat(post(di, "approval-requests/" + request + "/approve", Map.of()).problem())
         .isEqualTo("same-person");
-    assertThat(post(di, "approval-requests/" + request + "/approve", Map.of()).status())
-        .isEqualTo(403);
+    assertThat(post(another, "approval-requests/" + request + "/approve", Map.of()).problem())
+        .isEqualTo("access-denied");
     Answer done = post(eve, "approval-requests/" + request + "/approve", Map.of("note", "Seen it"));
 
     assertThat(done.status()).as("%s", done.body()).isEqualTo(200);
@@ -195,7 +194,7 @@ class ApprovalIT {
     assertThat(forEve.path("kind").asString()).isEqualTo("POST_BY_HAND");
     assertThat(forEve.path("trace").asString()).isEqualTo("ZZTRACE");
     assertThat(forEve.path("number").asString()).isEqualTo("PCN1");
-    JsonNode forDi = get(both, of("approval-requests")).body().path("items").path(0);
+    JsonNode forDi = get(di, of("approval-requests")).body().path("items").path(0);
     assertThat(forDi.path("mayDecide").asBoolean()).isFalse();
     assertThat(forDi.path("mine").asBoolean()).isTrue();
   }
@@ -257,6 +256,44 @@ class ApprovalIT {
     assertThat(totals()).contains("5100 50001");
   }
 
+  private List<String> waysOutOfAHeldTakeback() {
+    PaidClaim takeback = back(gv01(1));
+    payments.posted(
+        books,
+        1,
+        List.of(
+            new PaidClaim(
+                takeback.pcn(),
+                takeback.payerClaimNumber(),
+                takeback.status(),
+                takeback.chargeCents(),
+                takeback.paidCents(),
+                true,
+                takeback.adjustments(),
+                takeback.lines())),
+        new ProviderEntry(
+            UUID.randomUUID(), UUID.randomUUID(), books.practice, books.payer, "FB", null, -8_000));
+    assertThat(books.rows("select reason from posting_exception")).containsExactly("HELD_BY_CHECK");
+    return get(di, "posting-exceptions/" + only("posting_exception"))
+        .body()
+        .path("actions")
+        .valueStream()
+        .map(JsonNode::asString)
+        .toList();
+  }
+
+  @Test
+  void aHeldTakebackIsAcceptedOnlyWhenWeNeverPostedThePayment() {
+    payments.claims(books, 1, 15_000);
+    assertThat(waysOutOfAHeldTakeback()).contains("ACCEPT_TAKEBACK");
+
+    books = payments.open();
+    open();
+    payments.claims(books, 1, 15_000);
+    payments.posted(books, 0, List.of(gv01(1)));
+    assertThat(waysOutOfAHeldTakeback()).isNotEmpty().doesNotContain("ACCEPT_TAKEBACK");
+  }
+
   @Test
   void upToItsLimitTheBillingManagerDecides() {
     assertThat(
@@ -292,7 +329,18 @@ class ApprovalIT {
     Answer asked = post(di, "postings/" + remittance + "/unpost", Map.of("reason", NOTE));
     assertThat(asked.status()).as("%s", asked.body()).isEqualTo(202);
     String request = asked.body().path("id").asString();
-    assertThat(post(both, "approval-requests/" + request + "/approve", Map.of()).problem())
+    JsonNode forAnother = get(another, of("approval-requests")).body().path("items").path(0);
+    assertThat(forAnother.path("kind").asString()).isEqualTo("UNPOST_FILE");
+    assertThat(forAnother.path("mayDecide").asBoolean()).isFalse();
+    assertThat(
+            get(eve, of("approval-requests"))
+                .body()
+                .path("items")
+                .path(0)
+                .path("mayDecide")
+                .asBoolean())
+        .isTrue();
+    assertThat(post(di, "approval-requests/" + request + "/approve", Map.of()).problem())
         .isEqualTo("same-person");
     assertThat(post(eve, "approval-requests/" + request + "/approve", Map.of()).status())
         .isEqualTo(200);
@@ -300,6 +348,54 @@ class ApprovalIT {
     payments.untilSettled(
         books, remittance, io.claimbuoy.ledger.application.PostingStore.State.UNPOSTED);
     assertThat(totals()).contains("1020 0", "1100 15000", "1200 0", "4100 0");
+    assertThat(
+            books.rows("select subject_id::text from audit_log where action = 'POSTING_UNPOSTED'"))
+        .containsExactly(remittance.toString());
+  }
+
+  private List<String> roles() {
+    return get(
+            di,
+            of("claim-postings") + "&claimId=" + only("(select claim_id as id from claim_ref) c"))
+        .body()
+        .path("items")
+        .valueStream()
+        .map(one -> one.path("role").asString() + " " + one.path("state").asString())
+        .toList();
+  }
+
+  @Test
+  void theHistoryOfAClaimKeepsItsPartsAfterAnUnpost() {
+    payments.claims(books, 1, 15_000);
+    payments.posted(books, 0, List.of(gv01(1)));
+    UUID second =
+        payments.posted(
+            books,
+            1,
+            List.of(back(gv01(1)), Payments.corrected(1, 6_000, 4_000)),
+            new ProviderEntry(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                books.practice,
+                books.payer,
+                "FB",
+                null,
+                -2_000));
+    assertThat(roles())
+        .containsExactly("DECISION REVERSED", "REVERSAL POSTED", "CORRECTION POSTED");
+
+    String request =
+        post(di, "postings/" + second + "/unpost", Map.of("reason", NOTE))
+            .body()
+            .path("id")
+            .asString();
+    assertThat(post(eve, "approval-requests/" + request + "/approve", Map.of()).status())
+        .isEqualTo(200);
+    payments.untilSettled(
+        books, second, io.claimbuoy.ledger.application.PostingStore.State.UNPOSTED);
+
+    assertThat(roles())
+        .containsExactly("DECISION POSTED", "REVERSAL UNPOSTED", "CORRECTION UNPOSTED");
   }
 
   @Test

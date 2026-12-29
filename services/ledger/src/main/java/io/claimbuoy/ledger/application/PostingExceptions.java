@@ -262,6 +262,9 @@ public class PostingExceptions {
         Set.of(known.claim().claim().pcn()),
         Stream.ofNullable(asked.chosenClaim()).collect(Collectors.toSet()));
     OurClaim claim = claims(List.of(asked)).get(key(asked));
+    if (claim != null && postings.isLeaving(claim.id())) {
+      throw unposting("Another payment of this claim is being unposted. Try again in a moment.");
+    }
     if (!ways(known, ask.way() == WayOut.CHOOSE_CLAIM ? null : claim).contains(ask.way())) {
       throw notOffered();
     }
@@ -575,9 +578,12 @@ public class PostingExceptions {
 
   private void refuseWhileUnposting(UUID remittance) {
     if (postings.find(remittance).orElseThrow().state().isLeaving()) {
-      throw Problems.refusal(
-          HttpStatus.CONFLICT, "file-unposting", "The whole payment is being unposted.");
+      throw unposting("The whole payment is being unposted.");
     }
+  }
+
+  private static ErrorResponseException unposting(String detail) {
+    return Problems.refusal(HttpStatus.CONFLICT, "file-unposting", detail);
   }
 
   private void acceptTakeback(Known known, String note, Long agreedCents) {
@@ -830,9 +836,16 @@ public class PostingExceptions {
         : known.chosenClaim().toString();
   }
 
-  private static Set<WayOut> ways(Known known, OurClaim claim) {
+  private Set<WayOut> ways(Known known, OurClaim claim) {
     PaidClaim file = known.claim().claim();
-    return WayOut.of(known.row().reason(), file.paidCents(), file.isReversal(), claim != null);
+    Set<WayOut> ways =
+        WayOut.of(known.row().reason(), file.paidCents(), file.isReversal(), claim != null);
+    if (known.row().reason() == Reason.HELD_BY_CHECK
+        && ways.contains(WayOut.ACCEPT_TAKEBACK)
+        && !reversals.choices(known.claim().id()).isEmpty()) {
+      ways.remove(WayOut.ACCEPT_TAKEBACK);
+    }
+    return ways;
   }
 
   private static ErrorResponseException notOffered() {

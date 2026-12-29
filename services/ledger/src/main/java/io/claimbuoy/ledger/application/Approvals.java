@@ -42,6 +42,7 @@ public class Approvals {
   private static final int SHORTEST_TEXT = 10;
   private static final int LONGEST_TEXT = 500;
   private static final String GIVE_UP = "writeoff.approve";
+  private static final String UNPOST = "unpost.approve";
   private static final Pattern CONTROL = Pattern.compile("\\p{Cntrl}");
 
   private final ApprovalStore store;
@@ -217,7 +218,8 @@ public class Approvals {
 
   public boolean mayDecide(Request request, Collection<String> roles) {
     return !isMine(request)
-        && (!request.kind().isGivingUp() || permissions.allows(roles, GIVE_UP, request.cents()));
+        && permissions.allows(
+            roles, request.kind().isGivingUp() ? GIVE_UP : UNPOST, request.cents());
   }
 
   public boolean isMine(Request request) {
@@ -243,15 +245,25 @@ public class Approvals {
         Subject subject = unposting.claim(request.subject());
         unchanged(request, subject.row().seen());
         unposting.undo(subject, request.reason());
+        unposted(AuditSubject.CLAIM_POSTING, request);
       }
       case UNPOST_FILE -> {
         File file = unposting.file(request.subject());
         unchanged(request, file.seen());
         unposting.begin(file, request.reason());
+        unposted(AuditSubject.POSTING, request);
       }
       case POST_BY_HAND, ACCEPT_TAKEBACK ->
           exceptions.solve(request.subject(), request.detail().ask(), request.cents());
     }
+  }
+
+  private void unposted(AuditSubject subject, Request request) {
+    audit.record(
+        AuditAction.POSTING_UNPOSTED,
+        subject,
+        request.subject(),
+        note -> note.with(AuditField.REASON, "given"));
   }
 
   private static void unchanged(Request request, String seen) {

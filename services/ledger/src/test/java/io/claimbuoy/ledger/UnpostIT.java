@@ -113,11 +113,15 @@ class UnpostIT {
     balanced();
   }
 
-  private void file(UUID remittance) {
+  private void agreed(UUID remittance) {
     Request request = as(di, () -> approvals.unpostFile(remittance, WHY));
     assertThat(as(eve, () -> approvals.approve(request.id(), null, MANAGER)).state().name())
         .isEqualTo("APPROVED");
     assertThat(Payments.state(books, remittance)).isEqualTo("UNPOSTING");
+  }
+
+  private void file(UUID remittance) {
+    agreed(remittance);
     assertThat(payments.post(books, remittance)).isEqualTo(State.UNPOSTED);
     balanced();
   }
@@ -438,6 +442,81 @@ class UnpostIT {
     assertThat(totals()).containsExactly("1100 15000");
     assertThat(books.rows("select distinct state from provider_adjustment"))
         .containsExactly("UNPOSTED");
+  }
+
+  @Test
+  void aCarriedAmountThatALaterFileSettledHoldsTheFile() {
+    payments.claims(books, 2, 15_000);
+    UUID first =
+        payments.posted(
+            books,
+            0,
+            List.of(gv01(1)),
+            new ProviderEntry(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                books.practice,
+                books.payer,
+                "FB",
+                "ZZTRACE",
+                -2_000));
+    UUID second =
+        payments.posted(
+            books,
+            1,
+            List.of(gv01(2)),
+            new ProviderEntry(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                books.practice,
+                books.payer,
+                "FB",
+                "ZZTRACE",
+                2_000));
+    books.change(
+        "update remit_posting set trace_no = 'ZZFILE2' where remittance_id = '%s'"
+            .formatted(second));
+
+    refused("posted-later", "ZZFILE2", () -> file(first));
+
+    file(second);
+    file(first);
+    assertThat(totals()).containsExactly("1100 30000");
+    assertThat(books.balances()).contains("2310 0");
+  }
+
+  @Test
+  void aCorrectionWaitsWhileItsReversalIsLeaving() {
+    payments.claims(books, 1, 15_000);
+    post(0, gv01(1));
+    UUID second = post(1, back(gv01(1)));
+    agreed(second);
+
+    post(2, corrected(1, 6_000, 4_000));
+
+    assertThat(states()).containsExactly("REVERSED", "POSTED", "PARKED");
+    assertThat(problems()).containsExactly("ALREADY_DECIDED OPEN");
+    assertThat(payments.post(books, second)).isEqualTo(State.UNPOSTED);
+    balanced();
+    assertThat(states()).containsExactly("POSTED", "UNPOSTED", "PARKED");
+    assertThat(totals()).containsExactly("1020 14000", "1200 2000", "2100 -6000", "4100 5000");
+  }
+
+  @Test
+  void nothingIsSolvedOnAClaimThatIsLeaving() {
+    payments.claims(books, 1, 15_000);
+    UUID first = post(0, gv01(1));
+    post(1, gv01(1));
+    agreed(first);
+    List<String> before = totals();
+
+    refused("file-unposting", "Try again in a moment", () -> solve(WayOut.ACCEPT_OVERPAYMENT));
+
+    assertThat(totals()).containsExactlyElementsOf(before);
+    assertThat(payments.post(books, first)).isEqualTo(State.UNPOSTED);
+    solve(WayOut.RETRY);
+    balanced();
+    assertThat(states()).containsExactly("UNPOSTED", "POSTED");
   }
 
   @Test
