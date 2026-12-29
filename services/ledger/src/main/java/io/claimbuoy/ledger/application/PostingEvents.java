@@ -13,7 +13,8 @@ public interface PostingEvents {
   enum Kind {
     DECISION,
     REVERSAL,
-    CORRECTION
+    CORRECTION,
+    RESTORED
   }
 
   record Decision(
@@ -38,7 +39,25 @@ public interface PostingEvents {
     }
   }
 
+  record Restored(Payment payment, Decision decision) {}
+
+  record Unposted(
+      Payment payment,
+      UUID posting,
+      UUID claim,
+      boolean isUndeciding,
+      long openCents,
+      List<UUID> claimLines) {
+    public Unposted {
+      claimLines = List.copyOf(claimLines);
+    }
+  }
+
   void ready(Collection<UUID> remittances);
 
   void posted(Payment payment, List<Decision> decisions);
+
+  void restored(List<Restored> decisions);
+
+  void unposted(List<Unposted> postings);
 }

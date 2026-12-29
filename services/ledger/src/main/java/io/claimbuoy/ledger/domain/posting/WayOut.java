@@ -10,6 +10,7 @@ public enum WayOut {
   RETRY("RETRIED"),
   ACCEPT_OVERPAYMENT("OVERPAYMENT_ACCEPTED"),
   POST_BY_HAND("POSTED_BY_HAND"),
+  ACCEPT_TAKEBACK("TAKEBACK_ACCEPTED"),
   DISMISS("DISMISSED");
 
   private static final Set<Reason> OVERPAID =
@@ -17,7 +18,7 @@ public enum WayOut {
   private static final Set<Reason> TAKEN_BACK =
       EnumSet.of(Reason.REVERSAL, Reason.REVERSAL_DIFFERS, Reason.REVERSAL_WITHOUT_ORIGINAL);
   private static final Set<Reason> NOTHING_TO_DECIDE =
-      EnumSet.of(Reason.ALREADY_DECIDED, Reason.REVERSAL_WITHOUT_ORIGINAL);
+      EnumSet.of(Reason.ALREADY_DECIDED, Reason.REVERSAL_WITHOUT_ORIGINAL, Reason.UNPOSTED);
   private static final Set<Reason> BY_HAND =
       EnumSet.of(
           Reason.HELD_BY_CHECK,
@@ -25,7 +26,8 @@ public enum WayOut {
           Reason.LINE_NOT_FOUND,
           Reason.ALREADY_DECIDED,
           Reason.WOULD_OVERPAY,
-          Reason.REVERSAL_DIFFERS);
+          Reason.REVERSAL_DIFFERS,
+          Reason.UNPOSTED);
 
   private final String solution;
 
@@ -37,16 +39,20 @@ public enum WayOut {
     return solution;
   }
 
-  public static Set<WayOut> of(Reason reason, long paidCents, boolean hasClaim) {
+  public static Set<WayOut> of(
+      Reason reason, long paidCents, boolean isReversal, boolean hasClaim) {
     if (reason == Reason.PROVIDER_LEVEL) {
       return Set.of();
     }
     Set<WayOut> ways = EnumSet.of(RETRY);
-    if (reason == Reason.CLAIM_NOT_FOUND) {
+    if (reason == Reason.CLAIM_NOT_FOUND || (reason == Reason.UNPOSTED && !isReversal)) {
       ways.add(CHOOSE_CLAIM);
     }
-    if (TAKEN_BACK.contains(reason)) {
+    if (TAKEN_BACK.contains(reason) || (reason == Reason.UNPOSTED && isReversal)) {
       ways.add(CHOOSE_ORIGINAL);
+    }
+    if (reason == Reason.REVERSAL_WITHOUT_ORIGINAL && paidCents < 0) {
+      ways.add(ACCEPT_TAKEBACK);
     }
     if (reason == Reason.LINE_NOT_FOUND && hasClaim) {
       ways.add(CHOOSE_LINES);

@@ -16,6 +16,7 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.ToLongFunction;
 import java.util.stream.Collectors;
+import java.util.stream.LongStream;
 import java.util.stream.Stream;
 
 public final class ByHand {
@@ -42,10 +43,13 @@ public final class ByHand {
       return contractCents + governmentCents + patientCents;
     }
 
-    private boolean givesUpMoreThan(Typed measure) {
-      return contractCents > measure.contractCents
-          || governmentCents > measure.governmentCents
-          || patientCents > measure.patientCents;
+    private long givenUpAbove(Typed measure, boolean isEitherSign) {
+      return LongStream.of(
+              contractCents - measure.contractCents,
+              governmentCents - measure.governmentCents,
+              patientCents - measure.patientCents)
+          .map(cents -> isEitherSign ? Math.abs(cents) : Math.max(cents, 0))
+          .sum();
     }
 
     private boolean isEmpty() {
@@ -74,7 +78,7 @@ public final class ByHand {
     }
   }
 
-  public record SecondPersonNeeded() implements Checked {}
+  public record SecondPersonNeeded(long cents, Booked booked) implements Checked {}
 
   private static final String LINE = "claimLineId";
   private static final String PAID = "paidCents";
@@ -96,12 +100,9 @@ public final class ByHand {
     Map<UUID, Decided> figures =
         PostingPolicy.figures(paid, ours, roles).stream()
             .collect(Collectors.toMap(one -> one.line().id(), Function.identity()));
-    if (givesUpTooMuch(paid, ours.payer(), roles, typed, figures)) {
-      return new SecondPersonNeeded();
-    }
     List<Typed> touched =
         typed.stream().filter(one -> !one.isEmpty() || figures.containsKey(one.line())).toList();
-    return new Taken(
+    Booked booked =
         PostingPolicy.book(
             (touched.isEmpty() ? typed : touched)
                 .stream()
@@ -109,7 +110,9 @@ public final class ByHand {
                     .toList(),
             ours,
             Account.UNAPPLIED_INSURANCE,
-            remittance));
+            remittance);
+    long above = givenUpAbove(paid, ours.payer(), roles, typed, figures);
+    return above == 0 ? new Taken(booked) : new SecondPersonNeeded(above, booked);
   }
 
   private static List<Fault> faults(PaidClaim paid, Map<UUID, OurLine> lines, List<Typed> typed) {
@@ -156,20 +159,21 @@ public final class ByHand {
     return List.of();
   }
 
-  private static boolean givesUpTooMuch(
+  private static long givenUpAbove(
       PaidClaim paid, UUID payer, RoleMap roles, List<Typed> typed, Map<UUID, Decided> figures) {
-    if (paid.paidCents() == 0 && typed.stream().anyMatch(one -> one.givenUpCents() != 0)) {
-      return true;
+    if (paid.paidCents() == 0) {
+      return typed.stream().mapToLong(one -> one.givenUpAbove(Typed.NOTHING, true)).sum();
     }
     if (!figures.isEmpty()) {
       return typed.stream()
-          .anyMatch(
+          .mapToLong(
               one -> {
                 Decided figure = figures.get(one.line());
-                return one.givesUpMoreThan(figure == null ? Typed.NOTHING : Typed.of(figure));
-              });
+                return one.givenUpAbove(figure == null ? Typed.NOTHING : Typed.of(figure), false);
+              })
+          .sum();
     }
-    return whole(typed).givesUpMoreThan(whole(paid, payer, roles));
+    return whole(typed).givenUpAbove(whole(paid, payer, roles), false);
   }
 
   private static Typed whole(List<Typed> typed) {

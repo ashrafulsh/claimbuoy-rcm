@@ -62,6 +62,16 @@ class PostingMessages implements PostingEvents {
       List<Adjustment> adjustments,
       List<Line> lines) {}
 
+  private record ClaimUnposted(
+      UUID postingId,
+      UUID claimId,
+      UUID practiceId,
+      UUID payerId,
+      UUID remittanceId,
+      boolean undecides,
+      long openCents,
+      List<UUID> claimLineIds) {}
+
   private final Outbox outbox;
 
   PostingMessages(Outbox outbox) {
@@ -78,29 +88,56 @@ class PostingMessages implements PostingEvents {
 
   @Override
   public void posted(Payment payment, List<Decision> decisions) {
+    outbox.publish(decisions.stream().map(one -> message(payment, one)).toList());
+  }
+
+  @Override
+  public void restored(List<Restored> decisions) {
+    outbox.publish(decisions.stream().map(one -> message(one.payment(), one.decision())).toList());
+  }
+
+  @Override
+  public void unposted(List<Unposted> postings) {
     outbox.publish(
-        decisions.stream()
+        postings.stream()
             .map(
                 one ->
                     new Message(
                         TOPIC,
-                        "ClaimPosted",
-                        one.claim().id(),
-                        payment.practice(),
-                        new ClaimPosted(
+                        "ClaimUnposted",
+                        one.claim(),
+                        one.payment().practice(),
+                        new ClaimUnposted(
                             one.posting(),
-                            one.claim().id(),
-                            payment.practice(),
-                            payment.payer(),
-                            payment.id(),
-                            one.paid().status(),
-                            one.kind(),
-                            one.kind() == Kind.REVERSAL ? one.isUndeciding() : null,
-                            one.paid().payerClaimNumber(),
-                            payment.day(),
+                            one.claim(),
+                            one.payment().practice(),
+                            one.payment().payer(),
+                            one.payment().id(),
+                            one.isUndeciding(),
                             one.openCents(),
-                            one.paid().adjustments(),
-                            one.lines().stream().map(Line::of).toList())))
+                            one.claimLines())))
             .toList());
+  }
+
+  private static Message message(Payment payment, Decision one) {
+    return new Message(
+        TOPIC,
+        "ClaimPosted",
+        one.claim().id(),
+        payment.practice(),
+        new ClaimPosted(
+            one.posting(),
+            one.claim().id(),
+            payment.practice(),
+            payment.payer(),
+            payment.id(),
+            one.paid().status(),
+            one.kind(),
+            one.kind() == Kind.REVERSAL ? one.isUndeciding() : null,
+            one.paid().payerClaimNumber(),
+            payment.day(),
+            one.openCents(),
+            one.paid().adjustments(),
+            one.lines().stream().map(Line::of).toList()));
   }
 }

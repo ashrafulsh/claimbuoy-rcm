@@ -1,7 +1,9 @@
 package io.claimbuoy.ledger.application;
 
 import io.claimbuoy.ledger.application.JournalReads.Place;
+import io.claimbuoy.ledger.application.PostingStore.ClaimState;
 import io.claimbuoy.ledger.application.PostingStore.State;
+import io.claimbuoy.ledger.domain.posting.PaidClaim;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -28,6 +30,24 @@ public interface PostingReads {
       return depositDay == null && totalCents > 0 && state.isBooked();
     }
   }
+
+  enum Role {
+    DECISION,
+    REVERSAL,
+    CORRECTION
+  }
+
+  record ClaimBlock(
+      UUID id,
+      UUID remittance,
+      String trace,
+      LocalDate day,
+      Role role,
+      ClaimState state,
+      PaidClaim file,
+      UUID waitsAs) {}
+
+  List<ClaimBlock> ofClaim(UUID practice, UUID claim, int most);
 
   Optional<Shown> find(UUID remittance);
 

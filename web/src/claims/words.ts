@@ -140,6 +140,7 @@ const HAPPENED: Record<string, string> = {
   PAYER_HAS_IT: 'The payer answered an earlier try',
   DECIDED: 'The payer decided',
   NOTHING_OPEN: 'Nothing is open with the payer',
+  UNPOSTED: 'The posting was taken back',
   STATUS_REPORTED: 'The payer said where the claim is',
   NO_FILE_ANSWER: 'No answer about the file in time',
   NO_CLAIM_ANSWER: 'No answer about the claim in time',

@@ -13,6 +13,7 @@ import io.claimbuoy.ledger.domain.JournalLine;
 import io.claimbuoy.ledger.domain.ProviderLevel;
 import io.claimbuoy.ledger.domain.Source;
 import io.claimbuoy.ledger.domain.SourceType;
+import io.claimbuoy.ledger.domain.posting.Reversal;
 import io.claimbuoy.platform.audit.NotAudited;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -60,9 +61,9 @@ public class ProviderLevels {
   @NotAudited(because = THE_JOURNAL)
   @Transactional
   public void move(UUID remittance) {
-    Payment payment = postings.find(remittance).orElseThrow();
     List<ProviderEntry> entries = store.holdParked(remittance, MOST_ENTRIES);
-    if (!entries.isEmpty()) {
+    Payment payment = postings.find(remittance).orElseThrow();
+    if (!entries.isEmpty() && !payment.state().isLeaving()) {
       sort(payment, entries, EntryKind.PROVIDER_LEVEL_MOVE, Account.UNAPPLIED_INSURANCE);
       store.moved(remittance, entries.stream().map(ProviderEntry::id).toList());
     }
@@ -72,6 +73,29 @@ public class ProviderLevels {
   @Transactional
   public void lookAtCarried() {
     store.lookAtCarried(CARRY_PATIENCE);
+  }
+
+  void unpost(Payment payment, String reason) {
+    Map<UUID, List<JournalLine>> standing = store.standing(payment.id(), MOST_ENTRIES);
+    List<JournalEntry> entries = new ArrayList<>();
+    standing.forEach(
+        (entry, lines) -> {
+          List<JournalLine> back = Reversal.whole(lines, payment.id());
+          if (!back.isEmpty()) {
+            entries.add(
+                new JournalEntry(
+                    payment.practice(),
+                    EntryKind.UNPOST,
+                    payment.day(),
+                    new Source(SourceType.PROVIDER_ADJUSTMENT, entry, 1),
+                    null,
+                    reason,
+                    back));
+          }
+        });
+    journal.post(entries);
+    store.unposted(payment);
+    store.lastTakeback(payment).ifPresent(subject -> store.lookAtTakebacks(payment, subject));
   }
 
   @Transactional(readOnly = true)

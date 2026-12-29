@@ -39,7 +39,8 @@ public interface ReversalStore {
 
   record Later(long order, Move move) {}
 
-  record Undone(UUID id, UUID practice, Move move, UUID cause, int attempt, UUID entry) {}
+  record Undone(
+      UUID id, UUID practice, Move move, String causeType, UUID cause, int attempt, UUID entry) {}
 
   record Link(UUID reversal, UUID reverses, UUID cancels, String note) {}
 
@@ -57,11 +58,13 @@ public interface ReversalStore {
 
   void reversed(Collection<UUID> postings);
 
+  void restored(Collection<UUID> postings);
+
   void cancelled(Collection<UUID> postings);
 
   void link(List<Link> links);
 
-  void waitForCorrection(Collection<UUID> claims, Duration patience);
+  void lookAtCorrections(Collection<UUID> claims, Duration patience);
 
   Set<UUID> corrected(Collection<UUID> claims);
 

@@ -483,7 +483,7 @@ class JdbcPostingStore implements PostingStore {
             select (select count(*) from posting_exception where state = 'OPEN') as exceptions,
                    (select count(*) from remit_posting
                      where state = 'POSTED_WITH_DIFFERENCE'
-                        or (state in ('STAGING', 'POSTING')
+                        or (state in ('STAGING', 'POSTING', 'UNPOSTING')
                             and state_at < now() - make_interval(secs => :patience))) as stuck
             """)
         .param("patience", patience.toSeconds())

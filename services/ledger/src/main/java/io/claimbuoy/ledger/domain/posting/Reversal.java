@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 import java.util.stream.IntStream;
 
 public final class Reversal {
@@ -98,14 +99,27 @@ public final class Reversal {
   }
 
   public static List<JournalLine> mirror(List<JournalLine> booked, Account cash, UUID remittance) {
+    return opposite(
+        booked,
+        account ->
+            account == Account.ERA_CLEARING || account == Account.UNAPPLIED_INSURANCE
+                ? cash
+                : account,
+        remittance);
+  }
+
+  public static List<JournalLine> whole(List<JournalLine> booked, UUID remittance) {
+    return opposite(booked, account -> account, remittance);
+  }
+
+  private static List<JournalLine> opposite(
+      List<JournalLine> booked, UnaryOperator<Account> place, UUID remittance) {
     Map<Place, Long> sums = new LinkedHashMap<>();
     for (JournalLine line : booked) {
-      boolean isCash =
-          line.account() == Account.ERA_CLEARING || line.account() == Account.UNAPPLIED_INSURANCE;
       Dimensions about = line.about();
       sums.merge(
           new Place(
-              isCash ? cash : line.account(),
+              place.apply(line.account()),
               new Dimensions(
                   about.chargeLine(),
                   about.encounter(),

@@ -44,8 +44,8 @@
     },
     "kind": {
       "type": "string",
-      "enum": ["DECISION", "REVERSAL", "CORRECTION"],
-      "description": "Without it, a decision. A reversal has the figures of what it takes back with the opposite sign. A correction follows a reversal."
+      "enum": ["DECISION", "REVERSAL", "CORRECTION", "RESTORED"],
+      "description": "Without it, a decision. A reversal has the figures of what it takes back with the opposite sign. A correction follows a reversal. A decision is restored when its reversal is unposted."
     },
     "undecides": {
       "type": "boolean",

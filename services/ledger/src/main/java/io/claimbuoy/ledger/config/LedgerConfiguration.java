@@ -1,5 +1,7 @@
 package io.claimbuoy.ledger.config;
 
+import io.claimbuoy.ledger.application.ApprovalStore;
+import io.claimbuoy.ledger.application.Approvals;
 import io.claimbuoy.ledger.application.Charges;
 import io.claimbuoy.ledger.application.DepositStore;
 import io.claimbuoy.ledger.application.Deposits;
@@ -10,6 +12,8 @@ import io.claimbuoy.ledger.application.JournalStore;
 import io.claimbuoy.ledger.application.JournalViews;
 import io.claimbuoy.ledger.application.LedgerCheckStore;
 import io.claimbuoy.ledger.application.LedgerChecks;
+import io.claimbuoy.ledger.application.LedgerTaskStore;
+import io.claimbuoy.ledger.application.LedgerTasks;
 import io.claimbuoy.ledger.application.MoneyEvents;
 import io.claimbuoy.ledger.application.PatientAccountStore;
 import io.claimbuoy.ledger.application.PeriodStore;
@@ -25,14 +29,18 @@ import io.claimbuoy.ledger.application.ProviderLevelStore;
 import io.claimbuoy.ledger.application.ProviderLevels;
 import io.claimbuoy.ledger.application.ReversalStore;
 import io.claimbuoy.ledger.application.Reversals;
+import io.claimbuoy.ledger.application.UnpostStore;
+import io.claimbuoy.ledger.application.Unposting;
 import io.claimbuoy.platform.audit.Audit;
 import io.claimbuoy.platform.reference.PayerReferenceConfiguration;
+import io.claimbuoy.platform.web.Permissions;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.scheduling.annotation.EnableScheduling;
+import org.springframework.transaction.PlatformTransactionManager;
 
 @EnableScheduling
 @Configuration(proxyBeanMethods = false)
@@ -86,8 +94,39 @@ class LedgerConfiguration {
   }
 
   @Bean
-  PostingViews postingViews(PostingReads reads, PracticeDays practices, Clock clock) {
-    return new PostingViews(reads, practices, clock);
+  Unposting unposting(
+      UnpostStore store,
+      ReversalStore reversed,
+      PostingStore postings,
+      ExceptionStore exceptions,
+      Reversals reversals,
+      ProviderLevels providerLevels,
+      Journal journal,
+      PostingEvents events) {
+    return new Unposting(
+        store, reversed, postings, exceptions, reversals, providerLevels, journal, events);
+  }
+
+  @Bean
+  Approvals approvals(
+      ApprovalStore store,
+      Unposting unposting,
+      PostingExceptions exceptions,
+      ExceptionStore problems,
+      Permissions permissions,
+      Audit audit,
+      PlatformTransactionManager transactions) {
+    return new Approvals(store, unposting, exceptions, problems, permissions, audit, transactions);
+  }
+
+  @Bean
+  LedgerTasks ledgerTasks(LedgerTaskStore store, Audit audit) {
+    return new LedgerTasks(store, audit);
+  }
+
+  @Bean
+  PostingViews postingViews(PostingReads reads, PracticeDays practices, Audit audit, Clock clock) {
+    return new PostingViews(reads, practices, audit, clock);
   }
 
   @Bean

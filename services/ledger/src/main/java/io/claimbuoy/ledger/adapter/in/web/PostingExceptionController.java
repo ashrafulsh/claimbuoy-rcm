@@ -20,6 +20,8 @@ import io.claimbuoy.ledger.adapter.in.web.generated.PostingSolution;
 import io.claimbuoy.ledger.adapter.in.web.generated.SolveAction;
 import io.claimbuoy.ledger.adapter.in.web.generated.SolveLine;
 import io.claimbuoy.ledger.adapter.in.web.generated.SolveRequest;
+import io.claimbuoy.ledger.application.ApprovalStore.Request;
+import io.claimbuoy.ledger.application.Approvals;
 import io.claimbuoy.ledger.application.ExceptionStore.Row;
 import io.claimbuoy.ledger.application.ExceptionStore.Wanted;
 import io.claimbuoy.ledger.application.PostingExceptions;
@@ -40,9 +42,11 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -50,10 +54,12 @@ import org.springframework.web.bind.annotation.RestController;
 class PostingExceptionController implements PostingExceptionsApi {
 
   private final PostingExceptions exceptions;
+  private final Approvals approvals;
   private final Clock clock;
 
-  PostingExceptionController(PostingExceptions exceptions, Clock clock) {
+  PostingExceptionController(PostingExceptions exceptions, Approvals approvals, Clock clock) {
     this.exceptions = exceptions;
+    this.approvals = approvals;
     this.clock = clock;
   }
 
@@ -114,17 +120,19 @@ class PostingExceptionController implements PostingExceptionsApi {
 
   @Override
   public ResponseEntity<PostingExceptionDetail> solvePostingException(UUID id, SolveRequest asked) {
-    exceptions.solve(
-        id,
-        new Ask(
-            asked.getAction() == null ? null : WayOut.valueOf(asked.getAction().name()),
-            asked.getClaimId(),
-            asked.getOriginalId(),
-            Objects.requireNonNullElse(asked.getLines(), List.<SolveLine>of()).stream()
-                .map(PostingExceptionController::choice)
-                .toList(),
-            asked.getNote()));
-    return ResponseEntity.ok(detail(id));
+    Optional<Request> request =
+        approvals.solve(
+            id,
+            new Ask(
+                asked.getAction() == null ? null : WayOut.valueOf(asked.getAction().name()),
+                asked.getClaimId(),
+                asked.getOriginalId(),
+                Objects.requireNonNullElse(asked.getLines(), List.<SolveLine>of()).stream()
+                    .map(PostingExceptionController::choice)
+                    .toList(),
+                asked.getNote()));
+    return ResponseEntity.status(request.isPresent() ? HttpStatus.ACCEPTED : HttpStatus.OK)
+        .body(detail(id));
   }
 
   private static LineChoice choice(SolveLine line) {
@@ -150,6 +158,11 @@ class PostingExceptionController implements PostingExceptionsApi {
     return new PostingExceptionDetail(
             shown(shown.known().row()),
             shown.ways().stream().sorted().map(way -> SolveAction.valueOf(way.name())).toList())
+        .request(
+            approvals
+                .waiting(id)
+                .map(request -> ApprovalController.shown(request, approvals))
+                .orElse(null))
         .file(shown.known().claim() == null ? null : file(shown.known().claim().claim()))
         .claim(shown.claim() == null ? null : own(shown.claim(), shown.figures()));
   }

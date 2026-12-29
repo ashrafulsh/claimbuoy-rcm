@@ -16,8 +16,10 @@ import io.claimbuoy.ledger.application.PostingStore.Result;
 import io.claimbuoy.ledger.application.Reversals.Ended;
 import io.claimbuoy.ledger.application.Reversals.Left;
 import io.claimbuoy.ledger.domain.Account;
+import io.claimbuoy.ledger.domain.Dimensions;
 import io.claimbuoy.ledger.domain.EntryKind;
 import io.claimbuoy.ledger.domain.JournalEntry;
+import io.claimbuoy.ledger.domain.JournalLine;
 import io.claimbuoy.ledger.domain.Source;
 import io.claimbuoy.ledger.domain.SourceType;
 import io.claimbuoy.ledger.domain.posting.ByHand;
@@ -83,7 +85,8 @@ public class PostingExceptions {
   private static final long MOST_CENTS = 9_999_999_999L;
   private static final String CANCELLED = "CANCELLED";
   private static final Pattern CONTROL = Pattern.compile("\\p{Cntrl}");
-  private static final Set<WayOut> NEED_A_NOTE = EnumSet.of(WayOut.POST_BY_HAND, WayOut.DISMISS);
+  private static final Set<WayOut> NEED_A_NOTE =
+      EnumSet.of(WayOut.POST_BY_HAND, WayOut.ACCEPT_TAKEBACK, WayOut.DISMISS);
 
   public record Listed(List<Group> groups, Page<Row> page) {
     public Listed {
@@ -106,6 +109,28 @@ public class PostingExceptions {
   public record Ask(WayOut way, UUID claim, UUID original, List<LineChoice> lines, String note) {
     public Ask {
       lines = List.copyOf(lines);
+    }
+  }
+
+  static final class SecondPersonMissing extends ErrorResponseException {
+
+    private static final long serialVersionUID = 1L;
+
+    private final long cents;
+
+    SecondPersonMissing(long cents) {
+      super(
+          HttpStatus.UNPROCESSABLE_CONTENT,
+          Problems.of(
+              HttpStatus.UNPROCESSABLE_CONTENT,
+              "second-person-needed",
+              "This gives up more than the file of the payer does. A second person has to agree."),
+          null);
+      this.cents = cents;
+    }
+
+    long cents() {
+      return cents;
     }
   }
 
@@ -213,6 +238,10 @@ public class PostingExceptions {
   @Audited(AuditAction.EXCEPTION_SOLVED)
   @Transactional
   public void solve(UUID id, Ask ask) {
+    solve(id, ask, null);
+  }
+
+  void solve(UUID id, Ask ask, Long agreedCents) {
     check(ask);
     Known known = exceptions.hold(id).orElseThrow(Problems::notFound);
     if (known.row().isSolved()) {
@@ -222,6 +251,7 @@ public class PostingExceptions {
     if (known.claim() == null) {
       throw notOffered();
     }
+    refuseWhileUnposting(known.payment().id());
     Known asked =
         ask.way() == WayOut.CHOOSE_CLAIM
             ? new Known(known.row(), known.payment(), known.claim(), ask.claim(), Map.of())
@@ -247,11 +277,16 @@ public class PostingExceptions {
       note.with(AuditField.STATUS, ask.way().solution());
       return;
     }
-    if (known.claim().claim().isReversal()) {
-      note.with(AuditField.STATUS, takeBack(known, roles, ask, note));
+    if (ask.way() == WayOut.ACCEPT_TAKEBACK) {
+      acceptTakeback(known, ask.note(), agreedCents);
+      note.with(AuditField.STATUS, ask.way().solution());
       return;
     }
-    Work work = work(asked, claim, roles, ask);
+    if (known.claim().claim().isReversal()) {
+      note.with(AuditField.STATUS, takeBack(known, roles, ask, agreedCents, note));
+      return;
+    }
+    Work work = work(asked, claim, roles, ask, agreedCents);
     List<Typed> typed = List.of();
     List<Typed> figures = List.of();
     if (ask.way() == WayOut.POST_BY_HAND) {
@@ -266,9 +301,9 @@ public class PostingExceptions {
         work.outcome() instanceof Parked parked ? parked.reason() : ask.way().solution());
   }
 
-  private String takeBack(Known known, RoleMap roles, Ask ask, AuditNote note) {
+  private String takeBack(Known known, RoleMap roles, Ask ask, Long agreedCents, AuditNote note) {
     if (ask.way() == WayOut.POST_BY_HAND) {
-      takeBackByHand(known, roles, ask, note);
+      takeBackByHand(known, roles, ask, agreedCents, note);
       return ask.way().solution();
     }
     if (ask.way() == WayOut.CHOOSE_ORIGINAL) {
@@ -293,7 +328,8 @@ public class PostingExceptions {
         .getFirst();
   }
 
-  private void takeBackByHand(Known known, RoleMap roles, Ask ask, AuditNote note) {
+  private void takeBackByHand(
+      Known known, RoleMap roles, Ask ask, Long agreedCents, AuditNote note) {
     List<Typed> typed = ask.lines().stream().map(LineChoice::typed).toList();
     PaidClaim file = known.claim().claim();
     List<Typed> figures = new ArrayList<>();
@@ -305,7 +341,8 @@ public class PostingExceptions {
                 () -> {
                   OurClaim claim = claims(List.of(known)).get(key(known));
                   PaidClaim paid = pointed(file, claim, known.lines());
-                  Booked booked = byHand(paid, claim, roles, ask.lines(), known.payment().id());
+                  Booked booked =
+                      byHand(paid, claim, roles, ask.lines(), known.payment().id(), agreedCents);
                   figures.addAll(ByHand.figures(paid, claim, roles));
                   note.with(AuditField.AMOUNTS, amounts(claim, typed))
                       .with(AuditField.AMOUNTS_OF_FILE, amounts(claim, figures));
@@ -421,7 +458,7 @@ public class PostingExceptions {
         .toList();
   }
 
-  private Work work(Known known, OurClaim claim, RoleMap roles, Ask ask) {
+  private Work work(Known known, OurClaim claim, RoleMap roles, Ask ask, Long agreedCents) {
     PaidClaim file = known.claim().claim();
     UUID remittance = known.payment().id();
     return switch (ask.way()) {
@@ -438,7 +475,7 @@ public class PostingExceptions {
       case ACCEPT_OVERPAYMENT -> {
         Work again = decided(known, claim, roles, known.lines());
         if (!(again.outcome() instanceof Parked parked)
-            || !WayOut.of(parked.reason(), file.paidCents(), true)
+            || !WayOut.of(parked.reason(), file.paidCents(), file.isReversal(), true)
                 .contains(WayOut.ACCEPT_OVERPAYMENT)) {
           throw Problems.refusal(
               HttpStatus.CONFLICT,
@@ -455,14 +492,23 @@ public class PostingExceptions {
       case POST_BY_HAND -> {
         PaidClaim paid = pointed(file, claim, known.lines());
         yield new Work(
-            known, paid, claim, byHand(paid, claim, roles, ask.lines(), remittance), known.lines());
+            known,
+            paid,
+            claim,
+            byHand(paid, claim, roles, ask.lines(), remittance, agreedCents),
+            known.lines());
       }
       default -> decided(known, claim, roles, known.lines());
     };
   }
 
   private static Booked byHand(
-      PaidClaim paid, OurClaim claim, RoleMap roles, List<LineChoice> lines, UUID remittance) {
+      PaidClaim paid,
+      OurClaim claim,
+      RoleMap roles,
+      List<LineChoice> lines,
+      UUID remittance,
+      Long agreedCents) {
     List<Typed> typed = lines.stream().map(LineChoice::typed).toList();
     return switch (ByHand.check(paid, claim, roles, typed, remittance)) {
       case Taken taken -> taken.booked();
@@ -471,11 +517,10 @@ public class PostingExceptions {
               "fields-invalid",
               "Some fields are not right.",
               refused.faults().stream().map(PostingExceptions::fault).toList());
-      case SecondPersonNeeded needed ->
-          throw Problems.refusal(
-              HttpStatus.UNPROCESSABLE_CONTENT,
-              "second-person-needed",
-              "This gives up more than the file of the payer does. A second person has to agree.");
+      case SecondPersonNeeded needed -> {
+        agreed(needed.cents(), agreedCents);
+        yield needed.booked();
+      }
     };
   }
 
@@ -522,6 +567,44 @@ public class PostingExceptions {
     return chosen;
   }
 
+  private static void agreed(long cents, Long agreedCents) {
+    if (agreedCents == null || agreedCents != cents) {
+      throw new SecondPersonMissing(cents);
+    }
+  }
+
+  private void refuseWhileUnposting(UUID remittance) {
+    if (postings.find(remittance).orElseThrow().state().isLeaving()) {
+      throw Problems.refusal(
+          HttpStatus.CONFLICT, "file-unposting", "The whole payment is being unposted.");
+    }
+  }
+
+  private void acceptTakeback(Known known, String note, Long agreedCents) {
+    Payment payment = known.payment();
+    long taken = Math.negateExact(known.claim().claim().paidCents());
+    agreed(taken, agreedCents);
+    Dimensions about = new Dimensions(null, null, null, payment.payer(), null, payment.id(), null);
+    journal.post(
+        List.of(
+            new JournalEntry(
+                payment.practice(),
+                EntryKind.TAKEBACK_ACCEPTED,
+                payment.day(),
+                new Source(SourceType.CLAIM_POSTING, known.claim().id(), known.claim().attempt()),
+                null,
+                note,
+                List.of(
+                    new JournalLine(Account.PROVIDER_LEVEL, taken, about),
+                    new JournalLine(Account.UNAPPLIED_INSURANCE, -taken, about)))));
+    exceptions.solve(
+        payment.id(),
+        List.of(
+            new Solved(
+                known.row().id(), WayOut.ACCEPT_TAKEBACK.solution(), note, List.of(), List.of())),
+        List.of());
+  }
+
   private void dismiss(Known known, String note) {
     exceptions.solve(
         known.payment().id(),
@@ -539,7 +622,7 @@ public class PostingExceptions {
   @Transactional
   public void retry(UUID remittance) {
     List<Known> rows = exceptions.holdFoundLater(remittance, PATIENCE, MOST_AT_ONCE);
-    if (rows.isEmpty()) {
+    if (rows.isEmpty() || postings.find(remittance).orElseThrow().state().isLeaving()) {
       return;
     }
     Payment payment = rows.getFirst().payment();
@@ -748,7 +831,8 @@ public class PostingExceptions {
   }
 
   private static Set<WayOut> ways(Known known, OurClaim claim) {
-    return WayOut.of(known.row().reason(), known.claim().claim().paidCents(), claim != null);
+    PaidClaim file = known.claim().claim();
+    return WayOut.of(known.row().reason(), file.paidCents(), file.isReversal(), claim != null);
   }
 
   private static ErrorResponseException notOffered() {
@@ -758,7 +842,7 @@ public class PostingExceptions {
         "This cannot be solved in this way. Look at it again.");
   }
 
-  private static PaidClaim pointed(PaidClaim paid, OurClaim claim, Map<Integer, UUID> lines) {
+  static PaidClaim pointed(PaidClaim paid, OurClaim claim, Map<Integer, UUID> lines) {
     if (claim == null || lines.isEmpty()) {
       return paid;
     }

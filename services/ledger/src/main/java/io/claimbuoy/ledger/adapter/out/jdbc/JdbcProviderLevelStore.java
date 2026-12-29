@@ -3,10 +3,15 @@ package io.claimbuoy.ledger.adapter.out.jdbc;
 import io.claimbuoy.ledger.application.PostingStore.Payment;
 import io.claimbuoy.ledger.application.PostingStore.ProviderEntry;
 import io.claimbuoy.ledger.application.ProviderLevelStore;
+import io.claimbuoy.ledger.domain.JournalLine;
 import io.claimbuoy.platform.tenancy.TenantContext;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -238,6 +243,83 @@ class JdbcProviderLevelStore implements ProviderLevelStore {
         .param("entries", entries.toArray(UUID[]::new))
         .update();
     JdbcExceptionStore.close(database, List.of(remittance));
+  }
+
+  @Override
+  public Map<UUID, List<JournalLine>> standing(UUID remittance, int most) {
+    Map<UUID, List<JournalLine>> lines = new LinkedHashMap<>();
+    database
+        .sql(
+            """
+            select entry.source_id, line.*
+              from journal_entry entry
+              join journal_line line on line.entry_id = entry.id
+             where entry.source_type = 'PROVIDER_ADJUSTMENT'
+               and entry.source_id = any(array(
+                     select id from provider_adjustment
+                      where remittance_id = :remittance and state <> 'UNPOSTED'
+                      order by id limit :most))
+             order by entry.source_id, entry.posted_seq, line.no
+            """)
+        .param("remittance", remittance)
+        .param("most", most)
+        .query(
+            row -> {
+              lines
+                  .computeIfAbsent(
+                      row.getObject("source_id", UUID.class), entry -> new ArrayList<>())
+                  .add(JdbcJournalStore.line(row));
+            });
+    return lines;
+  }
+
+  @Override
+  public void unposted(Payment payment) {
+    database
+        .sql(
+            """
+            with gone as (
+              update provider_adjustment set state = 'UNPOSTED', linked_posting_id = null
+               where remittance_id = :remittance
+              returning id),
+            freed as (
+              update provider_adjustment set state = 'OPEN', linked_posting_id = null
+               where remittance_id <> :remittance
+                 and linked_posting_id = any(array(
+                       select id from remit_claim_posting where remittance_id = :remittance))),
+            solved as (
+              update posting_exception
+                 set state = 'SOLVED', solved_at = now(), solution = 'FILE_UNPOSTED'
+               where remittance_id = :remittance and state = 'OPEN'
+                 and provider_adjustment_id is not null),
+            carried as (
+              update payer_carry_forward
+                 set closed_by_remittance =
+                       case when closed_by_remittance is null then :remittance::uuid end
+               where (opened_by_remittance = :remittance and closed_by_remittance is null)
+                  or closed_by_remittance = :remittance)
+            update ledger_task set state = 'DONE'
+             where kind = 'PROVIDER_LEVEL_REVIEW' and state = 'OPEN'
+               and subject_id = any(array(select id from gone))
+            """)
+        .param("remittance", payment.id())
+        .update();
+  }
+
+  @Override
+  public Optional<UUID> lastTakeback(Payment payment) {
+    return database
+        .sql(
+            """
+            select id from provider_adjustment
+             where practice_id = :practice and payer_id = :payer and reason in ('WO', '72')
+               and entry_id is not null
+             order by state = 'UNPOSTED', amount_cents > 0 desc, id desc limit 1
+            """)
+        .param("practice", payment.practice())
+        .param("payer", payment.payer())
+        .query(UUID.class)
+        .optional();
   }
 
   @Override

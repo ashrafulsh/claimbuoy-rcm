@@ -73,7 +73,7 @@ class ExceptionIT {
     List<String> gaps = new ArrayList<>();
     for (Reason reason : Reason.values()) {
       for (long paid : new long[] {8_000, 0, -8_000}) {
-        Set<WayOut> ways = WayOut.of(reason, paid, reason != Reason.CLAIM_NOT_FOUND);
+        Set<WayOut> ways = WayOut.of(reason, paid, paid < 0, reason != Reason.CLAIM_NOT_FOUND);
         boolean isSolvable =
             ways.stream().anyMatch(way -> way != WayOut.RETRY || reason == Reason.UNMAPPED_CODE);
         if (!isSolvable) {

@@ -20,7 +20,12 @@ public interface PostingStore {
     POSTED,
     POSTED_WITH_EXCEPTIONS,
     POSTED_WITH_DIFFERENCE,
+    UNPOSTING,
     UNPOSTED;
+
+    public boolean isLeaving() {
+      return this == UNPOSTING || this == UNPOSTED;
+    }
 
     public boolean isBooked() {
       return this == POSTED || this == POSTED_WITH_EXCEPTIONS || this == POSTED_WITH_DIFFERENCE;

@@ -5,6 +5,7 @@ import io.claimbuoy.ledger.application.PostingStore.Payment;
 import io.claimbuoy.ledger.application.PostingStore.State;
 import io.claimbuoy.ledger.application.PostingStore.Waiting;
 import io.claimbuoy.ledger.application.Postings;
+import io.claimbuoy.ledger.application.Unposting;
 import io.claimbuoy.platform.batch.BatchRuns;
 import java.time.Clock;
 import java.util.ArrayDeque;
@@ -34,24 +35,33 @@ public class RemitPosting {
 
   private final Postings postings;
   private final PostingExceptions exceptions;
+  private final Unposting unposting;
   private final BatchRuns runs;
   private final PlatformTransactionManager transactions;
 
   RemitPosting(
       Postings postings,
       PostingExceptions exceptions,
+      Unposting unposting,
       JobOperator operator,
       JobRepository repository,
       PlatformTransactionManager transactions,
       Clock clock) {
     this.postings = postings;
     this.exceptions = exceptions;
+    this.unposting = unposting;
     this.runs = new BatchRuns(operator, repository, clock);
     this.transactions = transactions;
   }
 
   public State post(UUID remittance) {
     Payment payment = postings.payment(remittance);
+    if (payment.state() == State.UNPOSTING) {
+      while (unposting.undoNext(remittance)) {
+        LOG.debug("unposted {} claims of the remittance {}", Unposting.CHUNK, remittance);
+      }
+      return postings.payment(remittance).state();
+    }
     if (payment.state() != State.POSTING) {
       return payment.state();
     }
