@@ -624,8 +624,10 @@ class UnpostIT {
   private List<String> told() {
     return books.rows(
         """
-        select concat_ws(' ', type, payload #>> '{payload,kind}', payload #>> '{payload,undecides}',
-                         payload #>> '{payload,openCents}')
+        select concat_ws(' ', type,
+                         case when (payload #>> '{payload,restored}')::boolean then 'RESTORED'
+                              else payload #>> '{payload,kind}' end,
+                         payload #>> '{payload,undecides}', payload #>> '{payload,openCents}')
           from outbox where type in ('ClaimPosted', 'ClaimUnposted') order by seq
         """);
   }
