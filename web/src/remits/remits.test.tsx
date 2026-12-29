@@ -197,3 +197,32 @@ test('a released payment says how far the ledger is', async () => {
   expect(screen.getByRole('link', { name: '1 claim waits for a person' }).getAttribute('href')).toBe('/posting/exceptions')
   expect(screen.getByText('No deposit is known yet.')).toBeTruthy()
 })
+
+const inLedger = (state: string, more: object = {}) => ({ remittanceId: 'r-1', practiceId: QFP.id, trace: PAID.trace, paymentDate: PAID.paymentDate, totalCents: 23125, claimCount: 2, staged: 2, posted: 2, parked: 0, state, ...more })
+
+test('a whole payment leaves the ledger only when a second person agrees', async () => {
+  const me = { ...ADMIN, permissions: ['remittance.read', 'posting.read', 'unpost.read', 'unpost.write'] } as typeof ADMIN
+  const calls = serve({ ...base(detail(), me), 'GET /api/ledger/v1/postings/r-1': [200, inLedger('POSTED')], 'POST /api/ledger/v1/postings/r-1/unpost': [202, {}] })
+  openApp('/remits/r-1')
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Unpost the payment' }))
+  const asked = await screen.findByRole('dialog')
+  await userEvent.type(within(asked).getByRole('textbox'), 'It came twice from the payer')
+  await userEvent.click(within(asked).getByRole('button', { name: 'Unpost the payment' }))
+  expect(await screen.findByText(/a second person has to agree/)).toBeTruthy()
+  expect(calls.find(({ method }) => method === 'POST')?.body).toEqual({ reason: 'It came twice from the payer' })
+})
+
+test.each([
+  ['UNPOSTING', 'This payment is being taken out of the ledger.'],
+  ['UNPOSTED', 'This payment was taken out of the ledger. Nothing of it counts any more.'],
+])('a payment that is %s says so and waits for no deposit', async (state, words) => {
+  const me = { ...ADMIN, permissions: ['remittance.read', 'posting.read', 'unpost.write'] } as typeof ADMIN
+  serve({ ...base(detail(), me), 'GET /api/ledger/v1/postings/r-1': [200, inLedger(state, { parked: 1 })] })
+  openApp('/remits/r-1')
+  expect(await screen.findByText(words)).toBeTruthy()
+  expect(screen.queryByText('No deposit is known yet.')).toBeNull()
+  expect(screen.queryByRole('progressbar')).toBeNull()
+  expect(screen.queryByRole('link', { name: '1 claim waits for a person' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Unpost the payment' })).toBeNull()
+})

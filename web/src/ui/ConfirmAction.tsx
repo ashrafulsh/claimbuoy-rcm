@@ -80,7 +80,7 @@ export function ConfirmAction({ action, object, effect, askReason = false, longe
         ) : null}
         {failure ? (
           <div role="alert">
-            <p className="cb-danger">{failure.message}</p>
+            <p className="cb-danger">{failure.faults?.[0]?.detail ?? failure.message}</p>
             <Trace id={failure.traceId} />
           </div>
         ) : null}

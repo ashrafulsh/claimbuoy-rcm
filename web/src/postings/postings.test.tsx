@@ -210,6 +210,25 @@ test('an overpayment is accepted and a claim without money is dismissed only aft
   })
 })
 
+test('a takeback without an original is accepted by two', async () => {
+  const waiting = detail({ actions: ['ACCEPT_TAKEBACK', 'RETRY'], file: { ...FILE, status: '22', paidCents: -8_000 }, claim: undefined }, { reason: 'REVERSAL_WITHOUT_ORIGINAL', codes: [], cents: -8_000 })
+  const request = { id: 'q-1', practiceId: QFP.id, kind: 'ACCEPT_TAKEBACK' as const, subjectId: 'x-1', amountCents: 8_000, reason: 'This was before we started', state: 'OPEN' as const, requestedBy: 'poster.di', requestedAt: '2026-12-28T15:00:00Z', mine: true, mayDecide: false }
+  const calls = serve({ [ME]: [200, poster], [`GET ${API}/x-1`]: [200, waiting], [`POST ${API}/x-1/solve`]: [202, { ...waiting, request }] })
+  openApp('/posting/exceptions/x-1')
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Accept the takeback' }))
+  const asked = await screen.findByRole('dialog')
+  await userEvent.type(within(asked).getByRole('textbox'), 'This was before we started')
+  await userEvent.click(within(asked).getByRole('button', { name: 'Accept the takeback' }))
+
+  const waits = await screen.findByRole('region', { name: 'Waits for a second person' })
+  expect(waits.textContent).toContain('poster.di')
+  expect(waits.textContent).toContain('$80.00')
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  expect(screen.queryByText(/It was tried and it still waits/)).toBeNull()
+  expect(calls.find(({ method }) => method === 'POST')?.body).toEqual({ action: 'ACCEPT_TAKEBACK', note: 'This was before we started' })
+})
+
 test('who may only look solves nothing', async () => {
   serve({ [ME]: [200, { ...poster, permissions: ['posting.read'] }], [`GET ${API}/x-1`]: [200, detail({})] })
   openApp('/posting/exceptions/x-1')

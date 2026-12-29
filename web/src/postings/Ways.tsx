@@ -136,7 +136,7 @@ function ByHand({ file, claim, solve }: { file: FileClaim; claim: OwnClaim; solv
   return (
     <section>
       <h2>Post by hand</h2>
-      <p>The paid parts add up to the payment of the file. You can give up as much as the file does, not more.</p>
+      <p>The paid parts add up to the payment of the file. If you give up more than the file does, a second person has to agree.</p>
       <FormPage<{ lines: Parts[]; note: string }>
         submit="Post by hand"
         saved=""
@@ -194,7 +194,7 @@ export function Ways({ id, actions, file, claim, solve }: WaysProps) {
       {has('CHOOSE_ORIGINAL') ? <ChooseOriginal id={id} solve={solve} /> : null}
       {has('CHOOSE_LINES') && claim ? <ChooseLines file={file} claim={claim} solve={solve} /> : null}
       {has('POST_BY_HAND') && claim ? <ByHand file={file} claim={claim} solve={solve} /> : null}
-      {has('RETRY') || has('ACCEPT_OVERPAYMENT') || has('DISMISS') ? (
+      {has('RETRY') || has('ACCEPT_OVERPAYMENT') || has('ACCEPT_TAKEBACK') || has('DISMISS') ? (
         <section className="cb-form-end" aria-label="Decide">
           {has('RETRY') ? <ActionButton action="Try again" running="Trying" onAct={() => solve({ action: 'RETRY' })} /> : null}
           {has('ACCEPT_OVERPAYMENT') ? (
@@ -203,6 +203,15 @@ export function Ways({ id, actions, file, claim, solve }: WaysProps) {
               object={file.pcn}
               effect="Only the payment is booked to the claim, without its adjustments. The claim is then below zero, and that shows as money the payer may take back."
               onConfirm={() => solve({ action: 'ACCEPT_OVERPAYMENT' })}
+            />
+          ) : null}
+          {has('ACCEPT_TAKEBACK') ? (
+            <ConfirmAction
+              action="Accept the takeback"
+              object={file.pcn}
+              effect="Use this when the payment that is taken back will never be found, for example because it is older than ClaimBuoy. A second person has to agree, and then the amount is a cost."
+              askReason
+              onConfirm={(note) => solve({ action: 'ACCEPT_TAKEBACK', note })}
             />
           ) : null}
           {has('DISMISS') ? (

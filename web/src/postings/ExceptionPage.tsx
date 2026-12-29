@@ -6,6 +6,7 @@ import {
   getListPostingExceptionsQueryKey,
   solvePostingException,
   useGetPostingException,
+  type ApprovalRequest,
   type FileClaim,
   type OwnClaim,
   type PostingException,
@@ -16,8 +17,9 @@ import { isMissing } from '../admin/fields'
 import { EntryNotFound } from '../session/access'
 import { useSession } from '../session/session'
 import { Amount, PageHeader, StateView, StatusTag, When } from '../ui'
+import { SecondPerson } from './ClaimPostings'
 import { Ways } from './Ways'
-import { REASONS, SOLUTIONS, STATES } from './words'
+import { ASKED, REASONS, SOLUTIONS, STATES } from './words'
 
 function Facts({ exception }: { exception: PostingException }) {
   const { may } = useSession()
@@ -124,6 +126,26 @@ function Ours({ claim, isOpen }: { claim: OwnClaim | undefined; isOpen: boolean 
   )
 }
 
+function Waits({ request }: { request: ApprovalRequest }) {
+  return (
+    <section aria-label="Waits for a second person">
+      <h2>Waits for a second person</h2>
+      <p>{ASKED[request.kind].meaning}</p>
+      <dl className="cb-facts">
+        <dt>Given up</dt>
+        <dd>
+          <Amount cents={request.amountCents} />
+        </dd>
+        <dt>Asked by</dt>
+        <dd>{request.requestedBy}</dd>
+        <dt>Reason</dt>
+        <dd dir="auto">{request.reason}</dd>
+      </dl>
+      <SecondPerson />
+    </section>
+  )
+}
+
 export function ExceptionPage() {
   const { id = '' } = useParams()
   const { may } = useSession()
@@ -134,7 +156,7 @@ export function ExceptionPage() {
   if (!data) {
     return isMissing(error) ? <EntryNotFound what="payment that waits" list="the payments that wait" /> : <StateView kind="error" title="This could not be loaded" failure={error} onRetry={refetch} />
   }
-  const { exception, actions, file, claim } = data
+  const { exception, actions, file, claim, request } = data
   const reason = REASONS[exception.reason]
   const isOpen = exception.state === 'OPEN'
 
@@ -142,7 +164,7 @@ export function ExceptionPage() {
     setStillOpen(false)
     const answer = await solvePostingException(id, request)
     client.setQueryData(getGetPostingExceptionQueryKey(id), answer)
-    setStillOpen(answer.exception.state === 'OPEN')
+    setStillOpen(answer.exception.state === 'OPEN' && !answer.request)
     void client.invalidateQueries({ queryKey: getListPostingExceptionsQueryKey().slice(0, 1) })
   }
 
@@ -177,7 +199,8 @@ export function ExceptionPage() {
           </div>
         </section>
       ) : null}
-      {isOpen && file && actions.length > 0 ? (
+      {request ? <Waits request={request} /> : null}
+      {isOpen && !request && file && actions.length > 0 ? (
         may('posting.write') ? (
           <Ways key={`${exception.reason} ${claim?.id ?? ''}`} id={id} actions={actions} file={file} claim={claim} solve={solve} />
         ) : (
