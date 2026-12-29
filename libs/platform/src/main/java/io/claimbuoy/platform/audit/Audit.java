@@ -1,7 +1,9 @@
 package io.claimbuoy.platform.audit;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -21,6 +23,18 @@ public final class Audit {
 
   private final class Collected implements TransactionSynchronization {
     private final List<AuditNote> notes = new ArrayList<>();
+    private final Map<Object, Integer> savepoints = new HashMap<>();
+
+    @Override
+    public void savepoint(Object savepoint) {
+      savepoints.put(savepoint, notes.size());
+    }
+
+    @Override
+    public void savepointRollback(Object savepoint) {
+      int kept = savepoints.getOrDefault(savepoint, 0);
+      notes.subList(kept, notes.size()).clear();
+    }
 
     @Override
     public void beforeCommit(boolean readOnly) {

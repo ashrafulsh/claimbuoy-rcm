@@ -47,6 +47,17 @@ class PermissionMatrixTest {
   }
 
   @Test
+  void anAmountHasALimitForSomeRoles() {
+    assertThat(PERMISSIONS.allows(List.of("BILLING_MANAGER"), "writeoff.approve", 50_000)).isTrue();
+    assertThat(PERMISSIONS.allows(List.of("BILLING_MANAGER"), "writeoff.approve", 50_001))
+        .isFalse();
+    assertThat(PERMISSIONS.allows(List.of("FINANCE_MANAGER"), "writeoff.approve", 50_001)).isTrue();
+    assertThat(PERMISSIONS.allows(List.of("POSTER"), "writeoff.approve", 1)).isFalse();
+    assertThat(PERMISSIONS.allows(List.of("POSTER", "BILLING_MANAGER"), "writeoff.approve", 50_001))
+        .isFalse();
+  }
+
+  @Test
   void eachRoleKeepsToItsWork() {
     assertThat(PERMISSIONS.of(List.of("FRONT_DESK")))
         .contains("patient.write", "claim.read")
