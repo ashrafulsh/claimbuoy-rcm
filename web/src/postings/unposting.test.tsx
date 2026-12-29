@@ -67,6 +67,21 @@ test('a second person sees what is asked, agrees, and sees what came of it', asy
   expect(screen.queryByRole('button', { name: 'Agree' })).toBeNull()
 })
 
+test('an old sign-in is told to sign in again, and comes back to the same request', async () => {
+  serve({
+    [ME]: [200, manager],
+    [`GET ${API}/approval-requests?practiceId=${QFP.id}`]: [200, { items: [REQUEST] }],
+    [`POST ${API}/approval-requests/q-1/approve`]: refusal(401, 'step-up-required', 'An approval needs a sign-in of the last 10 minutes. Sign in again.'),
+  })
+  openApp('/approvals')
+
+  await userEvent.click(await screen.findByText('Unpost a whole payment'))
+  await confirm('Agree')
+
+  const again = await screen.findByRole('link', { name: 'Sign in again and come back here' })
+  expect(again.getAttribute('href')).toBe(`/auth/login?return=${encodeURIComponent(location.pathname + location.search)}`)
+})
+
 test('whoever asked is told that somebody else decides, and no needs a reason', async () => {
   serve({ [ME]: [200, manager], [`GET ${API}/approval-requests?practiceId=${QFP.id}`]: [200, { items: [{ ...REQUEST, mine: true, mayDecide: false }] }] })
   openApp('/approvals?open=q-1')
