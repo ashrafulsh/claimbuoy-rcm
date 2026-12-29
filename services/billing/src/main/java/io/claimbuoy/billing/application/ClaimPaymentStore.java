@@ -25,12 +25,19 @@ public interface ClaimPaymentStore {
     }
   }
 
+  enum Said {
+    DECIDES,
+    TAKES_AWAY,
+    LEAVES
+  }
+
   record Decision(
       UUID claim,
       String payerNumber,
       LocalDate paidOn,
       long openCents,
-      Map<UUID, DecidedLine> lines) {
+      Map<UUID, DecidedLine> lines,
+      Said said) {
     public Decision {
       lines = Map.copyOf(lines);
     }
@@ -42,6 +49,8 @@ public interface ClaimPaymentStore {
   }
 
   void keep(Collection<Decision> decisions);
+
+  void undecided(Collection<UUID> claims);
 
   Map<UUID, List<PaidLines.Line>> linesOf(Collection<UUID> claims);
 }

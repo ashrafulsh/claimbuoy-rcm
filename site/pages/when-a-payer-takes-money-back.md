@@ -60,3 +60,38 @@ Often an insurer takes back 80.00 in one remittance but keeps the money for the 
 So 1020 is what the bank shows for each file, and 2300 ends at zero. When 2300 of an insurer goes above zero, it took money that it never announced, and ClaimBuoy opens a task. [What to do then](../../docs/runbooks/takeback-unknown.md).
 
 An amount that is carried to the next remittance and does not come back within 45 days opens a task too.
+
+## A takeback that nobody can explain
+
+A reversal of a payment from before ClaimBuoy finds nothing to turn around. Its money waits on 2100. When nobody will ever find the payment, a poster chooses **Accept the takeback** and a second person agrees. The amount then becomes a cost on 5100. A billing manager agrees up to 500.00, a finance manager above that.
+
+## When we made the mistake
+
+Not every wrong entry comes from the insurer. **Unpost** takes back what ClaimBuoy or a person booked.
+
+| What | Where | What happens to the money |
+|---|---|---|
+| one claim | tab **Balance** of the claim | The insurer did pay, so the 80.00 go to 2100 and wait. The claim stands among **Payments that wait** and is posted right from there. |
+| a whole payment | page of the payment | For a payment that should not be there. Every account of it goes back to zero, and it stays out for good. |
+
+For one claim of 150.00 that was paid with 80.00:
+
+| Account | Posted | Unposted | Together |
+|---|---|---|---|
+| 1020 Promised by insurers | 80.00 | 0.00 | 80.00 |
+| 2100 Money without a place | 0.00 | − 80.00 | − 80.00 |
+| 4100 Contract write-down | 50.00 | − 50.00 | 0.00 |
+| 1200 Open at patients | 20.00 | − 20.00 | 0.00 |
+| 1100 Open at insurers | − 150.00 | 150.00 | 0.00 |
+
+Three rules keep the books right:
+
+- **The newest goes first.** An answer that was taken back or corrected later cannot be unposted before what follows it. The page names the payment that has to go first.
+- **A reversal can be unposted too.** Then the first answer counts again, as if the insurer had never taken it back.
+- **A deposit holds its payment.** The match has to be undone before the payment can go.
+
+## Two people
+
+One person alone may unpost a claim that moves up to 1,000.00. Anything above, and every whole payment, is only asked for. It waits on the page **Approvals** until a billing manager or a finance manager agrees or refuses. Nobody decides about their own question.
+
+The work is done at the moment of the yes, on the books as they are then. If they changed since the question, nothing is booked, and the request is *out of date*.

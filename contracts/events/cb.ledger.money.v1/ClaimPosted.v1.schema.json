@@ -47,6 +47,10 @@
       "enum": ["DECISION", "REVERSAL", "CORRECTION"],
       "description": "Without it, a decision. A reversal has the figures of what it takes back with the opposite sign. A correction follows a reversal."
     },
+    "restored": {
+      "type": "boolean",
+      "description": "True when the reversal of this decision was unposted: the decision told before is back, with the same figures. Do not count it again."
+    },
     "undecides": {
       "type": "boolean",
       "description": "Only of a reversal: whether its lines wait for a decision again. Not so when a second payment was taken back and the first decision stays."

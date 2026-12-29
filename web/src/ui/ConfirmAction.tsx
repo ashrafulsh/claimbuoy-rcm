@@ -1,6 +1,6 @@
 import { Button, Input, Modal } from 'antd'
 import { useId, useState } from 'react'
-import { asFailure, type Failure } from './failure'
+import { asFailure, needsNewSignIn, type Failure } from './failure'
 import { Trace } from './StateView'
 
 interface ConfirmActionProps {
@@ -80,8 +80,8 @@ export function ConfirmAction({ action, object, effect, askReason = false, longe
         ) : null}
         {failure ? (
           <div role="alert">
-            <p className="cb-danger">{failure.message}</p>
-            <Trace id={failure.traceId} />
+            <p className="cb-danger">{failure.faults?.[0]?.detail ?? failure.message}</p>
+            {needsNewSignIn(failure) ? <a href={`/auth/login?return=${encodeURIComponent(location.pathname + location.search)}`}>Sign in again and come back here</a> : <Trace id={failure.traceId} />}
           </div>
         ) : null}
       </Modal>

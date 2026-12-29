@@ -24,6 +24,9 @@ export const AREAS = [
       { to: '/remits', label: 'Payments of payers', permission: 'remittance.read' },
       { to: '/posting/exceptions', label: 'Payments that wait', permission: 'posting.read' },
       { to: '/posting/deposits', label: 'Deposits', permission: 'posting.read' },
+      { to: '/posting/provider-level', label: 'Provider level', permission: 'posting.read' },
+      { to: '/posting/tasks', label: 'Tasks about money', permission: 'posting.read' },
+      { to: '/approvals', label: 'Approvals', permission: 'unpost.read' },
     ],
   },
   {

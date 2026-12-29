@@ -21,7 +21,7 @@ export default defineConfig({
     output: client('edi', false),
   },
   ledger: {
-    input: { target: '../contracts/openapi/ledger.yaml', filters: { mode: 'include', tags: ['Journal', 'Periods', 'PostingExceptions', 'Postings', 'Deposits'] } },
+    input: { target: '../contracts/openapi/ledger.yaml', filters: { mode: 'include', tags: ['Journal', 'Periods', 'PostingExceptions', 'Postings', 'Deposits', 'Approvals', 'LedgerTasks', 'Unposting'] } },
     output: client('ledger', false),
   },
 })

@@ -73,7 +73,7 @@ class ExceptionIT {
     List<String> gaps = new ArrayList<>();
     for (Reason reason : Reason.values()) {
       for (long paid : new long[] {8_000, 0, -8_000}) {
-        Set<WayOut> ways = WayOut.of(reason, paid, reason != Reason.CLAIM_NOT_FOUND);
+        Set<WayOut> ways = WayOut.of(reason, paid, paid < 0, reason != Reason.CLAIM_NOT_FOUND);
         boolean isSolvable =
             ways.stream().anyMatch(way -> way != WayOut.RETRY || reason == Reason.UNMAPPED_CODE);
         if (!isSolvable) {
@@ -268,8 +268,10 @@ class ExceptionIT {
     assertThat(line.path("file").path("contractCents").asLong()).isEqualTo(5_000);
     String of = line.path("id").asString();
 
-    assertThat(solve(id, byHand(of, 7_500, 5_500, 2_000, NOTE)).problem())
-        .isEqualTo("second-person-needed");
+    assertThat(solve(id, byHand(of, 7_500, 5_500, 2_000, NOTE)).status()).isEqualTo(202);
+    assertThat(
+            books.rows("select kind || ' ' || amount_cents || ' ' || state from approval_request"))
+        .containsExactly("POST_BY_HAND 500 OPEN");
     assertThat(solve(id, byHand(of, 7_500, 5_000, 2_000, "short")).pointers())
         .containsExactly("#/note");
     assertThat(solve(id, byHand(of, 7_499, 5_000, 2_000, NOTE)).pointers())

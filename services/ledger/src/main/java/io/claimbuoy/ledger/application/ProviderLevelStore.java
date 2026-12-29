@@ -2,9 +2,12 @@ package io.claimbuoy.ledger.application;
 
 import io.claimbuoy.ledger.application.PostingStore.Payment;
 import io.claimbuoy.ledger.application.PostingStore.ProviderEntry;
+import io.claimbuoy.ledger.domain.JournalLine;
 import java.time.Duration;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface ProviderLevelStore {
@@ -36,6 +39,12 @@ public interface ProviderLevelStore {
   List<ProviderEntry> holdParked(UUID remittance, int most);
 
   void moved(UUID remittance, Collection<UUID> entries);
+
+  Map<UUID, List<JournalLine>> standing(UUID remittance, int most);
+
+  void unposted(Payment payment);
+
+  Optional<UUID> lastTakeback(Payment payment);
 
   long inReview();
 }

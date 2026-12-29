@@ -79,7 +79,7 @@ public record PaidClaim(
         && Math.subtractExact(paid, sum(adjustments)) == paidCents;
   }
 
-  Stream<Adjustment> all() {
+  public Stream<Adjustment> all() {
     return Stream.concat(
         adjustments.stream(), lines.stream().flatMap(line -> line.adjustments().stream()));
   }

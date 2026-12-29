@@ -2,6 +2,7 @@ package io.claimbuoy.billing.adapter.in.messaging;
 
 import io.claimbuoy.billing.application.ClaimPaymentStore.DecidedLine;
 import io.claimbuoy.billing.application.ClaimPaymentStore.Decision;
+import io.claimbuoy.billing.application.ClaimPaymentStore.Said;
 import io.claimbuoy.billing.application.ClaimPayments;
 import io.claimbuoy.platform.messaging.Event;
 import io.claimbuoy.platform.messaging.EventReader;
@@ -13,6 +14,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -28,6 +30,9 @@ class ClaimMoney implements EventReader {
       LocalDate paymentDate,
       Long openCents,
       List<DecidedLine> lines) {}
+
+  private record Unposted(
+      UUID claimId, Boolean undecides, Long openCents, List<UUID> claimLineIds) {}
 
   private final ClaimPayments payments;
 
@@ -49,8 +54,13 @@ class ClaimMoney implements EventReader {
   public void apply(List<Event> events) {
     List<Decision> decisions =
         events.stream()
-            .filter(event -> event.eventType().equals("ClaimPosted"))
-            .map(ClaimMoney::decision)
+            .flatMap(
+                event ->
+                    switch (event.eventType()) {
+                      case "ClaimPosted" -> Stream.of(decision(event));
+                      case "ClaimUnposted" -> Stream.of(unposted(event));
+                      default -> Stream.<Decision>empty();
+                    })
             .toList();
     if (!decisions.isEmpty()) {
       payments.decided(decisions);
@@ -78,7 +88,27 @@ class ClaimMoney implements EventReader {
             ? Map.of()
             : told.lines().stream()
                 .map(line -> takesBack ? line.undecided() : line)
-                .collect(Collectors.toMap(DecidedLine::claimLineId, Function.identity())));
+                .collect(Collectors.toMap(DecidedLine::claimLineId, Function.identity())),
+        keepsTheDecision ? Said.LEAVES : Said.DECIDES);
+  }
+
+  private static Decision unposted(Event event) {
+    Unposted told = event.payload(Unposted.class);
+    if (told.claimId() == null
+        || told.undecides() == null
+        || told.openCents() == null
+        || told.claimLineIds() == null) {
+      throw new MessageRefused("The event names no claim that was unposted.");
+    }
+    return new Decision(
+        told.claimId(),
+        null,
+        null,
+        told.openCents(),
+        told.claimLineIds().stream()
+            .map(line -> new DecidedLine(line, null, null, null, null, null))
+            .collect(Collectors.toMap(DecidedLine::claimLineId, Function.identity())),
+        told.undecides() ? Said.TAKES_AWAY : Said.LEAVES);
   }
 
   private static boolean hasNoFigures(DecidedLine line) {

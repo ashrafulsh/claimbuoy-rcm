@@ -42,7 +42,9 @@ The table is a copy of [permissions.yaml](../../contracts/permissions.yaml). A t
 
 ## Limits
 
-A `BILLING_MANAGER` approves a write-off of up to 500 dollars. Everything above goes to a `FINANCE_MANAGER`. This limit is checked from the first release with write-offs on; there are none yet.
+A `BILLING_MANAGER` approves a write-off of up to 500 dollars. Everything above goes to a `FINANCE_MANAGER`. The same limit counts when somebody posts by hand and gives up more than the file does, and when a takeback that nobody can explain is accepted as a cost.
+
+An unpost needs a second person above 1,000 dollars, and always for a whole payment. Nobody decides about their own question: the program refuses it, and the database too.
 
 ## Second factor
 

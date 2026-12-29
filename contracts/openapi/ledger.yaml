@@ -13,18 +13,24 @@ servers:
 security:
   - signIn: []
 tags:
+  - name: Approvals
+    description: What one person asked for and a second person has to agree to
   - name: DeadLetters
     description: Messages between the services that could not be handled
   - name: Deposits
     description: Money on the bank account, and the payment of a payer it belongs to
   - name: Journal
     description: Entries with two sides that nobody can change, and the balances they add up to
+  - name: LedgerTasks
+    description: What a payer did that somebody has to look after, and its entries that belong to no claim
   - name: Periods
     description: The months of a practice, open or closed
   - name: PostingExceptions
     description: Claims of a payer that could not be posted without a person
   - name: Postings
     description: How far the payments of payers are booked
+  - name: Unposting
+    description: Taking a posting back without erasing it
   - name: VoidChecks
     description: What stands in the way when a visit is taken back
 paths:
@@ -146,6 +152,240 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Period" }
         default: { $ref: "#/components/responses/Refused" }
+  /api/ledger/v1/approval-requests:
+    get:
+      tags: [Approvals]
+      operationId: listApprovals
+      summary: What waits for a second person, the oldest first. Every look is recorded.
+      x-permission: unpost.read
+      parameters:
+        - { $ref: "#/components/parameters/PracticeId" }
+        - { name: state, in: query, description: Only this state. Without it the open ones., schema: { $ref: "#/components/schemas/ApprovalState" } }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApprovalPage" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/ledger/v1/approval-requests/{id}/approve:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Approvals]
+      operationId: approveRequest
+      summary: Agree, and do it at once
+      description: >-
+        The work is done on what is there now. When that has changed since the question, nothing is done and the request becomes STALE. Whoever asked cannot agree, and an amount that is given up has a limit for each role.
+      x-permission: unpost.approve
+      x-repeatable: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApproveNote" }
+      responses:
+        "200":
+          description: The request as it is now
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApprovalRequest" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/ledger/v1/approval-requests/{id}/refuse:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Approvals]
+      operationId: refuseRequest
+      summary: Say no
+      description: >-
+        Nothing is booked. It can be asked again.
+      x-permission: unpost.approve
+      x-repeatable: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Note" }
+      responses:
+        "200":
+          description: The request as it is now
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApprovalRequest" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/ledger/v1/claim-postings:
+    get:
+      tags: [Unposting]
+      operationId: listClaimPostings
+      summary: What payers decided about one claim, the oldest first. Every look is recorded.
+      x-permission: posting.read
+      parameters:
+        - { $ref: "#/components/parameters/PracticeId" }
+        - { name: claimId, in: query, required: true, description: The claim, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Its postings
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ClaimPostings" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/ledger/v1/claim-postings/{id}/unpost:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Unposting]
+      operationId: unpostClaim
+      summary: Take the posting of one claim back
+      description: >-
+        The payment of the payer stays, and the claim waits to be posted right. Above 1,000.00 of what the payer owed, a second person has to agree. Refused when something posted later stands on it.
+      x-permission: unpost.write
+      x-repeatable: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UnpostReason" }
+      responses:
+        "202":
+          description: A second person has to agree. Nothing is booked yet.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApprovalRequest" }
+        "204":
+          description: It is unposted
+        default: { $ref: "#/components/responses/Refused" }
+  /api/ledger/v1/postings/{id}/unpost:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [Unposting]
+      operationId: unpostFile
+      summary: Ask to take a whole payment out of the ledger
+      description: >-
+        For a payment that should not be there. A second person always has to agree. Refused while it is matched with a deposit, and when something posted later stands on it. The id is that of the remittance.
+      x-permission: unpost.write
+      x-repeatable: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UnpostReason" }
+      responses:
+        "202":
+          description: A second person has to agree. Nothing is booked yet.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApprovalRequest" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/ledger/v1/provider-adjustments:
+    get:
+      tags: [LedgerTasks]
+      operationId: listProviderAdjustments
+      summary: Amounts of payers that belong to no claim, the latest first. Every look is recorded.
+      x-permission: posting.read
+      parameters:
+        - { $ref: "#/components/parameters/PracticeId" }
+        - { name: state, in: query, description: Only this state, schema: { $ref: "#/components/schemas/ProviderAdjustmentState" } }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProviderAdjustmentPage" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/ledger/v1/provider-adjustments/{id}/link:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [LedgerTasks]
+      operationId: linkProviderAdjustment
+      summary: Say which claim that was taken back this money belongs to
+      description: >-
+        Only for an amount that was announced or collected, and only while it is open.
+      x-permission: posting.write
+      x-repeatable: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TakebackLink" }
+      responses:
+        "200":
+          description: The entry as it is now
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProviderAdjustment" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/ledger/v1/provider-adjustments/{id}/review:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [LedgerTasks]
+      operationId: reviewProviderAdjustment
+      summary: Say that this entry has been looked at
+      description: >-
+        It closes the task of the entry and moves no money.
+      x-permission: posting.write
+      x-repeatable: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Note" }
+      responses:
+        "200":
+          description: The entry as it is now
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProviderAdjustment" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/ledger/v1/tasks:
+    get:
+      tags: [LedgerTasks]
+      operationId: listLedgerTasks
+      summary: What somebody has to look after, the oldest first. Every look is recorded.
+      x-permission: posting.read
+      parameters:
+        - { $ref: "#/components/parameters/PracticeId" }
+        - { name: kind, in: query, description: Only this kind, schema: { $ref: "#/components/schemas/LedgerTaskKind" } }
+        - { name: state, in: query, description: Only this state. Without it the open ones., schema: { $ref: "#/components/schemas/LedgerTaskState" } }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LedgerTaskPage" }
+        default: { $ref: "#/components/responses/Refused" }
+  /api/ledger/v1/tasks/{id}/close:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    post:
+      tags: [LedgerTasks]
+      operationId: closeLedgerTask
+      summary: Close a task with a note
+      description: >-
+        A task whose cause is gone closes itself.
+      x-permission: posting.write
+      x-repeatable: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Note" }
+      responses:
+        "200":
+          description: The task as it is now
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LedgerTask" }
+        default: { $ref: "#/components/responses/Refused" }
   /api/ledger/v1/posting-exceptions:
     get:
       tags: [PostingExceptions]
@@ -222,7 +462,8 @@ paths:
       description: >-
         One of the actions of the exception. Choosing and trying again run the same checks as the posting itself, so the exception
         may stay open with another reason. To post by hand, the paid parts add up to the payment of the file, and nothing more is
-        given up than the file does. A second call finds it solved and answers 409.
+        given up than the file does, unless a second person agrees: then the answer is 202 with the request. A second call finds it solved
+        and answers 409.
       x-permission: posting.write
       x-repeatable: true
       requestBody:
@@ -233,6 +474,11 @@ paths:
       responses:
         "200":
           description: The exception as it is now. It is solved, or open with the reason that is left.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PostingExceptionDetail" }
+        "202":
+          description: A second person has to agree. Nothing is booked yet.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/PostingExceptionDetail" }
@@ -626,18 +872,150 @@ components:
       type: object
       required: [reason]
       properties:
-        reason: { type: string, minLength: 1, maxLength: 200, pattern: '^[^\x00-\x1f\x7f]+$' }
+        reason: { type: string, minLength: 1, maxLength: 200, pattern: '^[^\s\x00-\x1f\x7f]([^\x00-\x1f\x7f]*[^\s\x00-\x1f\x7f])?$' }
+    ClaimPostingRole:
+      type: string
+      description: "REVERSAL takes an earlier one back, CORRECTION comes in its place."
+      enum: [DECISION, REVERSAL, CORRECTION]
+    ClaimPostingState:
+      type: string
+      enum: [STAGED, POSTED, PARKED, NO_MONEY, UNPOSTED, REVERSED, CANCELLED]
+    ClaimPosting:
+      type: object
+      required: [id, remittanceId, trace, paymentDate, role, state, paidCents, adjustments]
+      properties:
+        id: { type: string, format: uuid }
+        remittanceId: { type: string, format: uuid }
+        trace: { type: string, description: Number of the payment }
+        paymentDate: { type: string, format: date }
+        role: { $ref: "#/components/schemas/ClaimPostingRole" }
+        state: { $ref: "#/components/schemas/ClaimPostingState" }
+        paidCents: { type: integer, format: int64, description: As the file has it }
+        adjustments: { type: array, items: { $ref: "#/components/schemas/FileAdjustment" } }
+        exceptionId: { type: string, format: uuid, description: The exception while it waits for a person }
+    ClaimPostings:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/ClaimPosting" } }
+    UnpostReason:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 10, maxLength: 500, pattern: '^[^\s\x00-\x1f\x7f]([^\x00-\x1f\x7f]*[^\s\x00-\x1f\x7f])?$' }
+    Note:
+      type: object
+      required: [note]
+      properties:
+        note: { type: string, minLength: 10, maxLength: 500, pattern: '^[^\s\x00-\x1f\x7f]([^\x00-\x1f\x7f]*[^\s\x00-\x1f\x7f])?$' }
+    ApproveNote:
+      type: object
+      properties:
+        note: { type: string, minLength: 1, maxLength: 500, pattern: '^[^\s\x00-\x1f\x7f]([^\x00-\x1f\x7f]*[^\s\x00-\x1f\x7f])?$' }
+    TakebackLink:
+      type: object
+      required: [payerClaimNumber]
+      properties:
+        payerClaimNumber: { type: string, minLength: 1, maxLength: 50, pattern: '^[^\s\x00-\x1f\x7f]([^\x00-\x1f\x7f]*[^\s\x00-\x1f\x7f])?$', description: The number the payer gave the claim }
+    ApprovalKind:
+      type: string
+      enum: [UNPOST_CLAIM, UNPOST_FILE, POST_BY_HAND, ACCEPT_TAKEBACK]
+    ApprovalState:
+      type: string
+      description: "STALE: what it was about had changed, so nothing was done."
+      enum: [OPEN, APPROVED, REFUSED, STALE, CANCELLED]
+    ApprovalRequest:
+      type: object
+      required: [id, practiceId, kind, subjectId, amountCents, reason, state, requestedAt, mine, mayDecide]
+      properties:
+        id: { type: string, format: uuid }
+        practiceId: { type: string, format: uuid }
+        kind: { $ref: "#/components/schemas/ApprovalKind" }
+        subjectId: { type: string, format: uuid, description: "The posting of a claim, the remittance or the exception" }
+        remittanceId: { type: string, format: uuid }
+        trace: { type: string, description: Number of the payment }
+        paymentDate: { type: string, format: date }
+        payerName: { type: string }
+        number: { type: string, description: Our claim number as the file has it }
+        amountCents: { type: integer, format: int64, minimum: 0, description: "What moves, or what is given up above the file of the payer" }
+        reason: { type: string }
+        state: { $ref: "#/components/schemas/ApprovalState" }
+        requestedBy: { type: string, description: User name of who asked }
+        requestedAt: { type: string, format: date-time }
+        decidedAt: { type: string, format: date-time }
+        decisionNote: { type: string }
+        mine: { type: boolean, description: The caller asked for it }
+        mayDecide: { type: boolean, description: The caller may agree to it }
+    ApprovalPage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/ApprovalRequest" } }
+        next: { type: string }
+    ProviderAdjustmentState:
+      type: string
+      description: "OPEN waits for its claim, LINKED has it, REVIEW waits for a person."
+      enum: [PARKED, OPEN, LINKED, REVIEW, DONE, UNPOSTED]
+    ProviderAdjustment:
+      type: object
+      required: [id, practiceId, remittanceId, trace, paymentDate, reason, cents, state]
+      properties:
+        id: { type: string, format: uuid }
+        practiceId: { type: string, format: uuid }
+        remittanceId: { type: string, format: uuid }
+        trace: { type: string, description: Number of the payment }
+        paymentDate: { type: string, format: date }
+        payerName: { type: string }
+        reason: { type: string, description: Code of the payer for it }
+        reference: { type: string }
+        cents: { type: integer, format: int64, description: By how much it lowers the payment }
+        state: { $ref: "#/components/schemas/ProviderAdjustmentState" }
+        claimId: { type: string, format: uuid, description: The claim that was taken back }
+        number: { type: string, description: Our number of that claim }
+    ProviderAdjustmentPage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/ProviderAdjustment" } }
+        next: { type: string }
+    LedgerTaskKind:
+      type: string
+      enum: [WAIT_CORRECTION, TAKEBACK_UNKNOWN, CARRY_FORWARD_OPEN, PROVIDER_LEVEL_REVIEW, WRITE_OFF_BACK]
+    LedgerTaskState:
+      type: string
+      enum: [OPEN, DONE]
+    LedgerTask:
+      type: object
+      required: [id, practiceId, kind, state, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        practiceId: { type: string, format: uuid }
+        kind: { $ref: "#/components/schemas/LedgerTaskKind" }
+        state: { $ref: "#/components/schemas/LedgerTaskState" }
+        payerName: { type: string }
+        number: { type: string, description: "Our claim number, or the number of the payer or the payment" }
+        claimId: { type: string, format: uuid }
+        remittanceId: { type: string, format: uuid }
+        dueOn: { type: string, format: date }
+        createdAt: { type: string, format: date-time }
+        note: { type: string }
+    LedgerTaskPage:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/LedgerTask" } }
+        next: { type: string }
     PostingReason:
       type: string
       description: Why a person is needed
-      enum: [REVERSAL, CLAIM_NOT_FOUND, LINE_NOT_FOUND, HELD_BY_CHECK, CHARGE_DIFFERS, UNMAPPED_CODE, PRIOR_PAYER, ALREADY_DECIDED, WOULD_OVERPAY, PROVIDER_LEVEL, REVERSAL_DIFFERS, REVERSAL_WITHOUT_ORIGINAL]
+      enum: [REVERSAL, CLAIM_NOT_FOUND, LINE_NOT_FOUND, HELD_BY_CHECK, CHARGE_DIFFERS, UNMAPPED_CODE, PRIOR_PAYER, ALREADY_DECIDED, WOULD_OVERPAY, PROVIDER_LEVEL, REVERSAL_DIFFERS, REVERSAL_WITHOUT_ORIGINAL, UNPOSTED]
     PostingSolution:
       type: string
       description: How it was solved
-      enum: [CLAIM_CHOSEN, LINES_CHOSEN, ORIGINAL_CHOSEN, RETRIED, OVERPAYMENT_ACCEPTED, POSTED_BY_HAND, DISMISSED, CANCELLED, MOVED]
+      enum: [CLAIM_CHOSEN, LINES_CHOSEN, ORIGINAL_CHOSEN, RETRIED, OVERPAYMENT_ACCEPTED, POSTED_BY_HAND, TAKEBACK_ACCEPTED, DISMISSED, CANCELLED, MOVED, FILE_UNPOSTED]
     SolveAction:
       type: string
-      enum: [CHOOSE_CLAIM, CHOOSE_LINES, CHOOSE_ORIGINAL, RETRY, ACCEPT_OVERPAYMENT, POST_BY_HAND, DISMISS]
+      enum: [CHOOSE_CLAIM, CHOOSE_LINES, CHOOSE_ORIGINAL, RETRY, ACCEPT_OVERPAYMENT, POST_BY_HAND, ACCEPT_TAKEBACK, DISMISS]
     ExceptionGroup:
       type: object
       required: [reason, count, cents, oldest]
@@ -683,6 +1061,7 @@ components:
       type: object
       required: [exception, actions]
       properties:
+        request: { $ref: "#/components/schemas/ApprovalRequest" }
         exception: { $ref: "#/components/schemas/PostingException" }
         actions:
           type: array
@@ -800,11 +1179,11 @@ components:
           maxItems: 999
           description: For CHOOSE_LINES and POST_BY_HAND
           items: { $ref: "#/components/schemas/SolveLine" }
-        note: { type: string, minLength: 1, maxLength: 500, pattern: '^[^\x00-\x1f\x7f]+$', description: "At least 10 characters for POST_BY_HAND and DISMISS" }
+        note: { type: string, minLength: 1, maxLength: 500, pattern: '^[^\s\x00-\x1f\x7f]([^\x00-\x1f\x7f]*[^\s\x00-\x1f\x7f])?$', description: "At least 10 characters for POST_BY_HAND, ACCEPT_TAKEBACK and DISMISS" }
     PostingState:
       type: string
-      description: "STAGING waits for claims of the file, POSTING books them. Later the payment is booked, with claims that wait for a person or without."
-      enum: [STAGING, POSTING, POSTED, POSTED_WITH_EXCEPTIONS, POSTED_WITH_DIFFERENCE, UNPOSTED]
+      description: "STAGING waits for claims of the file, POSTING books them. Later the payment is booked, with claims that wait for a person or without. UNPOSTING takes everything back, UNPOSTED is the end of that."
+      enum: [STAGING, POSTING, POSTED, POSTED_WITH_EXCEPTIONS, POSTED_WITH_DIFFERENCE, UNPOSTING, UNPOSTED]
     Posting:
       type: object
       required: [remittanceId, practiceId, trace, paymentDate, totalCents, claimCount, staged, posted, parked, state]
@@ -880,7 +1259,7 @@ components:
         practiceId: { type: string, format: uuid }
         depositDate: { type: string, format: date, description: Today or earlier }
         cents: { type: integer, format: int64, minimum: 1, maximum: 9999999999 }
-        reference: { type: string, minLength: 1, maxLength: 50, pattern: '^[^\x00-\x1f\x7f]+$' }
+        reference: { type: string, minLength: 1, maxLength: 50, pattern: '^[^\s\x00-\x1f\x7f]([^\x00-\x1f\x7f]*[^\s\x00-\x1f\x7f])?$' }
     DepositMatch:
       type: object
       required: [remittanceId]
@@ -890,7 +1269,7 @@ components:
       type: object
       required: [reason]
       properties:
-        reason: { type: string, minLength: 10, maxLength: 500, pattern: '^[^\x00-\x1f\x7f]+$' }
+        reason: { type: string, minLength: 10, maxLength: 500, pattern: '^[^\s\x00-\x1f\x7f]([^\x00-\x1f\x7f]*[^\s\x00-\x1f\x7f])?$' }
     DepositsLoaded:
       type: object
       required: [rows, added, known, matched, badRows]
@@ -953,7 +1332,7 @@ components:
       type: object
       required: [reason]
       properties:
-        reason: { type: string, minLength: 10, maxLength: 500, pattern: '^[^\x00-\x1f\x7f]+$' }
+        reason: { type: string, minLength: 10, maxLength: 500, pattern: '^[^\s\x00-\x1f\x7f]([^\x00-\x1f\x7f]*[^\s\x00-\x1f\x7f])?$' }
     Problem:
       type: object
       description: RFC 9457 problem details

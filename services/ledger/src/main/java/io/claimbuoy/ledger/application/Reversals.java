@@ -45,6 +45,7 @@ import java.util.stream.IntStream;
 public class Reversals {
 
   static final Duration CORRECTION = Duration.ofDays(14);
+  private static final String REVERSAL = "REVERSAL";
   private static final String OMITTED = "REVERSAL_PR_OMITTED";
 
   public sealed interface Outcome {}
@@ -52,6 +53,8 @@ public class Reversals {
   public record Ended(Result result) implements Outcome {}
 
   public record Left(UUID posting, Reason reason, UUID claim) implements Outcome {}
+
+  record Taken(UUID cause, int attempt, UUID booked, List<UUID> chargeLines, long order) {}
 
   private record Work(Waiting row, Found found, String note) {}
 
@@ -133,7 +136,7 @@ public class Reversals {
     cancel(payment, cancelled, cash, outcomes);
     if (!mirrored.isEmpty()) {
       count(payment, mirrored);
-      undoMoves(payment, mirrored);
+      undoMoves(payment, REVERSAL, taken(mirrored));
       Map<UUID, Entries> booked =
           store.entries(mirrored.stream().map(work -> work.found().original().id()).toList());
       Map<UUID, List<JournalLine>> lines = new HashMap<>();
@@ -161,7 +164,7 @@ public class Reversals {
       return Optional.empty();
     }
     List<Work> work = List.of(new Work(row, original.get(), null));
-    undoMoves(payment, work);
+    undoMoves(payment, REVERSAL, taken(work));
     Map<UUID, Entries> booked = store.entries(List.of(original.get().original().id()));
     count("by_hand");
     return Optional.of(book(payment, work, Map.of(row.id(), typed.get()), booked).getFirst());
@@ -237,27 +240,36 @@ public class Reversals {
     }
   }
 
-  private void undoMoves(Payment payment, List<Work> works) {
+  private static List<Taken> taken(List<Work> works) {
+    return works.stream()
+        .map(
+            work ->
+                new Taken(
+                    work.row().id(),
+                    work.row().attempt(),
+                    work.found().original().id(),
+                    work.found().chargeLines(),
+                    work.found().order()))
+        .toList();
+  }
+
+  void undoMoves(Payment payment, String causeType, List<Taken> taken) {
     Map<UUID, Long> orderOfLine = new HashMap<>();
-    works.forEach(
-        work ->
-            work.found()
-                .chargeLines()
-                .forEach(line -> orderOfLine.merge(line, work.found().order(), Math::min)));
-    Map<UUID, List<Later>> later = store.laterMoves(orderOfLine);
+    taken.forEach(
+        one -> one.chargeLines().forEach(line -> orderOfLine.merge(line, one.order(), Math::min)));
+    Map<UUID, List<Later>> later = orderOfLine.isEmpty() ? Map.of() : store.laterMoves(orderOfLine);
     if (later.isEmpty()) {
       return;
     }
-    Map<UUID, Entries> booked =
-        store.entries(works.stream().map(work -> work.found().original().id()).toList());
+    Map<UUID, Entries> booked = store.entries(taken.stream().map(Taken::booked).toList());
     Set<Move> seen = new HashSet<>();
     List<Undone> undone = new ArrayList<>();
-    for (Work work : works) {
-      Entries entries = booked.get(work.found().original().id());
-      for (UUID line : work.found().chargeLines()) {
+    for (Taken one : taken) {
+      Entries entries = booked.get(one.booked());
+      for (UUID line : one.chargeLines()) {
         List<Move> newer =
             later.getOrDefault(line, List.of()).stream()
-                .filter(one -> one.order() > work.found().order())
+                .filter(other -> other.order() > one.order())
                 .map(Later::move)
                 .filter(move -> !seen.contains(move))
                 .toList();
@@ -270,8 +282,9 @@ public class Reversals {
                   UUID.randomUUID(),
                   payment.practice(),
                   move,
-                  work.row().id(),
-                  work.row().attempt(),
+                  causeType,
+                  one.cause(),
+                  one.attempt(),
                   null));
         }
       }
@@ -288,7 +301,8 @@ public class Reversals {
   }
 
   private static Undone booked(Undone one, UUID entry) {
-    return new Undone(one.id(), one.practice(), one.move(), one.cause(), one.attempt(), entry);
+    return new Undone(
+        one.id(), one.practice(), one.move(), one.causeType(), one.cause(), one.attempt(), entry);
   }
 
   private static JournalEntry entry(Payment payment, Undone one) {
@@ -322,7 +336,7 @@ public class Reversals {
             .distinct()
             .toList();
     if (!waiting.isEmpty()) {
-      store.waitForCorrection(waiting, CORRECTION);
+      store.lookAtCorrections(waiting, CORRECTION);
     }
     tell(payment, works, lines);
     return works.stream()

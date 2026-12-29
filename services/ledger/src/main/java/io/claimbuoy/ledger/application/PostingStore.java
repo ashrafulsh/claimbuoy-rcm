@@ -20,7 +20,12 @@ public interface PostingStore {
     POSTED,
     POSTED_WITH_EXCEPTIONS,
     POSTED_WITH_DIFFERENCE,
+    UNPOSTING,
     UNPOSTED;
+
+    public boolean isLeaving() {
+      return this == UNPOSTING || this == UNPOSTED;
+    }
 
     public boolean isBooked() {
       return this == POSTED || this == POSTED_WITH_EXCEPTIONS || this == POSTED_WITH_DIFFERENCE;
@@ -95,6 +100,8 @@ public interface PostingStore {
   Optional<Payment> find(UUID remittance);
 
   List<Waiting> waiting(UUID remittance, int after, int most);
+
+  boolean isLeaving(UUID claim);
 
   void holdClaims(UUID practice, Collection<String> numbers, Collection<UUID> chosen);
 

@@ -103,6 +103,10 @@ jobs:
     needs: static
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["1/2", "2/2"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -117,14 +121,15 @@ jobs:
       - run: scripts/test-logins.sh
       - run: |
           npm --prefix e2e ci --ignore-scripts --no-fund
-          (cd e2e && npx playwright install --with-deps --only-shell chromium && npm test)
+          (cd e2e && npx playwright install --with-deps --only-shell chromium && npm test -- --shard "$PART")
+        env: { PART: "${{ matrix.part }}" }
       - if: failure()
         run: |
           mkdir -p e2e/test-results/logs
           for name in $(docker ps --all --format '{{.Names}}'); do docker logs "$name" >"e2e/test-results/logs/$name.txt" 2>&1; done
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: browser-traces, path: e2e/test-results, retention-days: 3 }
+        with: { name: "browser-traces-${{ strategy.job-index }}", path: e2e/test-results, retention-days: 3 }
       - if: always()
         run: |
           free -m

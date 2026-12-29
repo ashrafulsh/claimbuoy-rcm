@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 class SequencePropertyTest {
@@ -29,6 +30,8 @@ class SequencePropertyTest {
 
   private record Place(UUID line, Account account, UUID payer) {}
 
+  private record Booking(PaidClaim answer, List<JournalLine> lines, List<JournalLine> takenBack) {}
+
   private static final class Book {
 
     private final Random chance;
@@ -37,8 +40,12 @@ class SequencePropertyTest {
     private final List<Move> moves = new ArrayList<>();
     private PaidClaim standing;
     private List<JournalLine> booked = List.of();
+    private Booking parked;
+    private Booking reversed;
     private int reversals;
     private int undone;
+    private int unposted;
+    private int restored;
 
     Book(int seed) {
       chance = new Random(seed);
@@ -81,12 +88,19 @@ class SequencePropertyTest {
     }
 
     void step() {
-      if (standing == null) {
-        post();
-      } else if (chance.nextInt(3) == 0) {
-        takeBack();
+      int way = chance.nextInt(6);
+      if (standing != null) {
+        switch (way) {
+          case 0, 1 -> takeBack();
+          case 2 -> unpost();
+          default -> move();
+        }
+      } else if (parked != null && way < 4) {
+        postAgain();
+      } else if (reversed != null && way < 3) {
+        unpostReversal();
       } else {
-        move();
+        post();
       }
     }
 
@@ -99,9 +113,49 @@ class SequencePropertyTest {
       if (PostingPolicy.decide(answer, claim, Remits.ROLES, Account.ERA_CLEARING, UUID.randomUUID())
           instanceof Booked done) {
         write(done.lines());
-        standing = answer;
-        booked = done.lines();
+        stands(answer, done.lines());
       }
+    }
+
+    private void stands(PaidClaim answer, List<JournalLine> lines) {
+      standing = answer;
+      booked = lines;
+      parked = null;
+      reversed = null;
+    }
+
+    private void postAgain() {
+      Booked done =
+          (Booked)
+              PostingPolicy.decide(
+                  parked.answer(),
+                  claim,
+                  Remits.ROLES,
+                  Account.UNAPPLIED_INSURANCE,
+                  UUID.randomUUID());
+      write(done.lines());
+      stands(parked.answer(), joined(parked.lines(), done.lines()));
+    }
+
+    private void unpost() {
+      undoMoves();
+      List<JournalLine> mirrored =
+          Reversal.mirror(booked, Account.UNAPPLIED_INSURANCE, UUID.randomUUID());
+      write(mirrored);
+      parked = new Booking(standing, joined(booked, mirrored), List.of());
+      standing = null;
+      booked = List.of();
+      unposted++;
+    }
+
+    private void unpostReversal() {
+      write(Reversal.mirror(reversed.takenBack(), Account.UNAPPLIED_INSURANCE, UUID.randomUUID()));
+      stands(reversed.answer(), reversed.lines());
+      restored++;
+    }
+
+    private static List<JournalLine> joined(List<JournalLine> first, List<JournalLine> then) {
+      return Stream.concat(first.stream(), then.stream()).toList();
     }
 
     private void move() {
@@ -140,6 +194,22 @@ class SequencePropertyTest {
     void takeBack() {
       PaidClaim back = Remits.back(standing);
       assertThat(Reversal.compare(back, standing)).isEqualTo(Match.SAME);
+      undoMoves();
+      List<JournalLine> mirrored = Reversal.mirror(booked, Account.ERA_CLEARING, UUID.randomUUID());
+      assertThat(
+              mirrored.stream()
+                  .filter(line -> line.account() == Account.ERA_CLEARING)
+                  .mapToLong(JournalLine::cents)
+                  .sum())
+          .isEqualTo(back.paidCents());
+      write(mirrored);
+      reversed = new Booking(standing, booked, mirrored);
+      standing = null;
+      booked = List.of();
+      reversals++;
+    }
+
+    private void undoMoves() {
       for (OurLine line : claim.lines()) {
         List<Move> newer =
             moves.stream().filter(one -> one.chargeLine().equals(line.chargeLine())).toList();
@@ -149,17 +219,6 @@ class SequencePropertyTest {
         undone += marked.size();
       }
       moves.clear();
-      List<JournalLine> mirrored = Reversal.mirror(booked, Account.ERA_CLEARING, UUID.randomUUID());
-      assertThat(
-              mirrored.stream()
-                  .filter(line -> line.account() == Account.ERA_CLEARING)
-                  .mapToLong(JournalLine::cents)
-                  .sum())
-          .isEqualTo(back.paidCents());
-      write(mirrored);
-      standing = null;
-      booked = List.of();
-      reversals++;
     }
 
     private Map<Place, Long> balances() {
@@ -182,13 +241,26 @@ class SequencePropertyTest {
       assertThat(all.entrySet().stream().filter(one -> isOwed(one.getKey())))
           .as("no part of sequence %d is owed below zero", seed)
           .allSatisfy(one -> assertThat(one.getValue()).isPositive());
+      assertThat(
+              all.entrySet().stream()
+                  .filter(one -> isCash(one.getKey()))
+                  .mapToLong(Map.Entry::getValue)
+                  .sum())
+          .as("the money of sequence %d is what the standing answer paid", seed)
+          .isEqualTo(standing == null ? 0 : standing.paidCents());
       if (standing == null) {
+        all.keySet().removeIf(Book::isCash);
         assertThat(all).as("sequence %d is back at its charges", seed).isEqualTo(charged());
       }
     }
 
     private static boolean isOwed(Place place) {
       return place.account() == Account.AR_INSURANCE || place.account() == Account.AR_PATIENT;
+    }
+
+    private static boolean isCash(Place place) {
+      return place.account() == Account.ERA_CLEARING
+          || place.account() == Account.UNAPPLIED_INSURANCE;
     }
 
     private Map<Place, Long> charged() {
@@ -205,9 +277,11 @@ class SequencePropertyTest {
   }
 
   @Test
-  void whateverIsTakenBackLeavesTheChargesAsTheyWere() {
+  void whateverIsTakenBackOrUnpostedLeavesTheChargesAsTheyWere() {
     int reversals = 0;
     int undone = 0;
+    int unposted = 0;
+    int restored = 0;
     for (int seed = 0; seed < SEQUENCES; seed++) {
       Book book = new Book(seed);
       for (int step = 0; step < STEPS; step++) {
@@ -220,8 +294,12 @@ class SequencePropertyTest {
       }
       reversals += book.reversals;
       undone += book.undone;
+      unposted += book.unposted;
+      restored += book.restored;
     }
     assertThat(reversals).isGreaterThan(SEQUENCES);
     assertThat(undone).isGreaterThan(SEQUENCES);
+    assertThat(unposted).isGreaterThan(SEQUENCES / 2);
+    assertThat(restored).isGreaterThan(SEQUENCES / 4);
   }
 }

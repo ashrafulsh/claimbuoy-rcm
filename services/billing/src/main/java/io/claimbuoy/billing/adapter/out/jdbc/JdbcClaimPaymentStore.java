@@ -72,6 +72,14 @@ class JdbcClaimPaymentStore implements ClaimPaymentStore {
   }
 
   @Override
+  public void undecided(Collection<UUID> claims) {
+    database
+        .sql("update claim set adjudicated_on = null where id = any(:claims) and state <> 'VOIDED'")
+        .param("claims", claims.toArray(UUID[]::new))
+        .update();
+  }
+
+  @Override
   public Map<UUID, List<Line>> linesOf(Collection<UUID> claims) {
     Map<UUID, List<Line>> lines = new HashMap<>();
     database

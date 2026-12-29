@@ -19,6 +19,7 @@ import {
 import { asRead, isMissing } from '../admin/fields'
 import { RequestFailed } from '../api/request'
 import { VisitBalance } from '../ledger/VisitBalance'
+import { ClaimPostings } from '../postings/ClaimPostings'
 import { EntryNotFound } from '../session/access'
 import { useSession } from '../session/session'
 import { ActionButton, Amount, ButtonLink, ClaimPassage, ConfirmAction, DataTable, DaysLeft, PageHeader, Segmented, StateView, stationTimes, StatusTag, useAddress, When, type Column } from '../ui'
@@ -288,7 +289,14 @@ export function ClaimPage() {
           }}
         />
       ) : null}
-      {part === 'balance' ? <VisitBalance practiceId={claim.practiceId} encounterId={head.encounterId} /> : <Whole claim={claim} changed={changed} />}
+      {part === 'balance' ? (
+        <>
+          <ClaimPostings practiceId={claim.practiceId} claimId={head.id} />
+          <VisitBalance practiceId={claim.practiceId} encounterId={head.encounterId} />
+        </>
+      ) : (
+        <Whole claim={claim} changed={changed} />
+      )}
     </>
   )
 }

@@ -116,6 +116,8 @@ export const routes: RouteObject[] = [
               { path: '/posting/exceptions', lazy: async () => ({ Component: (await import('./postings/ExceptionsPage')).ExceptionsPage }) },
               { path: '/posting/exceptions/:id', lazy: async () => ({ Component: (await import('./postings/ExceptionPage')).ExceptionPage }) },
               { path: '/posting/deposits', lazy: async () => ({ Component: (await import('./postings/DepositsPage')).DepositsPage }) },
+              { path: '/posting/provider-level', lazy: async () => ({ Component: (await import('./postings/ProviderLevelPage')).ProviderLevelPage }) },
+              { path: '/posting/tasks', lazy: async () => ({ Component: (await import('./postings/TasksPage')).TasksPage }) },
               { path: '/ledger/entries/:id', lazy: async () => ({ Component: (await import('./ledger/EntryPage')).EntryPage }) },
             ],
           },
@@ -125,6 +127,10 @@ export const routes: RouteObject[] = [
               { path: '/posting/deposits/new', lazy: async () => ({ Component: (await import('./postings/NewDepositPage')).NewDepositPage }) },
               { path: '/posting/deposits/load', lazy: async () => ({ Component: (await import('./postings/LoadDepositsPage')).LoadDepositsPage }) },
             ],
+          },
+          {
+            element: <OnlyWith permission="unpost.read" />,
+            children: [{ path: '/approvals', lazy: async () => ({ Component: (await import('./postings/ApprovalsPage')).ApprovalsPage }) }],
           },
           {
             element: <OnlyWith permission="period.read" />,

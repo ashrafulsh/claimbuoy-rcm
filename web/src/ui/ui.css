@@ -449,7 +449,7 @@ section + .cb-facts {
 .cb-pair > * {
   min-width: 180px;
 }
-.cb-pair:has(> .ant-btn) {
+.cb-pair:has(> .ant-btn, > * > .ant-btn) {
   row-gap: var(--cb-space-3);
 }
 .cb-entries {

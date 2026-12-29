@@ -59,11 +59,36 @@ class ClaimMoneyIT {
     return told(claim, openCents, Map.of("kind", "REVERSAL", "undecides", undecides), lines);
   }
 
+  private Event unposted(UUID claim, long openCents, boolean undecides, Integer... lineNumbers) {
+    return event(
+        "ClaimUnposted",
+        claim,
+        Map.of(
+            "postingId",
+            UUID.randomUUID(),
+            "claimId",
+            claim,
+            "practiceId",
+            office.clinic.practice,
+            "payerId",
+            UUID.randomUUID(),
+            "remittanceId",
+            UUID.randomUUID(),
+            "undecides",
+            undecides,
+            "openCents",
+            openCents,
+            "claimLineIds",
+            Stream.of(lineNumbers).map(number -> lineIds(claim).get(number - 1)).toList()));
+  }
+
+  private List<String> lineIds(UUID claim) {
+    return office.rows(
+        "select id::text from claim_line where claim_id = '%s' order by line_no".formatted(claim));
+  }
+
   private Event told(UUID claim, long openCents, Map<String, Object> kind, Paid... lines) {
-    List<String> ids =
-        office.rows(
-            "select id::text from claim_line where claim_id = '%s' order by line_no"
-                .formatted(claim));
+    List<String> ids = lineIds(claim);
     List<Map<String, Object>> decided =
         IntStream.range(0, lines.length)
             .filter(at -> lines[at] != null)
@@ -84,9 +109,13 @@ class ClaimMoneyIT {
                 Map.entry("adjustments", List.of()),
                 Map.entry("lines", decided)));
     payload.putAll(kind);
+    return event("ClaimPosted", claim, payload);
+  }
+
+  private Event event(String type, UUID claim, Map<String, Object> payload) {
     return new Event(
         UUID.randomUUID(),
-        "ClaimPosted",
+        type,
         1,
         Instant.now(),
         office.clinic.office.tenant,
@@ -142,6 +171,12 @@ class ClaimMoneyIT {
         "select kind || ' ' || to_state from claim_event where claim_id = '%s' and kind in"
                 .formatted(claim)
             + " ('PAYER_HAS_IT', 'DECIDED', 'NOTHING_OPEN') order by id");
+  }
+
+  private List<String> history(UUID claim) {
+    return office.rows(
+        "select concat_ws(' ', kind, to_state) from claim_event where claim_id = '%s' order by id"
+            .formatted(claim));
   }
 
   private List<String> figures(UUID claim) {
@@ -249,6 +284,94 @@ class ClaimMoneyIT {
 
     assertThat(office.state(claim)).isEqualTo("CLOSED");
     assertThat(figures(claim)).containsExactly("10000 10000 0 0 {} 2026-12-23");
+  }
+
+  @Test
+  void anUnpostedClaimWaitsForThePayerAgain() {
+    UUID claim = office.sent();
+    tell(posted(claim, 0, new Paid(10_000, 0)));
+    assertThat(office.state(claim)).isEqualTo("CLOSED");
+
+    tell(unposted(claim, 15_000, true, 1));
+
+    assertThat(office.state(claim)).isEqualTo("ACCEPTED_BY_PAYER");
+    assertThat(figures(claim)).containsExactly("");
+    assertThat(
+            office.rows(
+                "select (adjudicated_on is null)::text from claim where id = '%s'"
+                    .formatted(claim)))
+        .containsExactly("true");
+
+    tell(posted(claim, 0, new Paid(10_000, 0)));
+
+    assertThat(office.state(claim)).isEqualTo("CLOSED");
+  }
+
+  @Test
+  void unpostingOneOfTwoPartsLeavesTheOther() {
+    UUID claim = twoLines();
+    tell(posted(claim, 9_000, new Paid(10_000, 0)), posted(claim, 0, null, new Paid(6_000, 0)));
+
+    tell(unposted(claim, 6_000, true, 2));
+
+    assertThat(office.state(claim)).isEqualTo("ADJUDICATED_PARTIAL");
+  }
+
+  @Test
+  void unpostingASecondPaymentLeavesTheFirstDecision() {
+    UUID claim = office.sent();
+    tell(posted(claim, 0, new Paid(10_000, 0)));
+
+    tell(unposted(claim, 0, false));
+
+    assertThat(office.state(claim)).isEqualTo("CLOSED");
+    assertThat(figures(claim)).containsExactly("10000 10000 0 0 {} 2026-12-23");
+  }
+
+  @Test
+  void takingASecondPaymentAwayIsNoStepOfTheClaim() {
+    UUID claim = office.sent();
+    tell(posted(claim, 0, new Paid(10_000, 0)));
+    List<String> before = history(claim);
+
+    tell(unposted(claim, 0, false));
+    tell(takenBack(claim, 0, false, new Paid(-10_000, 0)));
+
+    assertThat(history(claim)).containsExactlyElementsOf(before);
+  }
+
+  @Test
+  void aClosedClaimWithSomethingOpenAgainIsOpened() {
+    UUID claim = office.sent();
+    tell(posted(claim, 0, new Paid(10_000, 0)));
+
+    tell(unposted(claim, 5_000, false));
+
+    assertThat(office.state(claim)).isEqualTo("ADJUDICATED_PAID");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"READY", "SUBMITTED"})
+  void aClaimThatIsWorkedOnAgainIsNotPulledBack(String state) {
+    UUID claim = office.sent();
+    tell(posted(claim, 0, new Paid(10_000, 0)));
+    office.decide(claim, state, null);
+
+    tell(unposted(claim, 15_000, true, 1));
+    tell(unposted(claim, 15_000, false));
+
+    assertThat(office.state(claim)).isEqualTo(state);
+  }
+
+  @Test
+  void unpostedAndPostedRightInOneBatchLeavesTheRightOne() {
+    UUID claim = office.sent();
+    tell(posted(claim, 0, new Paid(10_000, 0)));
+
+    tell(unposted(claim, 15_000, true, 1), posted(claim, 100, new Paid(8_000, 0)));
+
+    assertThat(office.state(claim)).isEqualTo("ADJUDICATED_PAID");
+    assertThat(figures(claim)).containsExactly("8000 8000 0 0 {} 2026-12-23");
   }
 
   @ParameterizedTest

@@ -157,7 +157,9 @@ class JdbcDepositStore implements DepositStore {
                   from told join booked on booked.id = told.deposit
                  where remit_posting.remittance_id = told.remittance
                    and remit_posting.deposit_id is null
-                """)
+                   and remit_posting.state in %s
+                """
+                    .formatted(JdbcPostingReads.BOOKED))
             .param("deposits", column(entries.keySet(), Pair::deposit))
             .param("remittances", column(entries.keySet(), Pair::remittance))
             .param("entries", entries.values().toArray(UUID[]::new))

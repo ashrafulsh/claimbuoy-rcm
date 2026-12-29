@@ -44,6 +44,7 @@ class JdbcReversalStore implements ReversalStore {
         join remit_claim_posting first on first.id = any(same.ids)
         join remit_posting paid
           on paid.remittance_id = first.remittance_id and paid.payer_id = file.payer_id
+         and paid.state <> 'UNPOSTING'
          and first.payload ->> 'status' <> '22'
          and (first.state in ('POSTED', 'NO_MONEY')
               or (first.state = 'PARKED' and (first.payload ->> 'paidCents')::bigint > 0
@@ -156,8 +157,21 @@ class JdbcReversalStore implements ReversalStore {
         database
             .sql(
                 """
-                select entry.source_id, entry.id as newest_entry, line.*
-                  from journal_entry entry join journal_line line on line.entry_id = entry.id
+                with recursive standing as (
+                  (select distinct on (source_id) source_id, id, 0 as step
+                     from journal_entry
+                    where source_type = 'CLAIM_POSTING' and source_id = any(:postings)
+                    order by source_id, posted_seq desc)
+                   union all
+                  select standing.source_id, again.id, standing.step + 1
+                    from standing
+                    join journal_entry back on back.reverses_entry_id = standing.id
+                    join journal_entry again on again.reverses_entry_id = back.id)
+                select entry.source_id, newest.id as newest_entry, line.*
+                  from journal_entry entry
+                  join journal_line line on line.entry_id = entry.id
+                  join (select distinct on (source_id) source_id, id from standing
+                         order by source_id, step desc) newest on newest.source_id = entry.source_id
                  where entry.source_type = 'CLAIM_POSTING' and entry.source_id = any(:postings)
                  order by entry.posted_seq desc, line.no
                 """)
@@ -243,7 +257,7 @@ class JdbcReversalStore implements ReversalStore {
         insert into line_undo
           (id, tenant_id, practice_id, charge_line_id, undoes_entry_id, amount_cents, cause_type,
            cause_id, cause_attempt, auto, entry_id)
-        values (?, ?, ?, ?, ?, ?, 'REVERSAL', ?, ?, true, ?)
+        values (?, ?, ?, ?, ?, ?, ?, ?, ?, true, ?)
         """,
         moves.stream()
             .map(
@@ -255,6 +269,7 @@ class JdbcReversalStore implements ReversalStore {
                       one.move().chargeLine(),
                       one.move().entry(),
                       one.move().leftCents(),
+                      one.causeType(),
                       one.cause(),
                       one.attempt(),
                       one.entry()
@@ -288,6 +303,21 @@ class JdbcReversalStore implements ReversalStore {
                 """
                 update remit_claim_posting set state = 'REVERSED'
                  where id = any(:postings) and state in ('POSTED', 'NO_MONEY')
+                """)
+            .param("postings", postings.toArray(UUID[]::new))
+            .update());
+  }
+
+  @Override
+  public void restored(Collection<UUID> postings) {
+    only(
+        postings,
+        database
+            .sql(
+                """
+                update remit_claim_posting
+                   set state = case when entry_id is null then 'NO_MONEY' else 'POSTED' end
+                 where id = any(:postings) and state = 'REVERSED'
                 """)
             .param("postings", postings.toArray(UUID[]::new))
             .update());
@@ -345,19 +375,34 @@ class JdbcReversalStore implements ReversalStore {
   }
 
   @Override
-  public void waitForCorrection(Collection<UUID> claims, Duration patience) {
+  public void lookAtCorrections(Collection<UUID> claims, Duration patience) {
     database
         .sql(
             """
+            with looked as (
+              select claim.*,
+                     exists (
+                       select from remit_claim_posting gone
+                        cross join lateral unnest(gone.decided_lines) as line
+                        where gone.claim_id = claim.claim_id and gone.state = 'REVERSED'
+                          and not exists (
+                            select from remit_claim_posting decision
+                             where decision.claim_id = claim.claim_id
+                               and decision.state in ('POSTED', 'NO_MONEY')
+                               and line = any(decision.decided_lines)))
+                     and '8' is distinct from (
+                       select frequency from claim_pcn_ref
+                        where claim_id = claim.claim_id order by seq desc limit 1) as waits
+                from claim_ref claim where claim.claim_id = any(:claims)),
+            closed as (
+              update ledger_task set state = 'DONE'
+               where kind = 'WAIT_CORRECTION' and state = 'OPEN'
+                 and subject_id = any(array(select claim_id from looked where not waits)))
             insert into ledger_task
               (tenant_id, practice_id, kind, subject_type, subject_id, payer_id, due_on)
-            select claim.tenant_id, claim.practice_id, 'WAIT_CORRECTION', 'CLAIM', claim.claim_id,
-                   claim.payer_id, current_date + :days::integer
-              from claim_ref claim
-             where claim.claim_id = any(:claims)
-               and '8' is distinct from (
-                 select frequency from claim_pcn_ref
-                  where claim_id = claim.claim_id order by seq desc limit 1)
+            select tenant_id, practice_id, 'WAIT_CORRECTION', 'CLAIM', claim_id, payer_id,
+                   current_date + :days::integer
+              from looked where waits
             on conflict (kind, subject_id) where state = 'OPEN' do nothing
             """)
         .param("claims", claims.toArray(UUID[]::new))

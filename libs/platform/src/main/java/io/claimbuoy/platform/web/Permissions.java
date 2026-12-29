@@ -23,6 +23,7 @@ public final class Permissions {
   private final Map<String, Set<String>> ofRole = new HashMap<>();
   private final List<Set<String>> neverTogether = new ArrayList<>();
   private final Set<String> secondFactor;
+  private final Map<String, Map<String, Integer>> limits;
 
   Permissions(Map<String, Object> file) {
     this.roles = get(file, "roles");
@@ -42,6 +43,7 @@ public final class Permissions {
             }
           }
         });
+    this.limits = get(file, "limits");
     this.<List<List<String>>>get(file, "never_together")
         .forEach(pair -> neverTogether.add(Set.copyOf(pair)));
     for (String alone : this.<List<String>>get(file, "always_alone")) {
@@ -65,6 +67,13 @@ public final class Permissions {
     return held.stream()
         .flatMap(role -> ofRole.getOrDefault(role, Set.of()).stream())
         .collect(toUnmodifiableSet());
+  }
+
+  public boolean allows(Collection<String> held, String permission, long cents) {
+    Map<String, Integer> most = limits.getOrDefault(permission, Map.of());
+    return held.stream()
+        .filter(role -> ofRole.getOrDefault(role, Set.of()).contains(permission))
+        .anyMatch(role -> !most.containsKey(role) || cents <= most.get(role));
   }
 
   public List<Set<String>> neverTogether() {

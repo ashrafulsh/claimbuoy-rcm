@@ -26,6 +26,10 @@ public final class PaidLines {
 
   private PaidLines() {}
 
+  public static boolean isUndecided(Collection<Line> lines) {
+    return lines.stream().allMatch(line -> line == Line.OPEN);
+  }
+
   public static ClaimState stateOf(Collection<Line> lines) {
     Set<Line> kinds =
         lines.stream().collect(Collectors.toCollection(() -> EnumSet.noneOf(Line.class)));
