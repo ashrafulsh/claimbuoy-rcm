@@ -872,7 +872,7 @@ components:
       type: object
       required: [reason]
       properties:
-        reason: { type: string, minLength: 1, maxLength: 200, pattern: '^[^\x00-\x1f\x7f]+$' }
+        reason: { type: string, minLength: 1, maxLength: 200, pattern: '^[^\s\x00-\x1f\x7f]([^\x00-\x1f\x7f]*[^\s\x00-\x1f\x7f])?$' }
     ClaimPostingRole:
       type: string
       description: "REVERSAL takes an earlier one back, CORRECTION comes in its place."
@@ -902,21 +902,21 @@ components:
       type: object
       required: [reason]
       properties:
-        reason: { type: string, minLength: 10, maxLength: 500, pattern: '^[^\x00-\x1f\x7f]+$' }
+        reason: { type: string, minLength: 10, maxLength: 500, pattern: '^[^\s\x00-\x1f\x7f]([^\x00-\x1f\x7f]*[^\s\x00-\x1f\x7f])?$' }
     Note:
       type: object
       required: [note]
       properties:
-        note: { type: string, minLength: 10, maxLength: 500, pattern: '^[^\x00-\x1f\x7f]+$' }
+        note: { type: string, minLength: 10, maxLength: 500, pattern: '^[^\s\x00-\x1f\x7f]([^\x00-\x1f\x7f]*[^\s\x00-\x1f\x7f])?$' }
     ApproveNote:
       type: object
       properties:
-        note: { type: string, minLength: 1, maxLength: 500, pattern: '^[^\x00-\x1f\x7f]+$' }
+        note: { type: string, minLength: 1, maxLength: 500, pattern: '^[^\s\x00-\x1f\x7f]([^\x00-\x1f\x7f]*[^\s\x00-\x1f\x7f])?$' }
     TakebackLink:
       type: object
       required: [payerClaimNumber]
       properties:
-        payerClaimNumber: { type: string, minLength: 1, maxLength: 50, pattern: '^[^\x00-\x1f\x7f]+$', description: The number the payer gave the claim }
+        payerClaimNumber: { type: string, minLength: 1, maxLength: 50, pattern: '^[^\s\x00-\x1f\x7f]([^\x00-\x1f\x7f]*[^\s\x00-\x1f\x7f])?$', description: The number the payer gave the claim }
     ApprovalKind:
       type: string
       enum: [UNPOST_CLAIM, UNPOST_FILE, POST_BY_HAND, ACCEPT_TAKEBACK]
@@ -1179,7 +1179,7 @@ components:
           maxItems: 999
           description: For CHOOSE_LINES and POST_BY_HAND
           items: { $ref: "#/components/schemas/SolveLine" }
-        note: { type: string, minLength: 1, maxLength: 500, pattern: '^[^\x00-\x1f\x7f]+$', description: "At least 10 characters for POST_BY_HAND, ACCEPT_TAKEBACK and DISMISS" }
+        note: { type: string, minLength: 1, maxLength: 500, pattern: '^[^\s\x00-\x1f\x7f]([^\x00-\x1f\x7f]*[^\s\x00-\x1f\x7f])?$', description: "At least 10 characters for POST_BY_HAND, ACCEPT_TAKEBACK and DISMISS" }
     PostingState:
       type: string
       description: "STAGING waits for claims of the file, POSTING books them. Later the payment is booked, with claims that wait for a person or without. UNPOSTING takes everything back, UNPOSTED is the end of that."
@@ -1259,7 +1259,7 @@ components:
         practiceId: { type: string, format: uuid }
         depositDate: { type: string, format: date, description: Today or earlier }
         cents: { type: integer, format: int64, minimum: 1, maximum: 9999999999 }
-        reference: { type: string, minLength: 1, maxLength: 50, pattern: '^[^\x00-\x1f\x7f]+$' }
+        reference: { type: string, minLength: 1, maxLength: 50, pattern: '^[^\s\x00-\x1f\x7f]([^\x00-\x1f\x7f]*[^\s\x00-\x1f\x7f])?$' }
     DepositMatch:
       type: object
       required: [remittanceId]
@@ -1269,7 +1269,7 @@ components:
       type: object
       required: [reason]
       properties:
-        reason: { type: string, minLength: 10, maxLength: 500, pattern: '^[^\x00-\x1f\x7f]+$' }
+        reason: { type: string, minLength: 10, maxLength: 500, pattern: '^[^\s\x00-\x1f\x7f]([^\x00-\x1f\x7f]*[^\s\x00-\x1f\x7f])?$' }
     DepositsLoaded:
       type: object
       required: [rows, added, known, matched, badRows]
@@ -1332,7 +1332,7 @@ components:
       type: object
       required: [reason]
       properties:
-        reason: { type: string, minLength: 10, maxLength: 500, pattern: '^[^\x00-\x1f\x7f]+$' }
+        reason: { type: string, minLength: 10, maxLength: 500, pattern: '^[^\s\x00-\x1f\x7f]([^\x00-\x1f\x7f]*[^\s\x00-\x1f\x7f])?$' }
     Problem:
       type: object
       description: RFC 9457 problem details

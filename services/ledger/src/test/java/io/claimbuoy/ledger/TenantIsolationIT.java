@@ -128,7 +128,13 @@ class TenantIsolationIT extends TenantIsolation {
                               (id, tenant_id, practice_id, payer_id, opened_by_remittance,
                                amount_cents)
                             select remittance_id, tenant_id, practice_id, payer_id, remittance_id,
-                                   1 from remit_posting)
+                                   1 from remit_posting),
+                          asked as (
+                            insert into approval_request
+                              (tenant_id, practice_id, kind, subject_type, subject_id,
+                               amount_cents, reason, requested_by)
+                            select tenant_id, practice_id, 'UNPOST_FILE', 'REMITTANCE',
+                                   entry_id, 1, 'TEST', entry_id from entry)
                           insert into ledger_task
                             (tenant_id, practice_id, kind, subject_type, subject_id)
                           select tenant_id, practice_id, 'WAIT_CORRECTION', 'CLAIM', entry_id

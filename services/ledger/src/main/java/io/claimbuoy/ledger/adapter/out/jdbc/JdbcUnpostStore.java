@@ -211,12 +211,13 @@ class JdbcUnpostStore implements UnpostStore {
     return database
         .sql(
             """
-            select distinct claim_id from remit_claim_posting
-             where remittance_id = :remittance and claim_id is not null
+            select array(
+              select distinct claim_id from remit_claim_posting
+               where remittance_id = :remittance and claim_id is not null) as claims
             """)
         .param("remittance", remittance)
-        .query(UUID.class)
-        .list();
+        .query((row, at) -> List.of((UUID[]) row.getArray("claims").getArray()))
+        .single();
   }
 
   @Override
