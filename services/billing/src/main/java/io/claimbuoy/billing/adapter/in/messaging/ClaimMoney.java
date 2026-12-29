@@ -2,6 +2,7 @@ package io.claimbuoy.billing.adapter.in.messaging;
 
 import io.claimbuoy.billing.application.ClaimPaymentStore.DecidedLine;
 import io.claimbuoy.billing.application.ClaimPaymentStore.Decision;
+import io.claimbuoy.billing.application.ClaimPaymentStore.Said;
 import io.claimbuoy.billing.application.ClaimPayments;
 import io.claimbuoy.platform.messaging.Event;
 import io.claimbuoy.platform.messaging.EventReader;
@@ -88,7 +89,7 @@ class ClaimMoney implements EventReader {
             : told.lines().stream()
                 .map(line -> takesBack ? line.undecided() : line)
                 .collect(Collectors.toMap(DecidedLine::claimLineId, Function.identity())),
-        false);
+        keepsTheDecision ? Said.LEAVES : Said.DECIDES);
   }
 
   private static Decision unposted(Event event) {
@@ -107,7 +108,7 @@ class ClaimMoney implements EventReader {
         told.claimLineIds().stream()
             .map(line -> new DecidedLine(line, null, null, null, null, null))
             .collect(Collectors.toMap(DecidedLine::claimLineId, Function.identity())),
-        told.undecides());
+        told.undecides() ? Said.TAKES_AWAY : Said.LEAVES);
   }
 
   private static boolean hasNoFigures(DecidedLine line) {

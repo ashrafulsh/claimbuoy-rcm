@@ -173,6 +173,12 @@ class ClaimMoneyIT {
             + " ('PAYER_HAS_IT', 'DECIDED', 'NOTHING_OPEN') order by id");
   }
 
+  private List<String> history(UUID claim) {
+    return office.rows(
+        "select concat_ws(' ', kind, to_state) from claim_event where claim_id = '%s' order by id"
+            .formatted(claim));
+  }
+
   private List<String> figures(UUID claim) {
     return office.rows(
         "select concat_ws(' ', paid_cents, allowed_cents, patient_cents, denied_cents, denied_codes::text, decided_on) from claim_line where claim_id = '%s'"
@@ -320,6 +326,41 @@ class ClaimMoneyIT {
 
     assertThat(office.state(claim)).isEqualTo("CLOSED");
     assertThat(figures(claim)).containsExactly("10000 10000 0 0 {} 2026-12-23");
+  }
+
+  @Test
+  void takingASecondPaymentAwayIsNoStepOfTheClaim() {
+    UUID claim = office.sent();
+    tell(posted(claim, 0, new Paid(10_000, 0)));
+    List<String> before = history(claim);
+
+    tell(unposted(claim, 0, false));
+    tell(takenBack(claim, 0, false, new Paid(-10_000, 0)));
+
+    assertThat(history(claim)).containsExactlyElementsOf(before);
+  }
+
+  @Test
+  void aClosedClaimWithSomethingOpenAgainIsOpened() {
+    UUID claim = office.sent();
+    tell(posted(claim, 0, new Paid(10_000, 0)));
+
+    tell(unposted(claim, 5_000, false));
+
+    assertThat(office.state(claim)).isEqualTo("ADJUDICATED_PAID");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"READY", "SUBMITTED"})
+  void aClaimThatIsWorkedOnAgainIsNotPulledBack(String state) {
+    UUID claim = office.sent();
+    tell(posted(claim, 0, new Paid(10_000, 0)));
+    office.decide(claim, state, null);
+
+    tell(unposted(claim, 15_000, true, 1));
+    tell(unposted(claim, 15_000, false));
+
+    assertThat(office.state(claim)).isEqualTo(state);
   }
 
   @Test

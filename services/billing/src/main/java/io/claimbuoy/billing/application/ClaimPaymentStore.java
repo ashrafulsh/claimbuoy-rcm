@@ -25,13 +25,19 @@ public interface ClaimPaymentStore {
     }
   }
 
+  enum Said {
+    DECIDES,
+    TAKES_AWAY,
+    LEAVES
+  }
+
   record Decision(
       UUID claim,
       String payerNumber,
       LocalDate paidOn,
       long openCents,
       Map<UUID, DecidedLine> lines,
-      boolean isUnposted) {
+      Said said) {
     public Decision {
       lines = Map.copyOf(lines);
     }
