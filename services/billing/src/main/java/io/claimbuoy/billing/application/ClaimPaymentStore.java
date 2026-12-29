@@ -30,7 +30,8 @@ public interface ClaimPaymentStore {
       String payerNumber,
       LocalDate paidOn,
       long openCents,
-      Map<UUID, DecidedLine> lines) {
+      Map<UUID, DecidedLine> lines,
+      boolean isUnposted) {
     public Decision {
       lines = Map.copyOf(lines);
     }
@@ -42,6 +43,8 @@ public interface ClaimPaymentStore {
   }
 
   void keep(Collection<Decision> decisions);
+
+  void undecided(Collection<UUID> claims);
 
   Map<UUID, List<PaidLines.Line>> linesOf(Collection<UUID> claims);
 }

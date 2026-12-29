@@ -9,6 +9,7 @@ import io.claimbuoy.platform.audit.NotAudited;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.EnumMap;
 import java.util.EnumSet;
@@ -26,6 +27,11 @@ public class ClaimPayments {
 
   private static final Set<ClaimState> BACK_ON_THE_DESK =
       EnumSet.of(ClaimState.SCRUB_FAILED, ClaimState.READY);
+
+  private static final Set<ClaimState> DECIDED =
+      Arrays.stream(ClaimState.values())
+          .filter(ClaimState::isDecided)
+          .collect(Collectors.toUnmodifiableSet());
 
   private final ClaimPaymentStore store;
   private final ClaimStore claims;
@@ -46,22 +52,30 @@ public class ClaimPayments {
     all.forEach(one -> newest.merge(one.claim(), one, ClaimPayments::together));
     store.keep(newest.values());
     Map<ClaimState, List<UUID>> wanted = new EnumMap<>(ClaimState.class);
+    List<UUID> back = new ArrayList<>();
     store
         .linesOf(newest.keySet())
         .forEach(
-            (claim, lines) ->
+            (claim, lines) -> {
+              if (newest.get(claim).isUnposted() && PaidLines.isUndecided(lines)) {
+                back.add(claim);
+              } else {
                 wanted
                     .computeIfAbsent(PaidLines.stateOf(lines), state -> new ArrayList<>())
-                    .add(claim));
+                    .add(claim);
+              }
+            });
     Instant now = clock.instant();
+    if (!back.isEmpty()) {
+      store.undecided(back);
+      move(back, ClaimState.ACCEPTED_BY_PAYER, DECIDED, "UNPOSTED", now);
+    }
     move(newest.keySet(), ClaimState.ACCEPTED_BY_PAYER, BACK_ON_THE_DESK, "PAYER_HAS_IT", now);
     wanted.forEach((state, some) -> move(some, state, state.before(), "DECIDED", now));
     move(
         newest.values().stream().filter(Decision::endsTheClaim).map(Decision::claim).toList(),
         ClaimState.CLOSED,
-        ClaimState.CLOSED.before().stream()
-            .filter(ClaimState::isDecided)
-            .collect(Collectors.toSet()),
+        DECIDED,
         "NOTHING_OPEN",
         now);
   }
@@ -83,6 +97,7 @@ public class ClaimPayments {
         later.payerNumber() == null ? first.payerNumber() : later.payerNumber(),
         later.paidOn() == null ? first.paidOn() : later.paidOn(),
         later.openCents(),
-        lines);
+        lines,
+        later.isUnposted());
   }
 }
