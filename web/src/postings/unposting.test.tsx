@@ -111,11 +111,15 @@ test('a poster sees what waits and is not offered to agree', async () => {
 const TASK: LedgerTask = { id: 't-1', practiceId: QFP.id, kind: 'WAIT_CORRECTION', state: 'OPEN', payerName: 'Zorblatt Mutual (DEMO)', number: 'PCN1', claimId: 'c-1', createdAt: '2026-12-10T15:00:00Z', dueOn: '2026-12-24' }
 
 test('a task leads to its claim and is closed with a note', async () => {
+  let items = [TASK]
   const calls = serve({
     [ME]: [200, poster],
-    [`GET ${API}/tasks?practiceId=${QFP.id}`]: [200, { items: [TASK] }],
+    [`GET ${API}/tasks?practiceId=${QFP.id}`]: () => [200, { items }],
     [`GET ${API}/tasks?practiceId=${QFP.id}&kind=WRITE_OFF_BACK`]: [200, { items: [] }],
-    [`POST ${API}/tasks/t-1/close`]: [200, { ...TASK, state: 'DONE', note: NOTE }],
+    [`POST ${API}/tasks/t-1/close`]: () => {
+      items = []
+      return [200, { ...TASK, state: 'DONE', note: NOTE }]
+    },
   })
   openApp('/posting/tasks')
 
@@ -126,6 +130,9 @@ test('a task leads to its claim and is closed with a note', async () => {
   await waitFor(() => {
     expect(calls.find(({ method }) => method === 'POST')?.body).toEqual({ note: NOTE })
   })
+  expect(await within(drawer).findByText('done')).toBeDefined()
+  expect(within(drawer).getByText(NOTE)).toBeDefined()
+  expect(within(drawer).queryByRole('button', { name: 'Close task' })).toBeNull()
   cleanup()
 
   openApp('/posting/tasks?kind=WRITE_OFF_BACK')
@@ -159,16 +166,22 @@ test('money that was kept back gets its claim, and an unknown number is said at 
 })
 
 test('an entry that nobody knows is looked at once', async () => {
+  let items: ProviderAdjustment[] = [{ ...ENTRY, reason: 'ZZ', state: 'REVIEW' }]
   const calls = serve({
     [ME]: [200, poster],
-    [`GET ${API}/provider-adjustments?practiceId=${QFP.id}&state=REVIEW`]: [200, { items: [{ ...ENTRY, reason: 'ZZ', state: 'REVIEW' }] }],
-    [`POST ${API}/provider-adjustments/a-1/review`]: [200, { ...ENTRY, reason: 'ZZ', state: 'DONE' }],
+    [`GET ${API}/provider-adjustments?practiceId=${QFP.id}&state=REVIEW`]: () => [200, { items }],
+    [`POST ${API}/provider-adjustments/a-1/review`]: () => {
+      items = []
+      return [200, { ...ENTRY, reason: 'ZZ', state: 'DONE' }]
+    },
   })
   openApp('/posting/provider-level?state=REVIEW&open=a-1')
   await confirm('I have looked at it', NOTE)
   await waitFor(() => {
     expect(calls.find(({ method }) => method === 'POST')?.body).toEqual({ note: NOTE })
   })
+  expect(await screen.findByText('Nothing matches these filters')).toBeDefined()
+  expect(within(screen.getByRole('dialog')).queryByRole('button', { name: 'I have looked at it' })).toBeNull()
 })
 
 const HEAD = { id: 'c-1', state: 'ADJUDICATED_PAID', stateAt: '2026-12-28T15:00:00Z', serviceDate: '2026-12-20', encounterId: 'v-1', patientId: 'p-1', patientNumber: 'QFP-000007', firstName: 'Tilda', lastName: 'Dummond', payerName: 'Zorblatt Mutual (DEMO)', chargeCents: 15_000 }

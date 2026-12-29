@@ -1,9 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { closeLedgerTask, getListLedgerTasksQueryKey, useListLedgerTasks, type LedgerTask, type LedgerTaskKind, type LedgerTaskPage, type LedgerTaskState } from '../../target/generated/ledger'
 import { ClientChoice, useClientOfPage } from '../session/ClientOfPage'
 import { useSession } from '../session/session'
-import { ConfirmAction, DataTable, PageHeader, useAddress, When, type Column, type Filter } from '../ui'
+import { ConfirmAction, DataTable, PageHeader, StatusTag, useAddress, When, type Column, type Filter } from '../ui'
 import { TASK_STATES, TASKS } from './words'
 
 const COLUMNS: Column<LedgerTask>[] = [
@@ -20,14 +21,19 @@ const FILTERS: Filter[] = [
   { type: 'choice', name: 'state', label: 'State', without: TASK_STATES.OPEN.word, options: [{ value: 'DONE', label: TASK_STATES.DONE.word }] },
 ]
 
-function Detail({ task }: { task: LedgerTask }) {
+function Detail({ task: listed }: { task: LedgerTask }) {
   const { may } = useSession()
   const client = useQueryClient()
+  const [closed, setClosed] = useState<LedgerTask>()
+  const task = closed ?? listed
   const { id, kind, number, claimId, remittanceId, note, state } = task
   const place = claimId && may('claim.read') ? `/claims/${claimId}?part=balance` : remittanceId && may('remittance.read') ? `/remits/${remittanceId}` : undefined
   const shown = number ?? 'Open it'
   return (
     <>
+      <div aria-live="polite" className="cb-verdict">
+        <StatusTag state={state} states={TASK_STATES} />
+      </div>
       <p>{TASKS[kind].meaning}</p>
       <dl className="cb-facts">
         <dt>{claimId ? 'Claim' : 'Number'}</dt>
@@ -53,7 +59,7 @@ function Detail({ task }: { task: LedgerTask }) {
           askReason
           danger={false}
           onConfirm={async (text) => {
-            await closeLedgerTask(id, { note: text })
+            setClosed(await closeLedgerTask(id, { note: text }))
             await client.invalidateQueries({ queryKey: getListLedgerTasksQueryKey().slice(0, 1) })
           }}
         />

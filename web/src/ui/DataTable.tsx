@@ -350,7 +350,7 @@ function Detail<Row>({ detail, rows, rowId, prefix }: { detail: RowDetail<Row>; 
     >
       {shown ? (
         <PartBoundary about={rowId(shown)}>
-          <Body detail={detail} row={shown} />
+          <Body key={rowId(shown)} detail={detail} row={shown} />
         </PartBoundary>
       ) : (
         <StateView kind="empty" title="This entry is not on this page">

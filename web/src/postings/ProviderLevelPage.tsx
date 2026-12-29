@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 import { Link } from 'react-router'
 import {
   getListProviderAdjustmentsQueryKey,
@@ -29,11 +30,16 @@ const COLUMNS: Column<ProviderAdjustment>[] = [
 
 const FILTERS: Filter[] = [{ type: 'choice', name: 'state', label: 'State', options: Object.entries(ENTRY_STATES).map(([value, { word }]) => ({ value, label: word })) }]
 
-function Detail({ entry }: { entry: ProviderAdjustment }) {
+function Detail({ entry: listed }: { entry: ProviderAdjustment }) {
   const { may } = useSession()
   const client = useQueryClient()
+  const [changed, setChanged] = useState<ProviderAdjustment>()
+  const entry = changed ?? listed
   const { id, state, trace, remittanceId, claimId, number, reference } = entry
-  const lookAgain = () => client.invalidateQueries({ queryKey: getListProviderAdjustmentsQueryKey().slice(0, 1) })
+  async function keep(answer: ProviderAdjustment) {
+    setChanged(answer)
+    await client.invalidateQueries({ queryKey: getListProviderAdjustmentsQueryKey().slice(0, 1) })
+  }
   return (
     <>
       <div aria-live="polite" className="cb-verdict">
@@ -66,8 +72,7 @@ function Detail({ entry }: { entry: ProviderAdjustment }) {
           saved=""
           refused="Not changed"
           onSave={async ({ payerClaimNumber }) => {
-            await linkProviderAdjustment(id, { payerClaimNumber: payerClaimNumber.trim() })
-            await lookAgain()
+            await keep(await linkProviderAdjustment(id, { payerClaimNumber: payerClaimNumber.trim() }))
           }}
         >
           <FormField name="payerClaimNumber" label="Number of the payer for the claim" check={(value) => (typeof value === 'string' && value.trim() ? undefined : 'Write the number.')}>
@@ -83,8 +88,7 @@ function Detail({ entry }: { entry: ProviderAdjustment }) {
           askReason
           danger={false}
           onConfirm={async (note) => {
-            await reviewProviderAdjustment(id, { note })
-            await lookAgain()
+            await keep(await reviewProviderAdjustment(id, { note }))
           }}
         />
       ) : null}
