@@ -38,7 +38,7 @@
     <java.version>25</java.version>
     <maven.required.version>3.10.3</maven.required.version>
     <spring-cloud.version>2026.0.1</spring-cloud.version>
-    <lz4.version>1.16.0</lz4.version>
+    <lz4.version>1.17.0</lz4.version>
     <snappy.version>1.1.10.12</snappy.version>
     <archunit.version>1.5.1</archunit.version>
     <spotless.version>3.12.0</spotless.version>
@@ -49,7 +49,7 @@
     <imsweb.version>1.17</imsweb.version>
     <hapi-fhir.version>8.12.2</hapi-fhir.version>
     <json-schema-validator.version>3.0.9</json-schema-validator.version>
-    <openapi-generator.version>7.28.0</openapi-generator.version>
+    <openapi-generator.version>7.29.0</openapi-generator.version>
     <cyclonedx.version>2.9.3</cyclonedx.version>
     <license-maven-plugin.version>2.10.1</license-maven-plugin.version>
     <argLine>-Xmx512m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Dlogging.structured.format.console=</argLine>
