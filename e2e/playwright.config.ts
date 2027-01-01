@@ -16,6 +16,7 @@ export default defineConfig({
   },
   projects: [
     { name: 'sessions', testMatch: 'sessions.setup.ts' },
-    { name: 'pages', testMatch: '*.spec.ts', dependencies: ['sessions'] },
+    { name: 'pages', testMatch: '*.spec.ts', testIgnore: ['gallery.spec.ts', 'remit-*.spec.ts'], dependencies: ['sessions'] },
+    { name: 'payments', testMatch: 'remit-*.spec.ts', dependencies: ['sessions'] },
   ],
 })
