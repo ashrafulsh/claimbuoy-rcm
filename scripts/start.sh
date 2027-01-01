@@ -35,7 +35,7 @@ needed=${profile_mib[$profile]}
 check_files() {
   local tools=$HOME/.local/opt/ent/env.sh
   [ -f "$root/.gitignore" ] || refuse "cannot start: .gitignore is missing"
-  [ ! -f "$tools" ] || [[ ${JAVA_HOME:-} == "$HOME/.local/opt/ent/"* ]] || refuse "cannot start: run first: source $tools"
+  [ ! -f "$tools" ] || [[ $(java -version 2>&1 || true) == *'version "25'* ]] || refuse "cannot start: run first: source $tools"
   docker info >/dev/null 2>&1 || refuse "cannot start: Docker does not answer"
   [ -s "$secrets_dir/postgres_superuser" ] || ! docker volume inspect "${project}_postgres-data" >/dev/null 2>&1 ||
     refuse "cannot start: data of an earlier start exists but its passwords are gone; restore .local/secrets, or delete the data: scripts/stop.sh --delete-data"
@@ -45,13 +45,8 @@ check_ports() {
   local own busy
   own=$(docker ps --filter "label=com.docker.compose.project=$project" --format '{{.Ports}}' |
     { grep -oE '127\.0\.0\.1:[0-9]+' || true; } | cut -d: -f2 | sort -u)
-  busy=$(ss -Hltnp | awk -v first=$first_port -v last=$last_port '
-    { port = $4; sub(/.*:/, "", port) }
-    port + 0 >= first && port + 0 <= last {
-      owner = match($0, /\(\("[^"]+",pid=[0-9]+/) ? substr($0, RSTART + 3, RLENGTH - 3) : "another user"
-      sub(/",pid=/, " ", owner)
-      print port, "(" owner ")"
-    }' | sort -u | { grep -vE "^(${own//$'\n'/|}) " || true; } | paste -sd' ')
+  busy=$(listening_ports | awk -v first=$first_port -v last=$last_port '$1 + 0 >= first && $1 + 0 <= last' |
+    sort -u | { grep -vE "^(${own//$'\n'/|}) " || true; } | paste -sd' ' -)
   [ -z "$busy" ] || refuse "cannot start: ports $first_port to $last_port must be free, in use: $busy"
 }
 
@@ -68,7 +63,7 @@ container_use_mib() {
 }
 
 vm_held_mib() {
-  ps -eo rss=,args= | awk '/[q]emu-system.*docker/ { total += $1 } END { printf "%d", total / 1024 }'
+  ps -eo rss=,args= | awk '/[q]emu-system.*docker|[c]om\.docker\.sailor/ { total += $1 } END { printf "%d", total / 1024 }'
 }
 
 check_memory() {
@@ -83,7 +78,7 @@ check_memory() {
     refuse "cannot start: Docker machine has $docker_free MiB free, profile $profile needs $needed MiB (Docker Desktop, Settings, Resources, Memory: 10 GiB)"
   if [ -z "$host_free" ]; then
     reusable=$(($(vm_held_mib) - (all - own) - vm_reserve_mib))
-    host_free=$(($(awk '/^MemAvailable/ { print $2 }' /proc/meminfo) / 1024 + (reusable > 0 ? reusable : 0)))
+    host_free=$(($(free_memory_mib) + (reusable > 0 ? reusable : 0)))
   fi
   [ $((host_free * 100)) -ge $((needed * 75)) ] ||
     refuse "cannot start: host has $host_free MiB free, profile $profile needs at least $((needed * 75 / 100)) MiB; close other programs"

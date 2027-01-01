@@ -87,7 +87,7 @@ notices() {
   scripts/notices.sh --check
 }
 
-free_mib=${CLAIMBUOY_FREE_MIB:-$(($(awk '/^MemAvailable/ { print $2 }' /proc/meminfo) / 1024))}
+free_mib=${CLAIMBUOY_FREE_MIB:-$(free_memory_mib)}
 if ! $fast && [[ " ${groups[*]} " == *" java_tests "* ]] && [ "$free_mib" -lt 3072 ]; then
   refuse "cannot start: the integration tests need 3072 MiB of free memory, measured $free_mib MiB; stop the stack or close other programs"
 fi

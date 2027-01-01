@@ -21,7 +21,10 @@ test('a new person signs in, and loses access with the next change', async ({ pa
 
   const page = await (await browser.newContext({ storageState: { cookies: [], origins: [] } })).newPage()
   const signIn = async (password: string) => {
-    await page.goto('/')
+    await expect(async () => {
+      await page.goto('/')
+      await expect(page.getByLabel('User name')).toBeVisible()
+    }).toPass()
     await page.getByLabel('User name').fill(username)
     await page.getByRole('textbox', { name: 'Password' }).fill(password)
     await page.getByRole('button', { name: 'Sign in' }).click()
