@@ -73,6 +73,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 - A takeback that nobody can explain is accepted as a cost, and more is given up by hand than the file does, once a second person agrees.
 - Pages for the entries of the provider level and for tasks about money, and the balance of a claim shows each answer of the payer as its own block.
 - An approval with a sign-in older than 10 minutes leads to the sign-in and back to the page.
+- The scripts run on macOS as well as on Linux.
 
 ### Fixed
 

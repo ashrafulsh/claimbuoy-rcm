@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-start="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/start.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
+start=$root/scripts/start.sh
 enough=20000
-tools=$HOME/.local/opt/ent
-[ ! -f "$tools/env.sh" ] || export JAVA_HOME=$tools/jdk
+tools=$HOME/.local/opt/ent/env.sh
+# shellcheck disable=SC1090
+[ ! -f "$tools" ] || source "$tools"
 
 fake=$(mktemp -d)
 trap 'rm -rf "$fake"' EXIT
@@ -42,7 +44,8 @@ s.listen()
 time.sleep(60)' &
 listener=$!
 trap 'kill "$listener" 2>/dev/null || true; rm -rf "$fake"' EXIT
-until grep -q '127.0.0.1:21449 ' < <(ss -Hltn); do sleep 0.1; done
-expect 1 "in use: 21449 (python3 $listener)" core --docker-free $enough --host-free $enough
+until grep -q '^21449 ' < <(listening_ports); do sleep 0.1; done
+name=$(ps -o comm= -p "$listener")
+expect 1 "in use: 21449 (${name##*/} $listener)" core --docker-free $enough --host-free $enough
 kill -0 "$listener" || { echo "FAIL the other program was stopped"; exit 1; }
 echo "PASS the program on the port is untouched"

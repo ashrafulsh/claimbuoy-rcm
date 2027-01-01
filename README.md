@@ -8,7 +8,12 @@ Documentation: <https://ashrafulsh.github.io/claimbuoy-rcm/>
 
 ## Quick start
 
-You need Linux and Docker with 10 GiB of memory.
+You need Linux or macOS, and Docker with 10 GiB of memory. On macOS the scripts need newer tools than the system has:
+
+```
+brew install bash coreutils gnu-sed gawk grep openssl@3 flock
+export PATH="$(brew --prefix)/bin:$(for tool in coreutils gnu-sed gawk grep; do printf '%s:' "$(brew --prefix "$tool")/libexec/gnubin"; done)$(brew --prefix openssl@3)/bin:$PATH"
+```
 
 ```
 git clone https://github.com/ashrafulsh/claimbuoy-rcm.git && cd claimbuoy-rcm

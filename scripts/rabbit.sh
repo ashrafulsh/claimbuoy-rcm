@@ -23,7 +23,7 @@ case "${1:-}" in
     ;;
   publish-poison)
     [[ $# -eq 2 && $2 =~ ^cb\.[a-z.-]+$ ]] || usage
-    id=$(cat /proc/sys/kernel/random/uuid)
+    id=$(python3 -c 'import uuid; print(uuid.uuid4())')
     tenant=01941f29-7c00-7000-8000-00000000000a
     event='{\"eventId\":\"'$id'\",\"eventType\":\"Poison\",\"schemaVersion\":1,\"occurredAt\":\"'$(date -u +%FT%TZ)'\",\"tenantId\":\"'$tenant'\",\"payload\":{}}'
     answer=$(api exchanges/%2F/cb.work/publish --header 'Content-Type: application/json' --data \
